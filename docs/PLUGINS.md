@@ -33,7 +33,7 @@ Desktop 将 updater、workbench、workspace 装配为 installation 层的 `dsh-p
 - `packages/<name>/src/index.ts`：宿主入口与 API。
 - `packages/<name>/src/client.tsx`：客户端注册入口；复杂页面放入 `src/client/`。
 - `packages/shared/`：构建时内联的主题、请求、状态和合约工具，不是额外运行时插件。
-- `packages/<name>/lib/`：随包交付的预构建产物，由构建器生成并入库。
+- `packages/<name>/lib/`：由构建脚本按需生成的交付产物，`.gitignore` 已忽略，不提交入 Git 仓库。
 - `scripts/plugins/`：统一插件构建工具；`scripts/build-native-pack.ts` 组装原生 Pack。
 
 ## 集成约束

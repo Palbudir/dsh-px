@@ -266,7 +266,8 @@ export function runQualityGates(root = process.cwd()) {
     [npm, ['run', 'check:repo']],
     [process.execPath, ['scripts/check-roadmap.mjs']],
     [npm, ['run', 'test']],
-    // Tests rebuild the tracked plugin artifacts; the checkout must remain exactly the reviewed tree.
+    [process.execPath, ['scripts/check-plugins.mjs', '--built']],
+    // packages/*/lib/ is generated on demand and gitignored; verify the reviewed source tree remains clean.
     ['git', ['diff', '--exit-code']],
     ['git', ['status', '--porcelain', '--untracked-files=all']]
   ]

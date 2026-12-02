@@ -6,6 +6,7 @@ import { assertNativeHostPins, validateProductCatalog } from '../src/shared/prod
 import { validCommunityList } from '../src/shared/distribution.ts'
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
+const requireBuilt = process.argv.includes('--built')
 const read = (file) => JSON.parse(readFileSync(join(repo, file), 'utf8'))
 const root = read('package.json'),
   catalog = read('config/plugins.json')
@@ -70,7 +71,10 @@ for (const name of catalog.managed) {
     return value?.replace(/^['"]|['"]$/g, '')
   }
   assert.ok(field('id') === name && field('name') === name, `${name} 的组合包身份不一致`)
-  for (const file of ['src/index.ts', 'src/client.tsx', 'lib/index.js', 'lib/client.js'])
+  const requiredFiles = requireBuilt
+    ? ['src/index.ts', 'src/client.tsx', 'lib/index.js', 'lib/client.js']
+    : ['src/index.ts', 'src/client.tsx']
+  for (const file of requiredFiles)
     assert.ok(existsSync(join(repo, 'packages', name, file)), `${name} 缺少 ${file}`)
 }
 console.log(

@@ -6,6 +6,7 @@
 /dist/
 /out/
 /output/
+/packages/*/lib/
 /integrations/minecraft-input/.gradle/
 /integrations/minecraft-input/build/
 /integrations/minecraft-input/run-isolated/

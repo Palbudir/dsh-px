@@ -1,6 +1,6 @@
 # DSH-PX
 
-DSH-PX 是面向 Windows 本机工作的 Agent 插件整合包，基于 DeepSeek Harness（DSH）的原生插件架构。多个自制与社区插件组成一套工作能力，通过两种形式发行：
+DSH-PX 是基于 DeepSeek Harness（DSH）原生插件架构构建的**独立长期助理**，以**人格**为基本单位整合长期记忆、专有技能、行为习惯与表达方式，结合高效准确的任务执行、统一多渠道交互（桌面 / Web / 飞书 / QQ 等）以及全面可控的电脑与浏览器操作能力。多个自制与社区插件组成一套工作能力，通过两种形式发行：
 
 - **DSH-PX Pack**：提供基础组件、八个 PX 功能包与独立社区插件的组合交付物，锁定配套版本；也保留原生聚合 bundle 供 `dsh web` 安装。
 - **DSH-PX Desktop**：以锁定版本的官方 Desktop 源码为基础构建的 Windows 客户端，随安装提供基础组件，自动安装配套的 PX 功能包与社区插件。
@@ -59,7 +59,7 @@ npm run build
 npm run test
 ```
 
-提交与检查见 [CONTRIBUTING.md](CONTRIBUTING.md)，产品与版本边界见 [EDITIONS.md](docs/EDITIONS.md)，构建结构见 [PACKAGING.md](docs/PACKAGING.md)，发布门禁见 [RELEASING.md](docs/RELEASING.md)。
+自制插件的 `packages/*/lib/` 构建产物由 `npm run build`、`npm run test` 与 Pack 构建按需生成并被 `.gitignore` 忽略，不提交入 Git 仓库。提交与检查见 [CONTRIBUTING.md](CONTRIBUTING.md)，产品与版本边界见 [EDITIONS.md](docs/EDITIONS.md)，构建结构见 [PACKAGING.md](docs/PACKAGING.md)，发布门禁见 [RELEASING.md](docs/RELEASING.md)。
 
 ## 范围
 

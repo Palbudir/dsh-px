@@ -12,4 +12,4 @@ DSH-PX is a Windows local Agent product built on native DSH plugins. Read README
 - Keep public documents focused on usage, current contracts and maintenance. Do not commit conversation transcripts, personal machine paths, QA session data, credentials or development diaries.
 - Do not add AI co-author trailers, tool promotional footers or agent-session links to new commits or PR descriptions. Preserve human attribution and existing history.
 - Keep historical release tags and assets intact. Source, manifest, runtime binaries and plugin artifacts must describe the same release.
-- Run the quality commands in CONTRIBUTING.md. Rebuild tracked plugin artifacts after source changes. Test Electron and browser surfaces separately.
+- Run the quality commands in CONTRIBUTING.md. Run npm run build / npm run test to verify generated plugin artifacts (packages/*/lib/ is gitignored and built on demand). Test Electron and browser surfaces separately.
