@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore, type SessionChannel } from '../packages/dsh-px-memory/src/store'
-import { KnowledgeBank } from '../packages/dsh-px-memory/src/knowledge'
-import { HistoryIndex } from '../packages/dsh-px-memory/src/history'
-import { ChannelNotes } from '../packages/dsh-px-memory/src/channel-notes'
+import { MemoryStore, type SessionChannel } from '../packages/dsh-px-memory/src/persona/store'
+import { KnowledgeBank } from '../packages/dsh-px-memory/src/knowledge/knowledge'
+import { HistoryIndex } from '../packages/dsh-px-memory/src/history/history'
+import { ChannelNotes } from '../packages/dsh-px-memory/src/memory/channel-notes'
 import { messageSource, DEFAULT_QQ_SETTINGS } from '../packages/dsh-px-channels/src/qq/policy'
 
 const signal = () => new AbortController().signal
@@ -150,8 +150,8 @@ test('native Mnemon conversation notes survive a fresh instance and keep only co
   const resumed = await f.notes.execute('new', { action: 'catalog' }, signal())
   assert.equal(resumed.total, 1)
   const original = await f.notes.execute('new', { action: 'read', id: first.note.id }, signal())
-  assert.match(original.note.body, /喜欢长解释/)
-  assert.match(original.note.body, /45009/)
+  assert.match(original.note.body!, /喜欢长解释/)
+  assert.match(original.note.body!, /45009/)
   const corrected = await f.notes.execute(
     'new',
     {
@@ -180,8 +180,8 @@ test('native Mnemon conversation notes survive a fresh instance and keep only co
     /知识已经变化/
   )
   const current = await f.notes.execute('old', { action: 'read', id: first.note.id }, signal())
-  assert.match(current.note.body, /偏好简短/)
-  assert.doesNotMatch(current.note.body, /喜欢长解释/)
+  assert.match(current.note.body!, /偏好简短/)
+  assert.doesNotMatch(current.note.body!, /喜欢长解释/)
   assert.equal(current.note.authority, 'conversation-evidence-only')
   assert.deepEqual(JSON.parse(JSON.stringify(current)), current)
 })
@@ -213,7 +213,7 @@ test('peer conversation observations retain advisory provenance across reopen wi
   assert.equal(saved.saved, true)
   await f.reopen()
   const recalled = await f.notes.execute('new', { action: 'read', id: saved.note.id }, signal())
-  assert.match(recalled.note.body, /peer-advice-only/)
+  assert.match(recalled.note.body!, /peer-advice-only/)
   await assert.rejects(
     f.notes.execute('other-group', { action: 'read', id: saved.note.id }, signal()),
     /不属于/
@@ -250,7 +250,7 @@ test('Feishu notes use native Documents and remain separate from the same IDs on
   )
   await f.reopen()
   const current = await f.notes.execute('new', { action: 'read', id: saved.note.id }, signal())
-  assert.match(current.note.body, /FEISHU_NOTE_731/)
+  assert.match(current.note.body!, /FEISHU_NOTE_731/)
   const found = await f.notes.execute('new', { action: 'search', query: 'FEISHU_NOTE_731' }, signal())
   assert.equal(found.notes.length, 1)
   for (const target of ['other-channel', 'other-persona', 'other-group']) {
@@ -285,8 +285,8 @@ test('human conversation feedback, correction and archive preserve evidence and 
   const draft = { action: 'correct' as const, ...ref, revision: disputed.revision, text: 'HUMAN_CORRECTED' }
   await assert.rejects(f.notes.execute('new', draft, signal()), /用户/)
   const corrected = await f.notes.execute('new', draft, signal(), 'human')
-  assert.match(corrected.note.body, /HUMAN_CORRECTED/)
-  assert.equal(JSON.parse(corrected.note.body).evidence[0].sessionId, 'old')
+  assert.match(corrected.note.body!, /HUMAN_CORRECTED/)
+  assert.equal(JSON.parse(corrected.note.body!).evidence[0].sessionId, 'old')
   assert.equal(corrected.note.current, true)
   assert.equal(corrected.note.feedback.count, 0)
   await assert.rejects(f.notes.execute('new', draft, signal(), 'human'), /已经变化/)
@@ -556,11 +556,11 @@ test('legacy generated notes migrate privately, preserve old IDs, and explicit s
   const imported = await f.notes.execute('new', { action: 'catalog' }, signal())
   assert.equal(imported.total, 1)
   const migrated = await f.notes.execute('new', { action: 'read', id: source.id }, signal())
-  assert.match(migrated.note.body, /LEGACY_PRIVATE_731/)
+  assert.match(migrated.note.body!, /LEGACY_PRIVATE_731/)
   assert.equal((await f.bank.read(other, 'global', shared.value.document.id)).document.current, true)
   await f.reopen()
   assert.match(
-    (await f.notes.execute('new', { action: 'read', id: source.id }, signal())).note.body,
+    (await f.notes.execute('new', { action: 'read', id: source.id }, signal())).note.body!,
     /LEGACY_PRIVATE_731/
   )
   const current = await f.notes.execute('new', { action: 'catalog' }, signal())
@@ -576,14 +576,14 @@ test('legacy generated notes migrate privately, preserve old IDs, and explicit s
     signal()
   )
   assert.match(
-    (await f.notes.execute('new', { action: 'read', id: source.id }, signal())).note.body,
+    (await f.notes.execute('new', { action: 'read', id: source.id }, signal())).note.body!,
     /CORRECTED_PRIVATE_926/
   )
   const stale = await f.bank.read(other, 'global', shared.value.document.id)
   assert.equal(stale.document.current, false)
   assert.equal(stale.document.body, undefined)
   assert.match(
-    (await f.bank.read(other, 'global', shared.value.document.id, true)).document.body,
+    (await f.bank.read(other, 'global', shared.value.document.id, true)).document.body!,
     /LEGACY_PRIVATE_731/
   )
   await assert.rejects(f.bank.read(other, 'project', source.id, true), /人格交流记忆/)

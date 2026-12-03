@@ -253,13 +253,4 @@ export interface QqPolicyRuntime {
   refreshStatus(connected: boolean): void
 }
 
-export function getHostService<T = unknown>(ctx: unknown, name: string): T | undefined {
-  if (!ctx || typeof ctx !== 'object') {
-    return undefined
-  }
-  const host = ctx as QqHostContext
-  if (typeof host.get === 'function') {
-    return host.get(name) as T | undefined
-  }
-  return host[name] as T | undefined
-}
+export { getHostService } from '../../../shared/host-contracts'

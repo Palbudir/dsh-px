@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { historyRecord } from '../packages/dsh-px-memory/src/history'
+import { historyRecord } from '../packages/dsh-px-memory/src/history/history'
 import { nativeWorkChanged, currentWorkInput } from '../packages/dsh-px-taskflow/src/evidence'
 import { publicTaskContext } from '../packages/shared/work-continuity-policy'
 import { readNativeWork } from '../packages/dsh-px-taskflow/src/native-work'
@@ -8,7 +8,7 @@ import { installChannelTaskAudience } from '../packages/dsh-px-channels/src/chan
 import {
   nativeDelegationBoundary,
   nativeDelegationRanges
-} from '../packages/dsh-px-memory/src/native-delegation'
+} from '../packages/dsh-px-memory/src/history/native-delegation'
 
 test('current native teammate messages invalidate old work ledgers and remain coordination rather than user authority', () => {
   const event = {

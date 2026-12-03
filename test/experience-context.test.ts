@@ -1,13 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { experienceWindow, redactExperienceText } from '../packages/dsh-px-memory/src/experience-context'
-import { inspectMemorySession } from '../packages/dsh-px-memory/src/session-context'
-import { experienceRunView } from '../packages/dsh-px-memory/src/experience-run-state'
+import {
+  experienceWindow,
+  redactExperienceText
+} from '../packages/dsh-px-memory/src/skills/experience-context'
+import { inspectMemorySession } from '../packages/dsh-px-memory/src/persona/session-context'
+import { experienceRunView } from '../packages/dsh-px-memory/src/skills/experience-run-state'
 import {
   experienceModel,
   experienceSessionModel,
   createExperienceParent
-} from '../packages/dsh-px-memory/src/experience-context'
+} from '../packages/dsh-px-memory/src/skills/experience-context'
 
 test('bounded background analysis selects only a declared low effort and leaves source configuration untouched', () => {
   const source = { provider: 'p', model: 'm', reasoningEffort: 'high' }

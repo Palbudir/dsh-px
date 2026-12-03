@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NativeVisibleQuery } from '../packages/dsh-px-memory/src/native-visible-query'
+import { NativeVisibleQuery } from '../packages/dsh-px-memory/src/history/native-visible-query'
 
 test('visible query verification preserves native unicode61 phrase matching and returns source offsets', () => {
   const matcher = new NativeVisibleQuery('resume')

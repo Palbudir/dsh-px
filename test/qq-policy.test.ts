@@ -7,9 +7,9 @@ import {
   localEndpoint,
   DEFAULT_QQ_SETTINGS
 } from '../packages/dsh-px-channels/src/qq/policy'
-import { historyRecord } from '../packages/dsh-px-memory/src/history'
-import { handoffFrom } from '../packages/dsh-px-memory/src/continuation'
-import { hasStarted } from '../packages/dsh-px-memory/src/identity'
+import { historyRecord } from '../packages/dsh-px-memory/src/history/history'
+import { handoffFrom } from '../packages/dsh-px-memory/src/persona/continuation'
+import { hasStarted } from '../packages/dsh-px-memory/src/persona/identity'
 
 const settings = {
   ...DEFAULT_QQ_SETTINGS,

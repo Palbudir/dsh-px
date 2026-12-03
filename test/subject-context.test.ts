@@ -9,7 +9,7 @@ import {
   validateSessionChannel,
   type SessionChannel
 } from '../packages/shared/subject-context'
-import { MemoryStore, publicSession } from '../packages/dsh-px-memory/src/store'
+import { MemoryStore, publicSession } from '../packages/dsh-px-memory/src/persona/store'
 
 const group: SessionChannel = {
   provider: 'qq',

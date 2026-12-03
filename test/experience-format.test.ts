@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { parse } from 'yaml'
-import { skillDraftContent } from '../packages/dsh-px-memory/src/experience-format'
+import { skillDraftContent } from '../packages/dsh-px-memory/src/skills/experience-format'
 
 test('generated prose becomes valid Skill frontmatter while updates preserve user invocation settings', async () => {
   const value = {

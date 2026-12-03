@@ -8,8 +8,8 @@ import {
   expressionStarter,
   renderPersonaExpression
 } from '../packages/shared/persona-expression'
-import { MemoryStore } from '../packages/dsh-px-memory/src/store'
-import { TurnIdentity } from '../packages/dsh-px-memory/src/identity'
+import { MemoryStore } from '../packages/dsh-px-memory/src/persona/store'
+import { TurnIdentity } from '../packages/dsh-px-memory/src/persona/identity'
 import { channelMessageOrigin, conversationalSource } from '../packages/shared/channel-source'
 
 test('generic channel provenance selects Feishu scenes without mixing a QQ sender with identical IDs', (t) => {

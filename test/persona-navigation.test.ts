@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { Script } from 'node:vm'
-import { MemoryStore } from '../packages/dsh-px-memory/src/store'
-import { PersonaNavigation } from '../packages/dsh-px-memory/src/persona-navigation'
-import { personaNavigationClient } from '../packages/dsh-px-memory/src/persona-navigation-client'
+import { MemoryStore } from '../packages/dsh-px-memory/src/persona/store'
+import { PersonaNavigation } from '../packages/dsh-px-memory/src/persona/persona-navigation'
+import { personaNavigationClient } from '../packages/dsh-px-memory/src/client/persona-navigation-client'
 import {
   patchNativePersonaController,
   patchNativePersonaWorkspaceClient,
@@ -210,7 +210,7 @@ function fixture(t: any) {
       navigation.close()
       navigation = new PersonaNavigation(store, path)
     },
-    create: (input: any) =>
+    create: (input: any): Promise<any> =>
       navigation.create(ctx, { workspaceId: workspace.id, requestId: randomUUID(), ...input })
   }
 }

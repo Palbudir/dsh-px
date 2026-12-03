@@ -3,9 +3,12 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore } from '../packages/dsh-px-memory/src/store'
-import { KnowledgeBank } from '../packages/dsh-px-memory/src/knowledge'
-import { pxKnowledgeSource, knowledgeContractText } from '../packages/dsh-px-memory/src/knowledge-source'
+import { MemoryStore } from '../packages/dsh-px-memory/src/persona/store'
+import { KnowledgeBank } from '../packages/dsh-px-memory/src/knowledge/knowledge'
+import {
+  pxKnowledgeSource,
+  knowledgeContractText
+} from '../packages/dsh-px-memory/src/knowledge/knowledge-source'
 import { MemoryCompositionRunner } from 'dsh-mnemon/testing'
 import { GENERAL_VIEW_STRATEGY } from 'dsh-mnemon-strategy-general'
 
@@ -94,7 +97,7 @@ test('correction replaces current body, fences concurrent writes and invalidates
   const stale = await bank.read(a, 'global', global.document.id)
   assert.equal(stale.document.current, false)
   assert.equal(stale.document.body, undefined)
-  assert.match((await bank.read(a, 'global', global.document.id, true)).document.body, /OLD_WRONG/)
+  assert.match((await bank.read(a, 'global', global.document.id, true)).document.body!, /OLD_WRONG/)
   await assert.rejects(
     bank.share(
       a,
@@ -118,7 +121,7 @@ test('archive removes current knowledge while historical access stays explicit',
   await bank.archive(a, 'project', made.document.id, made.revision, 1)
   assert.equal((await bank.search(a, 'project', 'ARCHIVE_CANARY_37')).results.length, 0)
   assert.equal((await bank.read(a, 'project', made.document.id)).document.body, undefined)
-  assert.match((await bank.read(a, 'project', made.document.id, true)).document.body, /ARCHIVE_CANARY/)
+  assert.match((await bank.read(a, 'project', made.document.id, true)).document.body!, /ARCHIVE_CANARY/)
 })
 test('public Mnemon compiler composes PX source and enforces readonly routes with bounded exact reads', async (t) => {
   const { bank, a } = fixture(t),

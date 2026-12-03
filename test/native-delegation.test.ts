@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nativeDelegationRanges } from '../packages/dsh-px-memory/src/native-delegation'
+import { nativeDelegationRanges } from '../packages/dsh-px-memory/src/history/native-delegation'
 
 test('nested ordinary forks retain delegated provenance without downgrading later human inputs', async () => {
   const descriptor = { seq: 0, type: 'subagent/descriptor', data: {} },

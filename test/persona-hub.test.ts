@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { MemoryStore } from '../packages/dsh-px-memory/src/store'
-import { createHubSession, personaHubView } from '../packages/dsh-px-memory/src/persona-hub'
+import { MemoryStore } from '../packages/dsh-px-memory/src/persona/store'
+import { createHubSession, personaHubView } from '../packages/dsh-px-memory/src/persona/persona-hub'
 
 function fixture(t: any) {
   const dir = mkdtempSync(join(tmpdir(), 'px-persona-hub-'))

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore, memoryContext, projectKey } from '../packages/dsh-px-memory/src/store'
+import { MemoryStore, memoryContext, projectKey } from '../packages/dsh-px-memory/src/persona/store'
 import { apply } from '../packages/dsh-px-memory/src/index'
 import { Readable } from 'node:stream'
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { join, resolve, relative, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
-import { personaSkillDirectory } from '../packages/dsh-px-memory/src/persona-skills'
+import { personaSkillDirectory } from '../packages/dsh-px-memory/src/skills/persona-skills'
 import { Context } from '@deepseek-ai/cordis'
 import SessionProjections from '@deepseek-ai/dsh-session-projection'
 import SandboxPolicy from '@deepseek-ai/dsh-sandbox-policy'
@@ -13,7 +13,7 @@ import {
   skillAction,
   observeFile,
   awaitSkillDiscovery
-} from '../packages/dsh-px-memory/src/native-resources'
+} from '../packages/dsh-px-memory/src/skills/native-resources'
 
 test('Skill adoption discovery confirms native content instead of file existence or an older cached skill', async () => {
   const expected = {
@@ -121,7 +121,7 @@ test('Skills management follows native Git-root discovery and fences explicit de
     host = { get: (name: string) => services[name] },
     caller = { sessionId: 's', project: cwd }
   assert.equal(await nativeSkillProjectRoot(fs, cwd), root)
-  const listing = await skillAction(host, caller, home, { action: 'list' }),
+  const listing = (await skillAction(host, caller, home, { action: 'list' })) as any,
     target = join(root, '.dsh', 'skills')
   assert.equal(listing.directories.project, target)
   const input = {

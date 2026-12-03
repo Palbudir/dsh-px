@@ -4,10 +4,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { MemoryStore } from '../packages/dsh-px-memory/src/store'
-import { createHubSession } from '../packages/dsh-px-memory/src/persona-hub'
-import { createPersonaSession } from '../packages/dsh-px-memory/src/continuation'
-import { catalogueCreatedSession } from '../packages/dsh-px-memory/src/created-session-client'
+import { MemoryStore } from '../packages/dsh-px-memory/src/persona/store'
+import { createHubSession } from '../packages/dsh-px-memory/src/persona/persona-hub'
+import { createPersonaSession } from '../packages/dsh-px-memory/src/persona/continuation'
+import { catalogueCreatedSession } from '../packages/dsh-px-memory/src/client/created-session-client'
 
 function fixture(t: any) {
   const dir = mkdtempSync(join(tmpdir(), 'px-owned-create-')),

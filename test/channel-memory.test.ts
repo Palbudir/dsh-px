@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore, type SessionChannel } from '../packages/dsh-px-memory/src/store'
-import { HistoryIndex } from '../packages/dsh-px-memory/src/history'
-import { KnowledgeBank } from '../packages/dsh-px-memory/src/knowledge'
+import { MemoryStore, type SessionChannel } from '../packages/dsh-px-memory/src/persona/store'
+import { HistoryIndex } from '../packages/dsh-px-memory/src/history/history'
+import { KnowledgeBank } from '../packages/dsh-px-memory/src/knowledge/knowledge'
 
 function fixture(t: any) {
   const dir = mkdtempSync(join(tmpdir(), 'px-channel-memory-'))

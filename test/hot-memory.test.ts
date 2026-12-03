@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore, memoryContext } from '../packages/dsh-px-memory/src/store'
-import { HistoryIndex } from '../packages/dsh-px-memory/src/history'
-import { HotMemory, type HotMemoryCaller } from '../packages/dsh-px-memory/src/hot-memory'
+import { MemoryStore, memoryContext } from '../packages/dsh-px-memory/src/persona/store'
+import { HistoryIndex } from '../packages/dsh-px-memory/src/history/history'
+import { HotMemory, type HotMemoryCaller } from '../packages/dsh-px-memory/src/memory/hot-memory'
 
 function fixture(t: any) {
   const root = mkdtempSync(join(tmpdir(), 'px-hot-memory-')),

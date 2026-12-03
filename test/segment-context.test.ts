@@ -12,7 +12,7 @@ import {
   createSegmentCommitter,
   segmentEvidence,
   registerSegmentBoundary
-} from '../packages/dsh-px-memory/src/segment-context'
+} from '../packages/dsh-px-memory/src/segments/segment-context'
 
 test('segment evidence distinguishes peer advice and job notices from human messages', () => {
   const messages = [

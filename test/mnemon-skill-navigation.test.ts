@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate } from 'node:timers/promises'
 import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
-import { mountMnemonSkillPage } from '../packages/dsh-px-memory/src/mnemon-skill-slot'
-import { skillAnchorName } from '../packages/dsh-px-memory/src/workspace-navigation'
+import { mountMnemonSkillPage } from '../packages/dsh-px-memory/src/skills/mnemon-skill-slot'
+import { skillAnchorName } from '../packages/dsh-px-memory/src/client/workspace-navigation'
 
 test('skill detail adapter preserves native capability props and withdraws when the source owner disappears', async () => {
   const core = new SlotCore() as any,

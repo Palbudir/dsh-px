@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore, isExperienceSession } from '../packages/dsh-px-memory/src/store'
+import { MemoryStore, isExperienceSession } from '../packages/dsh-px-memory/src/persona/store'
 import { randomUUID } from 'node:crypto'
-import { ExperienceBank, type ExperienceCaller } from '../packages/dsh-px-memory/src/experience'
+import { ExperienceBank, type ExperienceCaller } from '../packages/dsh-px-memory/src/skills/experience'
 
 function fixture(t: any) {
   const root = mkdtempSync(join(tmpdir(), 'px-experience-')),
@@ -23,15 +23,15 @@ function fixture(t: any) {
   })
   const a: ExperienceCaller = { sessionId: 'a', project, actor: 'model' },
     b: ExperienceCaller = { sessionId: 'b', project, actor: 'model' }
-  return { root, project, otherProject, bank, store, a, b }
+  return { root, project, otherProject, bank: bank as any, store, a, b }
 }
 const skill = (body: string) =>
   `---\nname: checked-procedure\ndescription: A tested procedure\n---\n\n${body}\n`
 async function draft(
-  bank: ExperienceBank,
+  bank: any,
   caller: ExperienceCaller,
   content = skill('Inspect evidence before reporting success.')
-) {
+): Promise<any> {
   const before = await bank.read(caller, 'overview')
   return bank.write(
     caller,

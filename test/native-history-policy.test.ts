@@ -3,14 +3,17 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore, MemoryError } from '../packages/dsh-px-memory/src/store'
-import { readNativeHandoff } from '../packages/dsh-px-memory/src/native-handoff-read'
+import { MemoryStore, MemoryError } from '../packages/dsh-px-memory/src/persona/store'
+import { readNativeHandoff } from '../packages/dsh-px-memory/src/history/native-handoff-read'
 import {
   searchNativeHandoff,
   appendNativeHandoffs
-} from '../packages/dsh-px-memory/src/native-handoff-search'
-import { traceNativeHandoff } from '../packages/dsh-px-memory/src/native-handoff-trace'
-import { nativeHistoryGuard, nativeHistoryScope } from '../packages/dsh-px-memory/src/native-history-policy'
+} from '../packages/dsh-px-memory/src/history/native-handoff-search'
+import { traceNativeHandoff } from '../packages/dsh-px-memory/src/history/native-handoff-trace'
+import {
+  nativeHistoryGuard,
+  nativeHistoryScope
+} from '../packages/dsh-px-memory/src/history/native-history-policy'
 
 test('native raw event tools cannot bypass persona, conversation and history-off boundaries', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'px-native-history-')),

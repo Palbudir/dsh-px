@@ -13,13 +13,13 @@ import Jobs from '@deepseek-ai/dsh-jobs-local'
 import BasicCompactionEngine from '@deepseek-ai/dsh-compaction-basic'
 import { createUserMessage, createAssistantMessage } from '@deepseek-ai/dsh-llm'
 import { z } from 'zod'
-import { MemoryStore } from '../packages/dsh-px-memory/src/store'
-import { HistoryIndex } from '../packages/dsh-px-memory/src/history'
-import { KnowledgeBank } from '../packages/dsh-px-memory/src/knowledge'
-import { SegmentRuntime } from '../packages/dsh-px-memory/src/segment-runtime'
-import { parseSegmentSummary } from '../packages/dsh-px-memory/src/segment-summarizer'
-import { registerSegmentBoundary } from '../packages/dsh-px-memory/src/segment-context'
-import { ChannelNotes } from '../packages/dsh-px-memory/src/channel-notes'
+import { MemoryStore } from '../packages/dsh-px-memory/src/persona/store'
+import { HistoryIndex } from '../packages/dsh-px-memory/src/history/history'
+import { KnowledgeBank } from '../packages/dsh-px-memory/src/knowledge/knowledge'
+import { SegmentRuntime } from '../packages/dsh-px-memory/src/segments/segment-runtime'
+import { parseSegmentSummary } from '../packages/dsh-px-memory/src/segments/segment-summarizer'
+import { registerSegmentBoundary } from '../packages/dsh-px-memory/src/segments/segment-context'
+import { ChannelNotes } from '../packages/dsh-px-memory/src/memory/channel-notes'
 
 async function until(check: () => boolean, label: string) {
   const end = Date.now() + 5000
@@ -516,7 +516,7 @@ test(
     await assert.rejects(f.runtime.decideMemory('correction', row.id, 0, 'accept', f.root), /已经变化/)
     assert.ok(a.session.surface.nodes.includes(incoming.seq))
     assert.match(
-      (await f.bank.search(caller, 'persona-project', 'USER_CORRECTION_642')).results[0].body,
+      (await f.bank.search(caller, 'persona-project', 'USER_CORRECTION_642')).results[0].body!,
       /USER_CORRECTION/
     )
   }

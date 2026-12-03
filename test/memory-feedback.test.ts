@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore } from '../packages/dsh-px-memory/src/store'
-import { KnowledgeBank, type KnowledgeCaller } from '../packages/dsh-px-memory/src/knowledge'
-import { knowledgeAction } from '../packages/dsh-px-memory/src/knowledge-source'
+import { MemoryStore } from '../packages/dsh-px-memory/src/persona/store'
+import { KnowledgeBank, type KnowledgeCaller } from '../packages/dsh-px-memory/src/knowledge/knowledge'
+import { knowledgeAction } from '../packages/dsh-px-memory/src/knowledge/knowledge-source'
 
 function fixture(t: any) {
   const root = mkdtempSync(join(tmpdir(), 'px-feedback-')),
@@ -69,7 +69,7 @@ test('feedback ranks equally relevant native documents, stays persona-local and 
   const search = await f.bank.search(f.a, 'project', 'memorytoken')
   assert.equal(search.results[0].id, first.document.id)
   assert.equal(search.results[0].feedback.strength, 2)
-  assert.equal(search.results.find((d: any) => d.id === second.document.id).feedback.strength, 0)
+  assert.equal(search.results.find((d: any) => d.id === second.document.id)!.feedback.strength, 0)
   await f.bank.search(f.a, 'project', 'memorytoken')
   await f.reopen()
   assert.equal((await f.bank.read(f.a, 'project', first.document.id)).document.feedback.count, 1)
@@ -87,7 +87,7 @@ test('human dispute overrides positive feedback; native correction/archive and s
   const normal = await f.bank.read(f.a, 'project', first.document.id)
   assert.equal(normal.document.current, false)
   assert.equal(normal.document.body, undefined)
-  assert.match((await f.bank.read(f.a, 'project', first.document.id, true)).document.body, /WRONG/)
+  assert.match((await f.bank.read(f.a, 'project', first.document.id, true)).document.body!, /WRONG/)
   const correct = await f.write('主题', 'CORRECT_NEW_memorytoken')
   assert.equal(correct.document.revision, 2)
   assert.equal(correct.document.current, true)

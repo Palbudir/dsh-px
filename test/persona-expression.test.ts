@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore, memoryContext } from '../packages/dsh-px-memory/src/store'
+import { MemoryStore, memoryContext } from '../packages/dsh-px-memory/src/persona/store'
 import { expressionStarter, renderPersonaExpression } from '../packages/shared/persona-expression'
 import { installPublicQqAgent } from '../packages/dsh-px-channels/src/qq/public-agent'
 

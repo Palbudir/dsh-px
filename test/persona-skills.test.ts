@@ -10,9 +10,9 @@ import {
   PersonaSkillFiles,
   personaSkillProvider,
   installPersonaSkillProviders
-} from '../packages/dsh-px-memory/src/persona-skills'
-import { MemoryStore } from '../packages/dsh-px-memory/src/store'
-import { HistoryIndex, historyRecord } from '../packages/dsh-px-memory/src/history'
+} from '../packages/dsh-px-memory/src/skills/persona-skills'
+import { MemoryStore } from '../packages/dsh-px-memory/src/persona/store'
+import { HistoryIndex, historyRecord } from '../packages/dsh-px-memory/src/history/history'
 import { DatabaseSync } from 'node:sqlite'
 
 function fixture(t: any) {

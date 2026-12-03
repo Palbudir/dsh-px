@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync, renameSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore } from '../packages/dsh-px-memory/src/store'
-import { nativeHistoryScope } from '../packages/dsh-px-memory/src/native-history-policy'
+import { MemoryStore } from '../packages/dsh-px-memory/src/persona/store'
+import { nativeHistoryScope } from '../packages/dsh-px-memory/src/history/native-history-policy'
 
 test('authorization snapshots are immutable and invalidate on same-tick writes and external replacement', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'px-auth-snapshot-')),

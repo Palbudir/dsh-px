@@ -6,15 +6,15 @@ import { join, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { prepareFeedback } from '../packages/dsh-px-memory/src/memory-feedback'
-import { MemoryStore } from '../packages/dsh-px-memory/src/store'
-import { TurnIdentity } from '../packages/dsh-px-memory/src/identity'
-import { HistoryIndex, historyRecord, type HistoryEvent } from '../packages/dsh-px-memory/src/history'
+import { prepareFeedback } from '../packages/dsh-px-memory/src/memory/memory-feedback'
+import { MemoryStore } from '../packages/dsh-px-memory/src/persona/store'
+import { TurnIdentity } from '../packages/dsh-px-memory/src/persona/identity'
+import { HistoryIndex, historyRecord, type HistoryEvent } from '../packages/dsh-px-memory/src/history/history'
 import {
   handoffFrom,
   createPersonaSession,
   continuationRequests
-} from '../packages/dsh-px-memory/src/continuation'
+} from '../packages/dsh-px-memory/src/persona/continuation'
 
 test('model continuation coalesces concurrent retries and rejects a changed target before mutation', async () => {
   const once = continuationRequests()
@@ -245,7 +245,7 @@ test('verified native execution output remains feedback evidence but repeated re
     '',
     'completed successfully'
   ]) {
-    f.histories.get('s')![1].data.detail = detail
+    ;(f.histories.get('s')![1].data as any).detail = detail
     const nonSuccess: any = await read('s', 3)
     assert.notEqual(nonSuccess.failed, false, detail)
     await assert.rejects(
@@ -261,8 +261,8 @@ test('verified native execution output remains feedback evidence but repeated re
       /成功回执/
     )
   }
-  f.histories.get('s')![1].data.detail = 'exit code: 0'
-  f.histories.get('s')![1].data.status = 'failed'
+  ;(f.histories.get('s')![1].data as any).detail = 'exit code: 0'
+  ;(f.histories.get('s')![1].data as any).status = 'failed'
   const failed: any = await read('s', 3)
   assert.equal(failed.failed, true)
   await assert.rejects(
@@ -273,12 +273,12 @@ test('verified native execution output remains feedback evidence but repeated re
     ),
     /成功回执/
   )
-  f.histories.get('s')![0].data.kind = 'px-persona-mail'
-  f.histories.get('s')![1].data.kind = 'px-persona-mail'
+  ;(f.histories.get('s')![0].data as any).kind = 'px-persona-mail'
+  ;(f.histories.get('s')![1].data as any).kind = 'px-persona-mail'
   assert.equal(((await read('s', 3)) as any).kind, 'coordination')
-  f.histories.get('s')![0].data.kind = 'pwsh'
-  f.histories.get('s')![1].data.kind = 'pwsh'
-  f.histories.get('s')![0].data.owner = 'someone-else'
+  ;(f.histories.get('s')![0].data as any).kind = 'pwsh'
+  ;(f.histories.get('s')![1].data as any).kind = 'pwsh'
+  ;(f.histories.get('s')![0].data as any).owner = 'someone-else'
   assert.equal(((await read('s', 3)) as any).kind, 'coordination')
 })
 

@@ -11,7 +11,7 @@ import {
   type ChannelAccount
 } from '../packages/dsh-px-channels/src/channel-settings'
 import { ChannelAttentionObserver } from '../packages/dsh-px-channels/src/core/channel-attention-observer'
-import { isInternalSession } from '../packages/dsh-px-memory/src/store'
+import { isInternalSession } from '../packages/dsh-px-memory/src/persona/store'
 
 test('shared attention roots remain internal while ordinary channel sessions keep their conversational identity', () => {
   const uuid = '12345678-1234-4234-8234-123456789abc'

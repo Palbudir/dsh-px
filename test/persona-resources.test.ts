@@ -6,16 +6,16 @@ import { join, resolve, sep } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
 import { createScope } from '@deepseek-ai/dsh-scope'
-import { MemoryStore } from '../packages/dsh-px-memory/src/store'
-import { TurnIdentity } from '../packages/dsh-px-memory/src/identity'
+import { MemoryStore } from '../packages/dsh-px-memory/src/persona/store'
+import { TurnIdentity } from '../packages/dsh-px-memory/src/persona/identity'
 import {
   PersonaResourceAccess,
   installPersonaResourceAccess
-} from '../packages/dsh-px-memory/src/persona-resources'
+} from '../packages/dsh-px-memory/src/persona/persona-resources'
 import {
   parsePersonaResources,
   personaToolAllowed
-} from '../packages/dsh-px-memory/src/persona-resources-schema'
+} from '../packages/dsh-px-memory/src/persona/persona-resources-schema'
 
 const rule = (names: string[]) => ({
   tools: { mode: 'selected', names },

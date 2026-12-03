@@ -4,7 +4,7 @@ import { ChannelInteractions, approvalText } from '../packages/dsh-px-channels/s
 import { ChannelSendQueue } from '../packages/dsh-px-channels/src/core/channel-send-queue'
 import { channelControl, type ChannelControlAudit } from '../packages/shared/channel-control'
 import { Session, SessionId, appendPluginRecord, pluginRecordOf } from '@deepseek-ai/dsh-session'
-import { historyRecord } from '../packages/dsh-px-memory/src/history'
+import { historyRecord } from '../packages/dsh-px-memory/src/history/history'
 import { stopNativeTaskActors } from '../packages/dsh-px-channels/src/core/native-task-stop'
 
 test('control audit uses native ignorable plugin records and survives a restored session without becoming a user command', () => {

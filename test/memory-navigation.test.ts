@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
-import { memoryNavigation } from '../packages/dsh-px-memory/src/workspace-navigation'
+import { memoryNavigation } from '../packages/dsh-px-memory/src/client/workspace-navigation'
 
 function setup(initiallyDeclared = true, events?: EventTarget) {
   const core = new SlotCore() as any
