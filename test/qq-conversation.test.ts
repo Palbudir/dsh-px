@@ -5,10 +5,10 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { createHash } from 'node:crypto'
-import { QqConversation } from '../packages/dsh-px-qq/src/conversation'
-import { QqSessionPolicy } from '../packages/dsh-px-qq/src/session-policy'
-import { QqAttentionInbox } from '../packages/dsh-px-qq/src/attention-inbox'
-import { DEFAULT_QQ_SETTINGS, channelFor, messageSource } from '../packages/dsh-px-qq/src/policy'
+import { QqConversation } from '../packages/dsh-px-channels/src/qq/conversation'
+import { QqSessionPolicy } from '../packages/dsh-px-channels/src/qq/session-policy'
+import { QqAttentionInbox } from '../packages/dsh-px-channels/src/qq/attention-inbox'
+import { DEFAULT_QQ_SETTINGS, channelFor, messageSource } from '../packages/dsh-px-channels/src/qq/policy'
 
 const signal = () => new AbortController().signal
 for (const [tool, args] of [
@@ -212,9 +212,15 @@ test('image observation reads only the verified original media bytes and rejects
       ? { messages: [{ message_id: 1, message: [{ type: 'image', data: { file } }] }] }
       : { file: path, file_size: bytes.length }
   )
-  const history = await tools.execute('qq_context', { action: 'history' }, 'a', 'group:34007', signal())
+  const history = (await tools.execute(
+    'qq_context',
+    { action: 'history' },
+    'a',
+    'group:34007',
+    signal()
+  )) as any
   const args = { action: 'image', reference: history.messages[0].content[0].reference }
-  const image = await tools.execute('qq_context', args, 'a', 'group:34007', signal())
+  const image = (await tools.execute('qq_context', args, 'a', 'group:34007', signal())) as any
   assert.equal(image.image.mimeType, 'image/png')
   assert.deepEqual(Buffer.from(image.image.data, 'base64'), bytes)
   await assert.rejects(tools.execute('qq_context', args, 'b', 'group:34007', signal()), /不属于/)
@@ -303,7 +309,13 @@ test('QQ image reuse resolves only an observed hash and sends immutable verified
     assert.deepEqual(Buffer.from(params.message[0].data.file.slice('base64://'.length), 'base64'), bytes)
     return { message_id: 4 }
   })
-  const history = await context.execute('qq_context', { action: 'history' }, 'a', 'group:34007', signal())
+  const history = (await context.execute(
+    'qq_context',
+    { action: 'history' },
+    'a',
+    'group:34007',
+    signal()
+  )) as any
   assert.deepEqual(JSON.parse(JSON.stringify(history)), history, 'native tool results must be lossless JSON')
   const args = { action: 'image', reference: history.messages[0].content[0].reference }
   mismatch = true
@@ -335,13 +347,13 @@ test('QQ history retains identity and rich segments without promoting embedded i
       ]
     }
   })
-  const result = await context.execute(
+  const result = (await context.execute(
     'qq_context',
     { action: 'history', count: 10, before: 30 },
     'a',
     'group:34007',
     signal()
-  )
+  )) as any
   assert.deepEqual(calls, [
     { action: 'get_group_msg_history', params: { group_id: 34007, count: 10, message_seq: 30 } }
   ])
@@ -373,7 +385,13 @@ test('QQ expression image capabilities cannot cross chats, sessions, or accept c
     assert.equal(params.group_id, 34007)
     return { message_id: 99 }
   })
-  const history = await context.execute('qq_context', { action: 'history' }, 'a', 'group:34007', signal())
+  const history = (await context.execute(
+    'qq_context',
+    { action: 'history' },
+    'a',
+    'group:34007',
+    signal()
+  )) as any
   const content = history.messages[0].content
   assert.equal(content[0].available, false)
   assert.equal(content[1].available, false)

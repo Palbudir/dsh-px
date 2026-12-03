@@ -1,8 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { attentionDelivery, parseAttention, QqAttentionControl } from '../packages/dsh-px-qq/src/attention'
-import { parseQqSettings } from '../packages/dsh-px-qq/src/settings'
-import { channelFor } from '../packages/dsh-px-qq/src/policy'
+import {
+  attentionDelivery,
+  parseAttention,
+  QqAttentionControl
+} from '../packages/dsh-px-channels/src/qq/attention'
+import { parseQqSettings } from '../packages/dsh-px-channels/src/qq/settings'
+import { channelFor } from '../packages/dsh-px-channels/src/qq/policy'
 
 const group = { chatId: 'group:22002', mentioned: false, self: false }
 test('normal mode reads direct requests and watched groups, previews other groups, and focus covers every received group', () => {

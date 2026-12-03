@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { QqConversation } from '../packages/dsh-px-qq/src/conversation'
+import { QqConversation } from '../packages/dsh-px-channels/src/qq/conversation'
 
 const signal = () => new AbortController().signal
 test('long messages and all segments can be reconstructed through scoped continuation pages', async () => {
@@ -13,7 +13,13 @@ test('long messages and all segments can be reconstructed through scoped continu
   const tools = new QqConversation(async () => ({
     messages: [{ message_id: 1, message_seq: 33, message: segments }]
   }))
-  const history = await tools.execute('qq_context', { action: 'history' }, 's', 'group:34007', signal())
+  const history = (await tools.execute(
+    'qq_context',
+    { action: 'history' },
+    's',
+    'group:34007',
+    signal()
+  )) as any
   assert.equal(history.truncated, true)
   assert.equal(history.messages[0].truncated, true)
   const reference = history.messages[0].reference,
@@ -21,13 +27,13 @@ test('long messages and all segments can be reconstructed through scoped continu
   let cursor: any = { offset: 0, textOffset: 0 },
     pages = 0
   do {
-    const page = await tools.execute(
+    const page = (await tools.execute(
       'qq_context',
       { action: 'message', reference, ...cursor },
       's',
       'group:34007',
       signal()
-    )
+    )) as any
     assert.ok(page.content.length <= 30)
     assert.ok(page.content.reduce((n: number, p: any) => n + (p.text?.length ?? 0), 0) <= 8000)
     for (const part of page.content) {
@@ -70,13 +76,13 @@ test('dense image history keeps every returned preview live and all remaining im
   const tools = new QqConversation(async (action) =>
     action === 'get_group_msg_history' ? { messages } : (sent++, { message_id: sent })
   )
-  const history = await tools.execute(
+  const history = (await tools.execute(
     'qq_context',
     { action: 'history', count: 50 },
     's',
     'group:34007',
     signal()
-  )
+  )) as any
   const previews = history.messages.flatMap((m: any) => m.content)
   assert.equal(previews.length, 200)
   for (const p of previews)
@@ -91,13 +97,13 @@ test('dense image history keeps every returned preview live and all remaining im
   let images = 0
   for (const message of history.messages) {
     assert.equal(message.truncated, true)
-    const page = await tools.execute(
+    const page = (await tools.execute(
       'qq_context',
       { action: 'message', reference: message.reference },
       's',
       'group:34007',
       signal()
-    )
+    )) as any
     assert.equal(page.next, null)
     for (const p of page.content) {
       await tools.execute(

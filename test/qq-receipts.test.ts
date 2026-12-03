@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { QqReceipts, UncertainQqReceipt, receiptKey } from '../packages/dsh-px-qq/src/receipts'
+import { QqReceipts, UncertainQqReceipt, receiptKey } from '../packages/dsh-px-channels/src/qq/receipts'
 
 test('concurrent delivery and a restarted adapter do not repeat one accepted native input', async () => {
   const root = await mkdtemp(join(tmpdir(), 'px-qq-receipts-')),

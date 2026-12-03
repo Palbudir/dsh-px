@@ -1,6 +1,6 @@
-import { ChannelAttentionObserver } from '../../shared/channel-attention-observer'
-import { analyzeChannelNotices } from '../../shared/channel-attention-analysis'
-import { decideChannelAttention } from '../../shared/channel-attention'
+import { ChannelAttentionObserver } from './core/channel-attention-observer'
+import { analyzeChannelNotices } from './core/channel-attention-analysis'
+import { decideChannelAttention } from './core/channel-attention'
 import type { ChannelInbox } from './core/channel-inbox'
 import { ChannelError, channelRoute, type ChannelAccount } from './channel-settings'
 

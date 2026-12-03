@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { isAbsolute } from 'node:path'
-import type { ChannelAttentionRouting } from '../../shared/channel-attention'
+import type { ChannelAttentionRouting } from './core/channel-attention'
 import { parseMailRelations } from '../../shared/persona-mail-policy'
 
 export interface ChannelAccount {
@@ -44,7 +44,7 @@ const list = (value: unknown, max = 200): value is string[] =>
   value.length <= max &&
   value.every((x) => identifier(x, 512)) &&
   new Set(value).size === value.length
-export { defaultChannelAttention } from '../../shared/channel-attention'
+export { defaultChannelAttention } from './core/channel-attention'
 export function channelRoute(account: ChannelAccount, conversationId: string) {
   const route = account.routes?.find((row) => row.conversationId === conversationId)
   return {

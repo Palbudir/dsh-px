@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
-import { QqAttentionInbox } from '../packages/dsh-px-qq/src/attention-inbox'
-import { QqSessionPolicy } from '../packages/dsh-px-qq/src/session-policy'
-import { DEFAULT_QQ_SETTINGS } from '../packages/dsh-px-qq/src/policy'
-import { parseAttention } from '../packages/dsh-px-qq/src/attention'
+import { QqAttentionInbox } from '../packages/dsh-px-channels/src/qq/attention-inbox'
+import { QqSessionPolicy } from '../packages/dsh-px-channels/src/qq/session-policy'
+import { DEFAULT_QQ_SETTINGS } from '../packages/dsh-px-channels/src/qq/policy'
+import { parseAttention } from '../packages/dsh-px-channels/src/qq/attention'
 
 test('rejected direct inputs receive bounded feedback without executing or flooding passive chats', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'px-capacity-notice-'))

@@ -12,8 +12,8 @@ import {
   type PersonaMailSender
 } from '../../shared/persona-mail-policy'
 import { renderPersonaExpression } from '../../shared/persona-expression'
-import { publicInputBoundary } from '../../shared/public-input'
-import { nativeModelSelection } from '../../shared/native-model-selection'
+import { publicInputBoundary } from './core/public-input'
+import { nativeModelSelection } from './core/native-model-selection'
 import { CONVERSATION_MEMORY_DEFINITIONS } from './conversation-memory-tools'
 
 const get = (ctx: any, key: string) => (ctx.get ? ctx.get(key) : ctx[key])

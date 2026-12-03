@@ -1,7 +1,7 @@
 import { CONVERSATION_MEMORY_DEFINITIONS } from './conversation-memory-tools'
 import { CHANNEL_CONVERSATION_TOOLS } from '../../shared/channel-source'
 import { renderPersonaExpression } from '../../shared/persona-expression'
-import { publicInputBoundary } from '../../shared/public-input'
+import { publicInputBoundary } from './core/public-input'
 import { ChannelError } from './channel-settings'
 
 const get = (ctx: any, key: string) => (ctx.get ? ctx.get(key) : ctx[key])

@@ -327,3 +327,45 @@ test('missing composition receipt recovers managed declarations without reviving
   assert.equal(f.manifest().dependencies['dsh-px-schedules'], undefined)
   assert.ok(f.manifest().dependencies['dsh-px-annotations'])
 })
+
+test('upgrade from 0.9 retires PX-owned dsh-px-qq into dsh-px-channels while preserving cordis patch overrides', async (t) => {
+  const f = fixture(t)
+  await provisionNativeComposition(f)
+  const receiptPath = join(f.profile, '.dsh-px/composition-state.json')
+  const state = JSON.parse(readFileSync(receiptPath, 'utf8'))
+  const oldQqSpec =
+    'file:' + join(f.profile, '.dsh-px', 'dsh-px-qq-' + 'b'.repeat(64) + '.tgz').replaceAll('\\', '/')
+  state.version = '0.9.0-alpha.1'
+  state.seenFeatures = state.seenFeatures.filter((n: string) => n !== 'dsh-px-channels').concat('dsh-px-qq')
+  delete state.specs['dsh-px-channels']
+  state.specs['dsh-px-qq'] = oldQqSpec
+  writeFileSync(receiptPath, JSON.stringify(state))
+  const m = f.manifest()
+  delete m.dependencies['dsh-px-channels']
+  m.dependencies['dsh-px-qq'] = oldQqSpec
+  m.dsh.profile.bundles = m.dsh.profile.bundles
+    .filter((n: string) => n !== 'dsh-px-channels')
+    .concat('dsh-px-qq')
+  f.save(m)
+  const patchPath = join(f.profile, 'cordis.patch.yml')
+  const patchWithQqDisabled = readFileSync(patchPath, 'utf8') + '- id: dsh-px-qq\n  disabled: true\n'
+  writeFileSync(patchPath, patchWithQqDisabled)
+  assert.equal(await provisionNativeComposition(f), 'installed')
+  assert.equal(f.manifest().dependencies['dsh-px-qq'], undefined)
+  assert.ok(!f.manifest().dsh.profile.bundles.includes('dsh-px-qq'))
+  assert.ok(f.manifest().dependencies['dsh-px-channels'])
+  assert.ok(f.manifest().dsh.profile.bundles.includes('dsh-px-channels'))
+  assert.equal(readFileSync(patchPath, 'utf8'), patchWithQqDisabled)
+})
+
+test('upgrade preserves user-installed custom dsh-px-qq package untouched', async (t) => {
+  const f = fixture(t)
+  const m = f.manifest()
+  m.dependencies['dsh-px-qq'] = 'file:./custom-qq.tgz'
+  m.dsh.profile.bundles.push('dsh-px-qq')
+  f.save(m)
+  assert.equal(await provisionNativeComposition(f), 'installed')
+  assert.equal(f.manifest().dependencies['dsh-px-qq'], 'file:./custom-qq.tgz')
+  assert.ok(f.manifest().dsh.profile.bundles.includes('dsh-px-qq'))
+  assert.ok(f.manifest().dependencies['dsh-px-channels'])
+})

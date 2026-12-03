@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { PendingInteraction } from '../../../shared/channel-interactions'
+import type { PendingInteraction } from './channel-interactions'
 
 export function ChannelInteractionPanel({
   items,

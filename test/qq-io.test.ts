@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { QqSessionPolicy } from '../packages/dsh-px-qq/src/session-policy'
-import { DEFAULT_QQ_SETTINGS, channelFor } from '../packages/dsh-px-qq/src/policy'
+import { QqSessionPolicy } from '../packages/dsh-px-channels/src/qq/session-policy'
+import { DEFAULT_QQ_SETTINGS, channelFor } from '../packages/dsh-px-channels/src/qq/policy'
 
 function fixture() {
   const settings = { ...DEFAULT_QQ_SETTINGS, accountId: '12001', authorizedUsers: ['23007'], personaId: 'p' }

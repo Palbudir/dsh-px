@@ -10,7 +10,7 @@ import {
   defaultChannelAttention,
   type ChannelAccount
 } from '../packages/dsh-px-channels/src/channel-settings'
-import { ChannelAttentionObserver } from '../packages/shared/channel-attention-observer'
+import { ChannelAttentionObserver } from '../packages/dsh-px-channels/src/core/channel-attention-observer'
 import { isInternalSession } from '../packages/dsh-px-memory/src/store'
 
 test('shared attention roots remain internal while ordinary channel sessions keep their conversational identity', () => {

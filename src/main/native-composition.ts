@@ -37,6 +37,9 @@ export interface CompositionOptions {
   knowledgeDirectory?: string
 }
 const TRACKED = ['package.json', 'pnpm-lock.yaml', 'cordis.patch.yml', 'cordis.yml']
+const RETIRED_FEATURES: ReadonlyArray<{ name: string; replacedBy: string }> = [
+  { name: 'dsh-px-qq', replacedBy: 'dsh-px-channels' }
+]
 const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex')
 function readJson(path: string): any {
   return JSON.parse(readFileSync(path, 'utf8'))
@@ -283,11 +286,24 @@ export async function provisionNativeComposition(
   next.dependencies ??= {}
   next.dsh ??= {}
   next.dsh.profile ??= {}
-  const bundles = selected.filter((n) => n !== 'dsh-px-pack')
+  const retiredOwned = new Set(
+    RETIRED_FEATURES.filter((entry) =>
+      ownedFeatureSpec(options.profile, own, entry.name, manifest.dependencies?.[entry.name])
+    ).map((entry) => entry.name)
+  )
+  const retiredReplacements = new Set(
+    RETIRED_FEATURES.filter(
+      (entry) => retiredOwned.has(entry.name) && manifest.dependencies?.[entry.replacedBy] === undefined
+    ).map((entry) => entry.replacedBy)
+  )
+  const bundles = selected.filter((n) => n !== 'dsh-px-pack' && !retiredOwned.has(n))
   const specs: Record<string, string> = {}
   const seen = new Set(
     state?.version === 'recovered'
-      ? [...members.map((f) => f.name), ...Object.keys(state.specs)]
+      ? [
+          ...members.map((f) => f.name).filter((name) => !retiredReplacements.has(name)),
+          ...Object.keys(state.specs)
+        ]
       : (state?.seenFeatures ?? (state ? [...LEGACY_FEATURE_BUNDLES, ...Object.keys(state.specs)] : []))
   )
   if (!state && !bundles.includes('dsh-px-core')) bundles.push('dsh-px-core')
@@ -327,6 +343,9 @@ export async function provisionNativeComposition(
     if ((!state || newlyOffered) && wasEnabled && !bundles.includes(feature.name)) bundles.push(feature.name)
   }
   delete next.dependencies['dsh-px-pack']
+  for (const name of retiredOwned) {
+    delete next.dependencies[name]
+  }
   next.dsh.profile.bundles = bundles
   const patchPath = join(options.profile, 'cordis.patch.yml')
   const patch = existsSync(patchPath) ? readFileSync(patchPath, 'utf8') : ''

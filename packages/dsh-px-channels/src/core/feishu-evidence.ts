@@ -1,4 +1,4 @@
-import type { ChannelAttentionMessage } from '../../../shared/channel-attention'
+import type { ChannelAttentionMessage } from './channel-attention'
 
 export interface FeishuAccountBinding {
   botId: string

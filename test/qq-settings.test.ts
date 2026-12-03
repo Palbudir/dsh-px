@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NativeQqSettings, parseQqSettings } from '../packages/dsh-px-qq/src/settings'
-import { DEFAULT_QQ_SETTINGS } from '../packages/dsh-px-qq/src/policy'
+import { NativeQqSettings, parseQqSettings } from '../packages/dsh-px-channels/src/qq/settings'
+import { DEFAULT_QQ_SETTINGS } from '../packages/dsh-px-channels/src/qq/policy'
 
 test('native QQ edits preserve foreign settings and reject a concurrent writer before mutation', async () => {
   const entry = {

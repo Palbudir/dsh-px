@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ChannelInteractions, approvalText } from '../packages/shared/channel-interactions'
+import { ChannelInteractions, approvalText } from '../packages/dsh-px-channels/src/core/channel-interactions'
 import { ChannelSendQueue } from '../packages/dsh-px-channels/src/core/channel-send-queue'
 import { channelControl, type ChannelControlAudit } from '../packages/shared/channel-control'
 import { Session, SessionId, appendPluginRecord, pluginRecordOf } from '@deepseek-ai/dsh-session'
 import { historyRecord } from '../packages/dsh-px-memory/src/history'
-import { stopNativeTaskActors } from '../packages/shared/native-task-stop'
+import { stopNativeTaskActors } from '../packages/dsh-px-channels/src/core/native-task-stop'
 
 test('control audit uses native ignorable plugin records and survives a restored session without becoming a user command', () => {
   const session = Session.create(SessionId('control-audit')),

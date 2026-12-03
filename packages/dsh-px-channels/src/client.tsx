@@ -52,7 +52,7 @@ export function apply(ctx: ChannelsClientContext): void {
   })
   ctx.slots.inject('settings.section', () =>
     ctx.slots.register(
-      { name: 'settings.section', id: 'dsh-px-channels', order: 24, label: '渠道与活动' },
+      { name: 'settings.section', id: 'dsh-px-channels', order: 24, label: '渠道与协作' },
       () => <ChannelsPanel navigation={channelNavigation} />
     )
   )

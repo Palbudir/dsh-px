@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { QqAttentionInbox } from '../packages/dsh-px-qq/src/attention-inbox'
+import { QqAttentionInbox } from '../packages/dsh-px-channels/src/qq/attention-inbox'
 
 function fixture(t: any, bounds?: any) {
   const dir = mkdtempSync(join(tmpdir(), 'px-attention-inbox-')),

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { inspectOneBot } from '../packages/dsh-px-qq/src/connection'
+import { inspectOneBot } from '../packages/dsh-px-channels/src/qq/connection'
 
 function factory(online: boolean, statusFirst: boolean) {
   return class Socket extends EventEmitter {

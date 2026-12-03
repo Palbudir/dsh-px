@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { MemoryStore, memoryContext } from '../packages/dsh-px-memory/src/store'
 import { expressionStarter, renderPersonaExpression } from '../packages/shared/persona-expression'
-import { installPublicQqAgent } from '../packages/dsh-px-qq/src/public-agent'
+import { installPublicQqAgent } from '../packages/dsh-px-channels/src/qq/public-agent'
 
 function fixture(t: any) {
   const dir = mkdtempSync(join(tmpdir(), 'px-persona-expression-'))

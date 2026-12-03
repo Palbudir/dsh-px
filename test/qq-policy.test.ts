@@ -6,7 +6,7 @@ import {
   taskRequester,
   localEndpoint,
   DEFAULT_QQ_SETTINGS
-} from '../packages/dsh-px-qq/src/policy'
+} from '../packages/dsh-px-channels/src/qq/policy'
 import { historyRecord } from '../packages/dsh-px-memory/src/history'
 import { handoffFrom } from '../packages/dsh-px-memory/src/continuation'
 import { hasStarted } from '../packages/dsh-px-memory/src/identity'

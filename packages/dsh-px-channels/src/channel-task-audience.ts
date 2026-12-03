@@ -1,4 +1,4 @@
-import { publicInputBoundary } from '../../shared/public-input'
+import { publicInputBoundary } from './core/public-input'
 import { publicTaskCanAsk } from '../../shared/work-continuity-policy'
 import { renderPersonaExpression } from '../../shared/persona-expression'
 import { CONVERSATION_MEMORY_DEFINITIONS } from './conversation-memory-tools'

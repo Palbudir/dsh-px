@@ -10,8 +10,7 @@
     "dsh-px-schedules",
     "dsh-px-memory",
     "dsh-px-computer",
-    "dsh-px-channels",
-    "dsh-px-qq"
+    "dsh-px-channels"
   ],
   "deferredCommunity": ["dshmarket", "dsh-mermaid-render", "dsh-find-plugin"]
 }

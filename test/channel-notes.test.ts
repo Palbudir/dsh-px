@@ -7,7 +7,7 @@ import { MemoryStore, type SessionChannel } from '../packages/dsh-px-memory/src/
 import { KnowledgeBank } from '../packages/dsh-px-memory/src/knowledge'
 import { HistoryIndex } from '../packages/dsh-px-memory/src/history'
 import { ChannelNotes } from '../packages/dsh-px-memory/src/channel-notes'
-import { messageSource, DEFAULT_QQ_SETTINGS } from '../packages/dsh-px-qq/src/policy'
+import { messageSource, DEFAULT_QQ_SETTINGS } from '../packages/dsh-px-channels/src/qq/policy'
 
 const signal = () => new AbortController().signal
 function fixture(t: any, provider = 'qq') {

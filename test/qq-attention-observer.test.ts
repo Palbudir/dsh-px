@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
-import { QqAttentionObserver } from '../packages/dsh-px-qq/src/attention-observer'
-import type { QqNotice } from '../packages/dsh-px-qq/src/attention-inbox'
+import { QqAttentionObserver } from '../packages/dsh-px-channels/src/qq/attention-observer'
+import type { QqNotice } from '../packages/dsh-px-channels/src/qq/attention-inbox'
 
 const notice: QqNotice = {
   chatId: 'group:34007',

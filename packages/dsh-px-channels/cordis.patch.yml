@@ -5,3 +5,7 @@
       name: dsh-px-channels
       config:
         channelSettings: true
+    - id: dsh-px-qq
+      name: dsh-px-channels
+      config:
+        qqHost: true

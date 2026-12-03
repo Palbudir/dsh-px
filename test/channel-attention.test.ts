@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { decideChannelAttention, type ChannelAttentionRouting } from '../packages/shared/channel-attention'
+import {
+  decideChannelAttention,
+  type ChannelAttentionRouting
+} from '../packages/dsh-px-channels/src/core/channel-attention'
 
 const normal: ChannelAttentionRouting = {
   mode: 'normal',

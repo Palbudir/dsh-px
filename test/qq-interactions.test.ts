@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { QqInteractions, approvalText, questionAnswer } from '../packages/dsh-px-qq/src/interactions'
+import { QqInteractions, approvalText, questionAnswer } from '../packages/dsh-px-channels/src/qq/interactions'
 
 const request = (signal?: AbortSignal) => ({
   agent: {

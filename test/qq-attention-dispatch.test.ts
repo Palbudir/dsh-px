@@ -4,9 +4,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { QqAttentionInbox } from '../packages/dsh-px-qq/src/attention-inbox'
-import { QqAttentionDispatch } from '../packages/dsh-px-qq/src/attention-dispatch'
-import { parseAttention } from '../packages/dsh-px-qq/src/attention'
+import { QqAttentionInbox } from '../packages/dsh-px-channels/src/qq/attention-inbox'
+import { QqAttentionDispatch } from '../packages/dsh-px-channels/src/qq/attention-dispatch'
+import { parseAttention } from '../packages/dsh-px-channels/src/qq/attention'
 
 function fixture(t: any) {
   const dir = mkdtempSync(join(tmpdir(), 'px-attention-dispatch-'))
