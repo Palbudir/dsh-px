@@ -1,6 +1,6 @@
-import { createWorkspaceClient, inject } from './client/runtime'
+import { createWorkspaceClient, inject } from '../../shared/workspace/runtime'
 import { SessionBar } from './client/session-bar'
-import type { Client } from './client/contracts'
+import type { Client } from '../../shared/workspace/contracts'
 export { inject }
 export function apply(raw: Omit<Client, 'capabilities'>): void {
   const ctx = createWorkspaceClient(raw)

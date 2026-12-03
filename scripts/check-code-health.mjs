@@ -272,14 +272,11 @@ export function analyzeRepository(repoRoot, rules = DEFAULT_RULES) {
   ]
   const scriptFiles = walkFiles('scripts', SCRIPT_EXTENSIONS, repoRoot)
 
-  const sharedDir = join(repoRoot, 'packages', 'shared')
-  const sharedModules = existsSync(sharedDir)
-    ? readdirSync(sharedDir, { withFileTypes: true })
-        .filter((ent) => ent.isFile() && /\.(?:ts|tsx)$/.test(ent.name))
-        .map((ent) => ent.name.replace(/\.(?:ts|tsx)$/, ''))
-        .sort()
-    : []
+  const sharedModules = walkFiles('packages/shared', SOURCE_EXTENSIONS, repoRoot)
+    .map((rel) => rel.slice('packages/shared/'.length).replace(/\.(?:ts|tsx)$/, ''))
+    .sort()
   const sharedConsumers = Object.fromEntries(sharedModules.map((mod) => [mod, new Set()]))
+  const sharedDeps = Object.fromEntries(sharedModules.map((mod) => [mod, new Set()]))
 
   const crossPackageEdges = {}
   const oversizedFiles = {}
@@ -305,7 +302,12 @@ export function analyzeRepository(repoRoot, rules = DEFAULT_RULES) {
       const resolved = toPosix(normalize(join(dirname(relPath), spec)))
       if (resolved.startsWith('packages/shared/')) {
         const mod = resolved.slice('packages/shared/'.length).replace(/\.(?:ts|tsx)$/, '')
-        if (owner !== 'shared' && sharedConsumers[mod]) sharedConsumers[mod].add(owner)
+        if (owner !== 'shared' && sharedConsumers[mod]) {
+          sharedConsumers[mod].add(owner)
+        } else if (owner === 'shared' && sharedDeps[mod]) {
+          const selfMod = relPath.slice('packages/shared/'.length).replace(/\.(?:ts|tsx)$/, '')
+          if (selfMod !== mod) sharedDeps[selfMod]?.add(mod)
+        }
       }
 
       if (relPath.startsWith('packages/')) {
@@ -341,6 +343,21 @@ export function analyzeRepository(repoRoot, rules = DEFAULT_RULES) {
     for (const match of commentFree.matchAll(/packages\/shared\/([A-Za-z0-9_.-]+)/g)) {
       const mod = match[1].replace(/\.(?:ts|tsx)$/, '')
       if (sharedConsumers[mod]) sharedConsumers[mod].add('scripts')
+    }
+  }
+
+  let propagated = true
+  while (propagated) {
+    propagated = false
+    for (const mod of sharedModules) {
+      for (const dep of sharedDeps[mod]) {
+        for (const consumer of sharedConsumers[mod]) {
+          if (!sharedConsumers[dep].has(consumer)) {
+            sharedConsumers[dep].add(consumer)
+            propagated = true
+          }
+        }
+      }
     }
   }
 

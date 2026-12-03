@@ -1,5 +1,5 @@
 import * as z from 'zod/mini'
-import type { ContextTier } from '../../shared/context-policy'
+import type { ContextTier } from './context-policy-model'
 
 const route = { provider: z.string(), model: z.string(), reasoningEffort: z.optional(z.string()) }
 const binding = z.object({

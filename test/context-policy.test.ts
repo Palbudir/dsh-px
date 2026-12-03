@@ -6,7 +6,7 @@ import {
   positiveCapacity,
   budgetEntries,
   assertSameTier
-} from '../packages/shared/context-policy'
+} from '../packages/dsh-px-workbench/src/context-policy-model'
 
 test('model tier boundaries include exact 64K and 256K; unknown is minimum without an invented capacity', () => {
   assert.equal(contextTier(), 'minimum')

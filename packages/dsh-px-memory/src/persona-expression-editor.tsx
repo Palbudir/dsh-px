@@ -1,6 +1,11 @@
-import { controlStyle } from './ui'
-import { EXPRESSION_STYLES, expressionStarter, type PersonaExpression } from './persona-expression'
-import { SCENE_LABELS, type PersonaSceneRule } from './persona-scenes'
+import { controlStyle } from '../../shared/ui'
+import {
+  EXPRESSION_STYLES,
+  SCENE_LABELS,
+  expressionStarter,
+  type PersonaExpression,
+  type PersonaSceneRule
+} from '../../shared/persona-expression'
 
 export function PersonaExpressionEditor({
   value,

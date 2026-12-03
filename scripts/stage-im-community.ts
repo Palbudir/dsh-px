@@ -44,7 +44,7 @@ export function stageImCommunity(
     maxBuffer: 1024 * 1024
   })
   const { buildSync } = createRequire(join(repository, 'package.json'))('esbuild') as typeof import('esbuild')
-  const panelFile = join(repository, 'packages/shared/im-reception-panel.tsx')
+  const panelFile = join(repository, 'src/shared/im-reception-panel.tsx')
   const panel = buildSync({
     entryPoints: [panelFile],
     bundle: true,

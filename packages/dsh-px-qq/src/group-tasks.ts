@@ -6,7 +6,7 @@ import { QQ_CONVERSATION_GUIDANCE, installConversationTools } from './conversati
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { channelFor, messageSource, QqError, type QqSettings } from './policy'
-import type { SessionChannel } from '../../dsh-px-memory/src/store'
+import type { SessionChannel } from '../../shared/subject-context'
 import { registerSharedQqKnowledge } from './public-agent'
 import { publicInputBoundary } from './public-input'
 import { renderPersonaExpression, type PersonaExpression } from '../../shared/persona-expression'

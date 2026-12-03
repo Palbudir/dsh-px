@@ -15,7 +15,7 @@ import {
   renderPersonaExpression,
   type PersonaExpression
 } from '../../shared/persona-expression'
-import { PersonaExpressionEditor } from '../../shared/persona-expression-editor'
+import { PersonaExpressionEditor } from './persona-expression-editor'
 import { ChannelNotesPanel } from './channel-notes-panel'
 import { SegmentPanel } from './segment-panel'
 import { MemoryFeedbackPanel } from './memory-feedback-panel'

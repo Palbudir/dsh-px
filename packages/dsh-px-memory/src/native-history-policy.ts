@@ -1,5 +1,5 @@
 import { publicSession, samePublicConversation, isInternalSession, type MemoryStore } from './store'
-import { personaToolAllowed, personaChannelAllowed } from '../../shared/persona-resources'
+import { personaToolAllowed, personaChannelAllowed } from './persona-resources-schema'
 
 /** Read-only facet for a pinned native-history authorization hook. The id set stays fixed across cursor pages. */
 export function nativeHistoryScope(store: MemoryStore, agent: any, tool: string) {

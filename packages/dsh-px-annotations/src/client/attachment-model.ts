@@ -1,4 +1,4 @@
-import type { Annotation } from '../../../dsh-px-workspace/src/model'
+import type { Annotation } from '../../../shared/workspace/contracts'
 
 export const annotationSource = 'px-annotations'
 export interface Batch {

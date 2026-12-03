@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { dirname } from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
-import { diagnostic } from '../../shared/diagnostics'
+import { diagnostic } from './diagnostics'
 import {
   nextOccurrence,
   type Annotation,

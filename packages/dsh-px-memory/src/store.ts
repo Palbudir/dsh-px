@@ -14,7 +14,7 @@ import {
 import { dirname, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { parsePersonaExpression, type PersonaExpression } from '../../shared/persona-expression'
-import { parsePersonaResources, type PersonaResources } from '../../shared/persona-resources'
+import { parsePersonaResources, type PersonaResources } from './persona-resources-schema'
 import {
   audienceOf,
   sameConversationAudience,

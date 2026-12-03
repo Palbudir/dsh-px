@@ -1,11 +1,7 @@
-import type { Panel, Client } from '../../../dsh-px-workspace/src/client/contracts'
-import type { Content } from '../../../dsh-px-workspace/src/client/panel-types'
-import { base, stamp, useData, errorText } from '../../../dsh-px-workspace/src/client/data'
+import type { Client, Content, Panel } from '../../../shared/workspace/contracts'
+import { base, errorText, stamp, useData } from '../../../shared/workspace/data'
+import { panelAvailability, usePanelCapabilities } from '../../../shared/workspace/panel-availability'
 import { useState } from 'react'
-import {
-  panelAvailability,
-  usePanelCapabilities
-} from '../../../dsh-px-workspace/src/client/panel-availability'
 export function ArtifactsPanel({ ctx, scope, visible }: Panel & { ctx: Client }): unknown {
   const filePanel = panelAvailability(usePanelCapabilities(ctx), 'editor')
   const [openError, setOpenError] = useState('')

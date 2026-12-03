@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Client } from '../../../dsh-px-workspace/src/client/contracts'
+import type { Client } from '../../../shared/workspace/contracts'
 import { selectedSession } from '../../../shared/native-navigation'
 import { QuickNote } from './quick-note'
 import type { AnnotationAttachments } from './attachments'

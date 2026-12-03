@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { createDraftCell, createDraftRegistry } from '../../../shared/draft-store'
+import { createDraftCell, createDraftRegistry } from '../draft-store'
 import { useSnapshot, isOperationPending } from './data'
 
 const prefix = 'dsh-px.draft.v1.'
 const cells = createDraftRegistry(48, (key) => !isOperationPending(key.slice(prefix.length)))
+
 /** The native sidebar unmounts inactive bodies. Keep edits above that lifetime. */
 export function useDraft<T extends object>(
   key: string,
@@ -25,7 +26,9 @@ export function useDraft<T extends object>(
   return [
     value,
     (next) => {
-      if (available) cell.set(next)
+      if (available) {
+        cell.set(next)
+      }
     },
     cell.isUnreadable()
       ? '此窗口草稿格式无法恢复，原记录尚未覆盖。确认放弃后可重新编辑。'

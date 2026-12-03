@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Client } from './contracts'
-import { errorText, useSnapshot } from './data'
+import type { Client } from '../../../shared/workspace/contracts'
+import { errorText, useSnapshot } from '../../../shared/workspace/data'
+import { panelAvailability, usePanelCapabilities } from '../../../shared/workspace/panel-availability'
 import { Icon } from '../../../shared/ui'
 import { attachToolbarLayout } from './host-layout'
-import { panelAvailability, usePanelCapabilities } from './panel-availability'
 import { selectedSession } from '../../../shared/native-navigation'
 
 const panels = [

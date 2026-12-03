@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { installOwnedStyle } from '../packages/shared/owned-style'
+import { installOwnedStyle } from '../packages/shared/workspace/contracts'
 
 test('native materialization cannot adopt PX effect-owned styles; the last owner releases them', () => {
   const old = globalThis.document

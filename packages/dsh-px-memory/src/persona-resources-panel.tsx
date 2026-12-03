@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { requestJson } from '../../shared/client-http'
-import type { PersonaResources } from '../../shared/persona-resources'
+import type { PersonaResources } from './persona-resources-schema'
 
 type ResourceView = {
   personaId: string

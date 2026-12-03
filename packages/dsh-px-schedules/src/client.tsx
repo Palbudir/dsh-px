@@ -1,7 +1,7 @@
-import { createWorkspaceClient, inject } from '../../dsh-px-workspace/src/client/runtime'
+import { createWorkspaceClient, inject } from '../../shared/workspace/runtime'
 import { createNativeSidebar } from '../../shared/native-sidebar'
 import { SchedulesPanel } from './client/schedules'
-import type { Client, Panel } from '../../dsh-px-workspace/src/client/contracts'
+import type { Client, Panel } from '../../shared/workspace/contracts'
 
 export { inject }
 export function apply(raw: Omit<Client, 'capabilities'>): void {

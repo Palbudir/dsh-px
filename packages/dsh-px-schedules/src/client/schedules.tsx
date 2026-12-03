@@ -1,12 +1,23 @@
-import { useOperation } from '../../../dsh-px-workspace/src/client/data'
 import { useState } from 'react'
-import { useDraft } from '../../../dsh-px-workspace/src/client/drafts'
+import { useDraft } from '../../../shared/workspace/drafts'
 import { ConfirmDelete } from '../../../shared/ui'
-import type { Panel, Client } from '../../../dsh-px-workspace/src/client/contracts'
-import type { Schedule, Timing } from '../../../dsh-px-workspace/src/model'
-import { base, stamp, useData, errorText, post, useSnapshot } from '../../../dsh-px-workspace/src/client/data'
-import { StorageNotice } from '../../../dsh-px-workspace/src/client/storage-notice'
-import { validScheduleDraft } from '../../../dsh-px-workspace/src/client/draft-validation'
+import {
+  validScheduleDraft,
+  type Client,
+  type Panel,
+  type Schedule,
+  type Timing
+} from '../../../shared/workspace/contracts'
+import {
+  base,
+  errorText,
+  post,
+  stamp,
+  useData,
+  useOperation,
+  useSnapshot
+} from '../../../shared/workspace/data'
+import { StorageNotice } from '../../../shared/workspace/runtime'
 function localTime(time: number): string {
   const d = new Date(time)
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)

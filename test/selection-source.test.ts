@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { selectionSource } from '../packages/dsh-px-workspace/src/selection-source'
-import { createQuoteRequests } from '../packages/shared/quote-requests'
+import { createQuoteRequests } from '../packages/shared/workspace/contracts'
 import { quoteMatches } from '../packages/dsh-px-workspace/src/quote-text'
 
 test('sentence selection resolves beyond the initial message page and remains tied to the durable source', () => {

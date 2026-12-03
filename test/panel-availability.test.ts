@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { runInNewContext } from 'node:vm'
 import { createCapabilities } from '../packages/shared/client-capabilities'
-import { createQuoteRequests } from '../packages/shared/quote-requests'
+import { createQuoteRequests } from '../packages/shared/workspace/contracts'
 
 const entries = {
   SessionBar: 'packages/dsh-px-workspace/src/client/session-bar.tsx',

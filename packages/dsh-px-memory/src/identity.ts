@@ -1,6 +1,6 @@
 import { MemoryError, MemoryStore, type Persona } from './store'
 import { conversationalSource, channelMessageOrigin } from '../../shared/channel-source'
-import type { PersonaInteraction } from '../../shared/persona-scenes'
+import type { PersonaInteraction } from '../../shared/persona-expression'
 export interface AgentIdentity {
   session: {
     id: string

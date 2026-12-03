@@ -10,7 +10,7 @@ const code = buildSync({
   platform: 'node',
   format: 'cjs',
   jsx: 'automatic',
-  external: ['react', 'react/jsx-runtime', '*client/data', '*client/drafts'],
+  external: ['react', 'react/jsx-runtime', '*workspace/data', '*workspace/drafts'],
   logLevel: 'silent'
 }).outputFiles[0].text
 

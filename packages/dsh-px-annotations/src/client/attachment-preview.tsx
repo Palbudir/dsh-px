@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AnnotationAttachments } from './attachments'
 import type { Batch, ComposerState } from './attachment-model'
-import { useSnapshot, errorText } from '../../../dsh-px-workspace/src/client/data'
-import type { Client } from '../../../dsh-px-workspace/src/client/contracts'
+import { useSnapshot, errorText } from '../../../shared/workspace/data'
+import type { Client } from '../../../shared/workspace/contracts'
 import { selectedSession } from '../../../shared/native-navigation'
 import { Icon } from '../../../shared/ui'
 

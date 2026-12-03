@@ -3,6 +3,16 @@
  * the host approval service, the in-memory activity log, the pause switch and image projection.
  */
 
+import type { ContentBlock, Image, ImageRef, Route } from '../../shared/model-media'
+export {
+  imageContent,
+  modelSeesImages,
+  type ContentBlock,
+  type Image,
+  type ImageRef,
+  type Route
+} from '../../shared/model-media'
+
 /** Minimal shapes of the host objects this bundle touches. */
 export interface Agent {
   id?: string
@@ -13,10 +23,6 @@ export interface Agent {
   }
   options?: Route
 }
-export interface Route {
-  provider?: string
-  model?: string
-}
 export interface ToolRun {
   callId?: string
   name?: string
@@ -24,16 +30,6 @@ export interface ToolRun {
   signal: AbortSignal
 }
 export type Outcome = 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable'
-export interface ImageRef {
-  attachmentId: string
-  mediaType: string
-}
-export type ContentBlock = { type: 'text'; text: string } | { type: 'image'; attachment: ImageRef }
-export interface Image {
-  /** Canonical base64 payload. */
-  data: string
-  mimeType: string
-}
 
 /** A refusal the model should read as a policy decision, not as a driver failure. */
 export class ComputerUseRefusal extends Error {}
@@ -48,7 +44,6 @@ export interface ActivityEntry {
 }
 
 const LOG_LIMIT = 200
-const MEDIA = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
 
 /** The setting a tool call depends on; turning that setting off or changing it stops the call. */
 export type Capability = 'desktop' | 'browser' | 'confirm'
@@ -246,52 +241,6 @@ export function refusalText(outcome: Outcome, subject: string): string {
   if (outcome === 'unavailable')
     return `${subject}需要用户确认，但未收到本次操作的有效确认。未执行；请检查客户端或 QQ 中的待处理请求，已过期的请求需要重新发起。`
   return `用户没有允许${subject}，未执行。应用或网站的普通访问可由用户在「电脑操作 → 应用与网站授权」中允许；具体动作被拒绝时须停止。不要把口头回复当作工具授权，也不要换一种方式绕过。`
-}
-
-/**
- * Whether the agent's current model accepts image input; mirrors the host MCP bridge so screenshots
- * reach only models that declare the image modality.
- */
-export async function modelSeesImages(
-  ctx: any,
-  agent: Agent | undefined,
-  signal: AbortSignal
-): Promise<boolean> {
-  if (!agent) return false
-  const route = agent.session.requestHeader?.()?.config
-  const provider = route?.provider ?? agent.options?.provider
-  const model = route?.model ?? agent.options?.model
-  const llm = ctx.get?.('llm')
-  if (!provider || !model || !llm || typeof llm.resolveModelInfo !== 'function') return false
-  try {
-    const info = await llm.resolveModelInfo(provider, model, signal)
-    return Array.isArray(info?.inputModalities) && info.inputModalities.includes('image')
-  } catch {
-    return false
-  }
-}
-
-/** Save screenshots as durable attachments; any failure degrades to a text note. */
-export async function imageContent(
-  ctx: any,
-  images: readonly Image[],
-  signal: AbortSignal
-): Promise<ContentBlock[]> {
-  const attachments = ctx.get?.('attachments')
-  const usable = images.filter((image) => MEDIA.has(image.mimeType))
-  if (!usable.length) return []
-  if (!attachments || typeof attachments.saveImages !== 'function')
-    return [{ type: 'text', text: '[截图未附上：宿主没有可用的附件存储]' }]
-  try {
-    signal.throwIfAborted()
-    const refs = await attachments.saveImages(
-      usable.map((image) => ({ data: Buffer.from(image.data, 'base64'), mediaType: image.mimeType }))
-    )
-    return refs.map((attachment: ImageRef) => ({ type: 'image', attachment }))
-  } catch (error) {
-    if (signal.aborted) throw error
-    return [{ type: 'text', text: '[截图未附上：附件存储拒绝了图片]' }]
-  }
 }
 
 /** Every tool returns this canonical value; images travel through `projectContent`. */

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { qqAtomicText } from '../../../src/shared/qq-atomic'
+import { qqAtomicText } from '../../shared/atomic-fs'
 import { QqError } from './policy'
 
 export interface AdmissionMetadata {

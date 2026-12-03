@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { runInNewContext } from 'node:vm'
-import { createQuoteRequests } from '../packages/shared/quote-requests'
+import { createQuoteRequests } from '../packages/shared/workspace/contracts'
 import { createDraftCell } from '../packages/shared/draft-store'
 
 // Execute the actual component. The deterministic hook scheduler controls only

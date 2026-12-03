@@ -1,23 +1,27 @@
-import { useOperation } from '../../../dsh-px-workspace/src/client/data'
 import { useEffect, useRef, useState } from 'react'
-import type { Panel, Client } from '../../../dsh-px-workspace/src/client/contracts'
-import type { Content } from '../../../dsh-px-workspace/src/client/panel-types'
-import type { Annotation, Message } from '../../../dsh-px-workspace/src/model'
+import {
+  validNoteDraft,
+  type Annotation,
+  type Client,
+  type Content,
+  type Message,
+  type Panel
+} from '../../../shared/workspace/contracts'
 import { requestJson } from '../../../shared/client-http'
 import type { AnnotationAttachments } from './attachments'
 import {
   base,
-  stamp,
-  useData,
   errorText,
   post,
   quoteRequests,
+  stamp,
+  useData,
+  useOperation,
   useSnapshot
-} from '../../../dsh-px-workspace/src/client/data'
-import { useDraft } from '../../../dsh-px-workspace/src/client/drafts'
+} from '../../../shared/workspace/data'
+import { useDraft } from '../../../shared/workspace/drafts'
 import { ConfirmDelete } from '../../../shared/ui'
-import { StorageNotice } from '../../../dsh-px-workspace/src/client/storage-notice'
-import { validNoteDraft } from '../../../dsh-px-workspace/src/client/draft-validation'
+import { StorageNotice } from '../../../shared/workspace/runtime'
 import { quoteWhitespace } from '../../../shared/quote-whitespace'
 type Source = Message & { length: number; offset: number; nextOffset: number | null; rendered?: boolean }
 interface NoteDraft {

@@ -1,5 +1,5 @@
 import { qqMessageOrigin, type QqMessageOrigin } from '../../shared/channel-source'
-import type { SessionChannel } from '../../dsh-px-memory/src/store'
+import type { SessionChannel } from '../../shared/subject-context'
 import type { QqAttentionSettings } from './attention'
 
 export interface QqSettings {

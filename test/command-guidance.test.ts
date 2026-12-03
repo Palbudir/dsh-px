@@ -6,7 +6,7 @@ import {
 } from '../packages/dsh-px-taskflow/src/command-guidance'
 import { EvidenceIndex, evidenceDetail, type Event } from '../packages/dsh-px-taskflow/src/evidence'
 import { commandRetryDraft } from '../packages/dsh-px-taskflow/src/command-retry-draft'
-import { appendToDraft } from '../packages/shared/client-input'
+import { appendToDraft } from '../packages/dsh-px-taskflow/src/client-input'
 
 const failure =
   'Error: spawn EPERM\n at ChildProcess.spawn (node:internal/child_process:441:11)\n[exit code: 1]'

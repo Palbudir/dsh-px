@@ -12,7 +12,10 @@ import {
   PersonaResourceAccess,
   installPersonaResourceAccess
 } from '../packages/dsh-px-memory/src/persona-resources'
-import { parsePersonaResources, personaToolAllowed } from '../packages/shared/persona-resources'
+import {
+  parsePersonaResources,
+  personaToolAllowed
+} from '../packages/dsh-px-memory/src/persona-resources-schema'
 
 const rule = (names: string[]) => ({
   tools: { mode: 'selected', names },

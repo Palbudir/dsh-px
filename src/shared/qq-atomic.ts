@@ -1,7 +1,5 @@
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
-import { dirname } from 'node:path'
-import { randomUUID } from 'node:crypto'
-import { setTimeout as delay } from 'node:timers/promises'
+import { readFile } from 'node:fs/promises'
+export { qqAtomicText } from '../../packages/shared/atomic-fs'
 
 /** Validate before loading: a damaged mapping must never become an empty, writable replacement. */
 export async function qqReadMetadata(
@@ -40,34 +38,4 @@ export async function qqReadMetadata(
     throw Error('QQ 接续记录格式损坏，原文件已保留；请恢复记录后重新启用 QQ 组件')
   }
   return text
-}
-
-/** Bounded Windows sharing-violation recovery; never truncates the previous valid file. */
-export async function qqAtomicText(
-  file: string,
-  text: string,
-  move: (source: string, destination: string) => Promise<void> = rename
-): Promise<void> {
-  await mkdir(dirname(file), { recursive: true })
-  const temporary = file + '.tmp-' + randomUUID()
-  try {
-    const handle = await open(temporary, 'wx', 0o600)
-    try {
-      await handle.writeFile(text, 'utf8')
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await move(temporary, file)
-        return
-      } catch (error: any) {
-        if (attempt >= 5 || !['EPERM', 'EACCES', 'EBUSY'].includes(error?.code)) throw error
-        await delay(25 * 2 ** attempt)
-      }
-    }
-  } finally {
-    await rm(temporary, { force: true }).catch(() => {})
-  }
 }

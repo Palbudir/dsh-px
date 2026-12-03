@@ -4,7 +4,7 @@ import {
   positiveCapacity,
   assertSameTier,
   type ContextTier
-} from '../../shared/context-policy'
+} from './context-policy-model'
 import { contextState } from './context-state'
 import { skipRepeatedCheckpoint } from './compaction-progress'
 

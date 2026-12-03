@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { writeAtomic } from '../../../src/main/native-atomic'
+import { writeAtomic } from '../../shared/atomic-fs'
 
 interface IndexHost {
   sessionController: {

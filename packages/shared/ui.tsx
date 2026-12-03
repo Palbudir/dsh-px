@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { installOwnedStyle } from './owned-style'
+import { installOwnedStyle } from './workspace/contracts'
 
 /** Theme tokens are resolved by DSH; this sheet affects only PX-owned surfaces. */
 export const uiCss = `

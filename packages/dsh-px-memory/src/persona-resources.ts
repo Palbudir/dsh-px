@@ -3,7 +3,7 @@ import {
   personaToolAllowed,
   parsePersonaResources,
   type PersonaResources
-} from '../../shared/persona-resources'
+} from './persona-resources-schema'
 import { MemoryError, validId, type MemoryStore } from './store'
 import type { TurnIdentity, AgentIdentity } from './identity'
 import { service } from './history'

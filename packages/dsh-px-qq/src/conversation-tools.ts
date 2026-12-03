@@ -1,5 +1,5 @@
 import { QqError } from './policy'
-import { imageContent, modelSeesImages, type ContentBlock } from '../../dsh-px-computer/src/runtime'
+import { imageContent, modelSeesImages, type ContentBlock } from '../../shared/model-media'
 
 export { QQ_CONVERSATION_TOOLS } from '../../shared/channel-source'
 
