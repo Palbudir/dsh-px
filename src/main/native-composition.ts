@@ -1,10 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { isMap, isSeq, parseDocument } from 'yaml'
 import {
   FEATURE_BUNDLES,
-  FOUNDATION_PLUGINS,
   LEGACY_FEATURE_BUNDLES,
   isFeatureName,
   validFeatureList,
@@ -17,6 +15,7 @@ import {
 } from '../shared/distribution'
 import { assertRegularOrAbsent, renameWithRetry, writeAtomic } from './native-atomic'
 import { projectKnowledgeDefaults, scopedKnowledgeDefaults } from './community-defaults'
+import { migrateChannelsUpgradePatch, migratePatch } from './native-composition-patch'
 
 type Files = Record<string, string | null>
 interface State {
@@ -106,58 +105,6 @@ function ownedFeatureSpec(profile: string, own: string, name: string, spec: unkn
     )
   )
 }
-function migratePatch(text: string, bundles: string[], owned: Set<string>, packEnabled: boolean): string {
-  const doc = parseDocument(text, {
-    customTags: [{ tag: 'tag:yaml.org,2002:js', resolve: (v: string) => v }]
-  })
-  if (doc.errors.length) throw Error('Profile patch cannot be migrated')
-  if (doc.contents === null) return text
-  if (!isSeq(doc.contents)) throw Error('Profile patch must be a sequence')
-  const names = [
-    ...FOUNDATION_PLUGINS,
-    ...FEATURE_BUNDLES.filter((n) => n !== 'dsh-px-files'),
-    'dsh-better-sidebar'
-  ]
-  let changed = false
-  const switches = new Map<string, Array<{ index: number; value: unknown }>>()
-  for (const [index, row] of doc.contents.items.entries())
-    if (isMap(row)) {
-      const id = doc.getIn([index, 'id']),
-        name = doc.getIn([index, 'name'])
-      const expected = id === 'better-sidebar' ? 'dsh-better-sidebar' : id
-      if (typeof name === 'string' && typeof expected === 'string' && names.includes(expected as any)) {
-        const path = name.replaceAll('\\', '/')
-        if (path.endsWith(`/node_modules/${expected}/lib/index.js`)) {
-          doc.setIn([index, 'name'], expected)
-          changed = true
-        }
-      }
-      const mapped = expected === 'dsh-better-sidebar' ? 'dsh-px-files' : expected
-      const normalized = doc.getIn([index, 'name'])
-      if (
-        typeof mapped === 'string' &&
-        owned.has(mapped) &&
-        (normalized === undefined || normalized === expected) &&
-        row.has('disabled')
-      ) {
-        switches.set(mapped, [
-          ...(switches.get(mapped) ?? []),
-          { index, value: doc.getIn([index, 'disabled']) }
-        ])
-      }
-    }
-  for (const [feature, rows] of switches) {
-    if (rows.some((row) => typeof row.value !== 'boolean')) continue
-    if (rows.at(-1)!.value === true || !packEnabled) {
-      const at = bundles.indexOf(feature)
-      if (at >= 0) bundles.splice(at, 1)
-    } else if (!bundles.includes(feature)) bundles.push(feature)
-    for (const row of rows) doc.deleteIn([row.index, 'disabled'])
-    changed = true
-  }
-  return changed ? String(doc) : text
-}
-
 /** A single native install applies the full dependency composition while the Desktop profile is locked/offline. */
 export async function provisionNativeComposition(
   options: CompositionOptions
@@ -350,6 +297,16 @@ export async function provisionNativeComposition(
   const patchPath = join(options.profile, 'cordis.patch.yml')
   const patch = existsSync(patchPath) ? readFileSync(patchPath, 'utf8') : ''
   let migrated = legacy ? migratePatch(patch, bundles, new Set(Object.keys(specs)), wasEnabled) : patch
+  const qqRemovedIn09 =
+    !seen.has('dsh-px-channels') &&
+    seen.has('dsh-px-qq') &&
+    manifest.dependencies?.['dsh-px-qq'] === undefined
+  migrated = migrateChannelsUpgradePatch(migrated, {
+    channelsOwned: Boolean(specs['dsh-px-channels']),
+    qqRetiredOwned: retiredOwned.has('dsh-px-qq'),
+    qqRemovedIn09,
+    qqWasDisabled: !selected.includes('dsh-px-qq') || !wasEnabled
+  })
   if (
     (distribution.community ?? []).some(
       (entry) =>

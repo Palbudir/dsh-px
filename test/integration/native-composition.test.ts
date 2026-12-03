@@ -369,3 +369,106 @@ test('upgrade preserves user-installed custom dsh-px-qq package untouched', asyn
   assert.ok(f.manifest().dsh.profile.bundles.includes('dsh-px-qq'))
   assert.ok(f.manifest().dependencies['dsh-px-channels'])
 })
+
+test('upgrade from 0.9 migrates saved dsh-px-channel-settings and named dsh-px-qq patches to dsh-px-channels', async (t) => {
+  const f = fixture(t)
+  await provisionNativeComposition(f)
+  const receiptPath = join(f.profile, '.dsh-px/composition-state.json')
+  const state = JSON.parse(readFileSync(receiptPath, 'utf8'))
+  const oldQqSpec =
+    'file:' + join(f.profile, '.dsh-px', 'dsh-px-qq-' + 'c'.repeat(64) + '.tgz').replaceAll('\\', '/')
+  state.version = '0.9.0-alpha.1'
+  state.seenFeatures = state.seenFeatures.filter((n: string) => n !== 'dsh-px-channels').concat('dsh-px-qq')
+  delete state.specs['dsh-px-channels']
+  state.specs['dsh-px-qq'] = oldQqSpec
+  writeFileSync(receiptPath, JSON.stringify(state))
+  const m = f.manifest()
+  delete m.dependencies['dsh-px-channels']
+  m.dependencies['dsh-px-qq'] = oldQqSpec
+  m.dsh.profile.bundles = m.dsh.profile.bundles
+    .filter((n: string) => n !== 'dsh-px-channels')
+    .concat('dsh-px-qq')
+  f.save(m)
+  const patchPath = join(f.profile, 'cordis.patch.yml')
+  const legacyPatch = [
+    '- id: dsh-px-channel-settings',
+    '  name: dsh-px-workbench',
+    '  config:',
+    '    channelSettings: true',
+    '    pxChannels:',
+    '      accounts:',
+    '        - id: feishu-1',
+    '    pxPersonaMail:',
+    '      enabled: true',
+    '- id: dsh-px-qq',
+    '  name: dsh-px-qq',
+    '  disabled: true',
+    ''
+  ].join('\n')
+  writeFileSync(patchPath, legacyPatch)
+  assert.equal(await provisionNativeComposition(f), 'installed')
+  const migrated = readFileSync(patchPath, 'utf8')
+  assert.match(migrated, /id: dsh-px-channel-settings[\s\S]*name: dsh-px-channels/)
+  assert.match(migrated, /feishu-1/)
+  assert.match(migrated, /pxPersonaMail/)
+  assert.match(migrated, /id: dsh-px-qq[\s\S]*name: dsh-px-channels[\s\S]*disabled: true/)
+  assert.ok(!migrated.includes('name: dsh-px-workbench'))
+  assert.ok(!migrated.includes('name: dsh-px-qq'))
+  assert.equal(await provisionNativeComposition(f), 'unchanged')
+})
+
+test('upgrade from 0.9 preserves disabled dsh-px-qq bundle state as cordis patch override', async (t) => {
+  const f = fixture(t)
+  await provisionNativeComposition(f)
+  const receiptPath = join(f.profile, '.dsh-px/composition-state.json')
+  const state = JSON.parse(readFileSync(receiptPath, 'utf8'))
+  const oldQqSpec =
+    'file:' + join(f.profile, '.dsh-px', 'dsh-px-qq-' + 'd'.repeat(64) + '.tgz').replaceAll('\\', '/')
+  state.version = '0.9.0-alpha.1'
+  state.seenFeatures = state.seenFeatures.filter((n: string) => n !== 'dsh-px-channels').concat('dsh-px-qq')
+  delete state.specs['dsh-px-channels']
+  state.specs['dsh-px-qq'] = oldQqSpec
+  writeFileSync(receiptPath, JSON.stringify(state))
+  const m = f.manifest()
+  delete m.dependencies['dsh-px-channels']
+  m.dependencies['dsh-px-qq'] = oldQqSpec
+  // User disabled dsh-px-qq in 0.9 Plugin Manager (absent from bundles)
+  m.dsh.profile.bundles = m.dsh.profile.bundles.filter(
+    (n: string) => n !== 'dsh-px-channels' && n !== 'dsh-px-qq'
+  )
+  f.save(m)
+  const patchPath = join(f.profile, 'cordis.patch.yml')
+  writeFileSync(patchPath, '[]\n')
+  assert.equal(await provisionNativeComposition(f), 'installed')
+  assert.ok(f.manifest().dsh.profile.bundles.includes('dsh-px-channels'))
+  assert.equal(f.manifest().dependencies['dsh-px-qq'], undefined)
+  const migrated = readFileSync(patchPath, 'utf8')
+  assert.match(migrated, /id: dsh-px-qq[\s\S]*disabled: true/)
+  assert.equal(await provisionNativeComposition(f), 'unchanged')
+})
+
+test('upgrade from 0.9 preserves uninstalled dsh-px-qq choice as disabled qqHost when provisioning channels', async (t) => {
+  const f = fixture(t)
+  await provisionNativeComposition(f)
+  const receiptPath = join(f.profile, '.dsh-px/composition-state.json')
+  const state = JSON.parse(readFileSync(receiptPath, 'utf8'))
+  state.version = '0.9.0-alpha.1'
+  state.seenFeatures = state.seenFeatures.filter((n: string) => n !== 'dsh-px-channels').concat('dsh-px-qq')
+  delete state.specs['dsh-px-channels']
+  delete state.specs['dsh-px-qq']
+  writeFileSync(receiptPath, JSON.stringify(state))
+  const m = f.manifest()
+  delete m.dependencies['dsh-px-channels']
+  delete m.dependencies['dsh-px-qq']
+  m.dsh.profile.bundles = m.dsh.profile.bundles.filter(
+    (n: string) => n !== 'dsh-px-channels' && n !== 'dsh-px-qq'
+  )
+  f.save(m)
+  const patchPath = join(f.profile, 'cordis.patch.yml')
+  writeFileSync(patchPath, '')
+  assert.equal(await provisionNativeComposition(f), 'installed')
+  assert.ok(f.manifest().dsh.profile.bundles.includes('dsh-px-channels'))
+  const migrated = readFileSync(patchPath, 'utf8')
+  assert.match(migrated, /id: dsh-px-qq[\s\S]*disabled: true/)
+  assert.equal(await provisionNativeComposition(f), 'unchanged')
+})

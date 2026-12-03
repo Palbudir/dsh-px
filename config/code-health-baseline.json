@@ -5,9 +5,9 @@
     "maxDenseConstructs": 20
   },
   "summary": {
-    "sourceFiles": 312,
-    "totalLines": 60334,
-    "totalAny": 216,
+    "sourceFiles": 313,
+    "totalLines": 60447,
+    "totalAny": 215,
     "oversizedCount": 0,
     "denseCount": 9,
     "crossEdgeCount": 0,
@@ -67,7 +67,7 @@
     "packages/shared/persona-mail-policy.ts": 1,
     "packages/shared/work-continuity-policy.ts": 1,
     "src/main/import-legacy.ts": 2,
-    "src/main/native-composition.ts": 4,
+    "src/main/native-composition.ts": 3,
     "src/main/pack-cli.ts": 1,
     "src/main/pack-update-window.ts": 6
   },
@@ -77,7 +77,7 @@
     "packages/dsh-px-workbench/src/html-assets.ts": 28,
     "packages/dsh-px-workspace/src/index.ts": 30,
     "src/main/import-legacy.ts": 31,
-    "src/main/native-composition.ts": 42,
+    "src/main/native-composition.ts": 32,
     "src/main/pack-archive.ts": 26,
     "src/main/pack-update-window.ts": 22,
     "src/main/runtime-cache.ts": 21
