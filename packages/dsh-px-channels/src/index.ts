@@ -1,0 +1,33 @@
+import type { HostPluginContext } from '@deepseek-ai/cordis'
+import { installPublicChannelAgent } from './channel-public-agent'
+import { registerChannels } from './channels'
+import { registerPersonaMail } from './persona-mail-service'
+
+export const name = 'dsh-px-channels'
+export const inject: string[] = []
+
+interface ChannelsHost extends HostPluginContext {
+  root?: { emit: (event: string) => void }
+  emit?: (event: string) => void
+}
+
+export async function apply(
+  ctx: ChannelsHost,
+  config: { publicChannel?: boolean; channelSettings?: boolean } = {}
+): Promise<void> {
+  if (config.channelSettings === true) {
+    const owner = ctx.root ?? ctx
+    const notify = () => {
+      owner.emit?.('px/channels-settings')
+    }
+    notify()
+    ctx.effect?.(() => notify, 'channels: configuration change signal')
+    return
+  }
+  if (config.publicChannel === true) {
+    await ctx.inject(['tools', 'systemPrompt'], (host) => installPublicChannelAgent(host))
+    return
+  }
+  registerChannels(ctx)
+  registerPersonaMail(ctx)
+}

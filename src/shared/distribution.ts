@@ -7,6 +7,7 @@ export const FEATURE_BUNDLES = [
   'dsh-px-schedules',
   'dsh-px-memory',
   'dsh-px-computer',
+  'dsh-px-channels',
   'dsh-px-qq'
 ] as const
 /** Legacy receipts did not record the names a user had already been offered. */

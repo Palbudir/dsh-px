@@ -41,6 +41,7 @@ import { searchNativeHandoff, appendNativeHandoffs } from './native-handoff-sear
 import { traceNativeHandoff } from './native-handoff-trace'
 import { HotMemory } from './hot-memory'
 import { currentMemoryEvidence } from './hot-memory-evidence'
+import type { AudiencePolicies } from '../../shared/audience-policy'
 
 export const name = 'dsh-px-memory'
 export const inject: string[] = []
@@ -147,7 +148,7 @@ export function apply(ctx: any): void {
     async (_assembly: any, context: any, next: () => Promise<any>) => {
       const assembly = await next()
       const channel = bindingFor(context.agent)?.channel
-      const policies = service(ctx, 'pxAudiencePolicies'),
+      const policies = service(ctx, 'pxAudiencePolicies') as AudiencePolicies | undefined,
         required = policies?.version === 1 && channel ? policies.section(channel.provider) : undefined
       if (
         publicSession(bindingFor(context.agent)) &&
@@ -166,10 +167,10 @@ export function apply(ctx: any): void {
           const historyDenial = nativeHistoryGuard(store, exec, adapted)
           if (historyDenial) return historyDenial
           const binding = bindingFor(exec.agent)
-          if (!publicSession(binding)) return
-          const policies = service(host, 'pxAudiencePolicies')
+          if (!publicSession(binding) || !binding?.channel) return
+          const policies = service(host, 'pxAudiencePolicies') as AudiencePolicies | undefined
           if (policies?.version !== 1) return '公共会话执行策略未就绪，未授予工具权限'
-          return policies.check(exec, binding)
+          return policies.check(exec, { channel: binding.channel })
         }),
       'memory: durable public channel boundary'
     )

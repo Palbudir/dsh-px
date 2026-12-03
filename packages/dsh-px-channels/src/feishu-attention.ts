@@ -1,7 +1,7 @@
 import { ChannelAttentionObserver } from '../../shared/channel-attention-observer'
 import { analyzeChannelNotices } from '../../shared/channel-attention-analysis'
 import { decideChannelAttention } from '../../shared/channel-attention'
-import type { ChannelInbox } from '../../shared/channel-inbox'
+import type { ChannelInbox } from './core/channel-inbox'
 import { ChannelError, channelRoute, type ChannelAccount } from './channel-settings'
 
 type Notice = ReturnType<ChannelInbox['notices']>[number]

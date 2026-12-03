@@ -6,7 +6,7 @@ import {
   channelRoute,
   defaultChannelAttention,
   parseChannelConfiguration
-} from '../packages/dsh-px-workbench/src/channel-settings'
+} from '../packages/dsh-px-channels/src/channel-settings'
 
 test('chat persona revisions stay local and returning to default never revives an earlier session generation', async () => {
   const entry = { options: { id: 'dsh-px-channel-settings', config: {} as any } }

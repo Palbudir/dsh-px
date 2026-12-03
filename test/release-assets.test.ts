@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { FEATURE_BUNDLES } from '../src/shared/distribution'
 import { createHash } from 'node:crypto'
 import {
   mkdtempSync,
@@ -145,17 +146,7 @@ function packFixture(t: any, mutate: (manifest: any, artifact: any, distribution
       sha256: hash(bridgeBytes)
     })
   )
-  const components = [
-    'dsh-px-core',
-    'dsh-px-files',
-    'dsh-px-taskflow',
-    'dsh-px-artifacts',
-    'dsh-px-annotations',
-    'dsh-px-schedules',
-    'dsh-px-memory',
-    'dsh-px-computer',
-    'dsh-px-qq'
-  ]
+  const components = ['dsh-px-core', ...FEATURE_BUNDLES]
   mkdirSync(join(pkg, 'distribution'))
   const members = components.map((name) => {
     const dir = join(root, name)

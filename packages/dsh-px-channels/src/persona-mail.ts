@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { PersonaMailJournal, type MailEnvelope } from '../../shared/persona-mail-journal'
+import { PersonaMailJournal, type MailEnvelope } from './core/persona-mail-journal'
 import {
   mailConversation,
   mailDigest,

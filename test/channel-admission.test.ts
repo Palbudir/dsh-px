@@ -6,9 +6,12 @@ import { join, resolve, sep } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import SessionStore from '@deepseek-ai/dsh-session'
 import type { UserMessage } from '@deepseek-ai/dsh-llm'
-import { ChannelInbox } from '../packages/shared/channel-inbox'
-import { admitChannelMessage, reconcileChannelAdmission } from '../packages/shared/channel-admission'
-import { recoverStoredAdmission } from '../packages/shared/channel-recovery'
+import { ChannelInbox } from '../packages/dsh-px-channels/src/core/channel-inbox'
+import {
+  admitChannelMessage,
+  reconcileChannelAdmission
+} from '../packages/dsh-px-channels/src/core/channel-admission'
+import { recoverStoredAdmission } from '../packages/dsh-px-channels/src/core/channel-recovery'
 
 async function fixture(t: any) {
   const root = mkdtempSync(join(tmpdir(), 'px-channel-admit-')),

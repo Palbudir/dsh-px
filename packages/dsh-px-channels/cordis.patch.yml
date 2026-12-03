@@ -1,0 +1,7 @@
+- insert:
+    - id: dsh-px-channels
+      name: dsh-px-channels
+    - id: dsh-px-channel-settings
+      name: dsh-px-channels
+      config:
+        channelSettings: true

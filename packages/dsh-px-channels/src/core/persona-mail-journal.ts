@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { PersonaMailSender, PersonaMailSource } from './persona-mail-policy'
+import type { PersonaMailSender, PersonaMailSource } from '../../../shared/persona-mail-policy'
 
 export interface MailEnvelope {
   id: string

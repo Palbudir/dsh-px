@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { ChannelInbox, type ChannelInboxEvent } from '../packages/shared/channel-inbox'
+import { ChannelInbox, type ChannelInboxEvent } from '../packages/dsh-px-channels/src/core/channel-inbox'
 import { DatabaseSync } from 'node:sqlite'
 const owner = { provider: 'feishu', accountId: 'bot_a', fingerprint: 'a'.repeat(64) }
 const recipient = { personaId: 'persona-a', routeRevision: 1 }

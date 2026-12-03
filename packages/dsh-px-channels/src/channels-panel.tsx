@@ -6,7 +6,7 @@ import type { FeishuChannel } from './feishu-channel'
 import type { FeishuTasks } from './feishu-tasks'
 import type { createCapabilities } from '../../shared/client-capabilities'
 import { PersonaMailPanel } from './persona-mail-panel'
-import { ChannelInteractionPanel } from '../../shared/channel-interactions-panel'
+import { ChannelInteractionPanel } from './core/channel-interactions-panel'
 import { ChannelRoutesPanel } from './channel-routes-panel'
 
 export interface ChannelNavigation {

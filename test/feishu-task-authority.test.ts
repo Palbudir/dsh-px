@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { FeishuTasks } from '../packages/dsh-px-workbench/src/feishu-tasks'
+import { FeishuTasks } from '../packages/dsh-px-channels/src/feishu-tasks'
 import {
   defaultChannelAttention,
   type ChannelAccount
-} from '../packages/dsh-px-workbench/src/channel-settings'
+} from '../packages/dsh-px-channels/src/channel-settings'
 
 test('task participant status excludes account diagnostics and stopping an older task does not depend on UI pagination', async (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'px-task-authority-'))

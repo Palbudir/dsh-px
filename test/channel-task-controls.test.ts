@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ChannelInteractions, approvalText } from '../packages/shared/channel-interactions'
-import { ChannelSendQueue } from '../packages/shared/channel-send-queue'
+import { ChannelSendQueue } from '../packages/dsh-px-channels/src/core/channel-send-queue'
 import { channelControl, type ChannelControlAudit } from '../packages/shared/channel-control'
 import { Session, SessionId, appendPluginRecord, pluginRecordOf } from '@deepseek-ai/dsh-session'
 import { historyRecord } from '../packages/dsh-px-memory/src/history'

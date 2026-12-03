@@ -4,12 +4,12 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { FeishuTasks } from '../packages/dsh-px-workbench/src/feishu-tasks'
-import { FeishuChannel } from '../packages/dsh-px-workbench/src/feishu-channel'
+import { FeishuTasks } from '../packages/dsh-px-channels/src/feishu-tasks'
+import { FeishuChannel } from '../packages/dsh-px-channels/src/feishu-channel'
 import {
   defaultChannelAttention,
   type ChannelAccount
-} from '../packages/dsh-px-workbench/src/channel-settings'
+} from '../packages/dsh-px-channels/src/channel-settings'
 
 async function until(check: () => boolean) {
   const end = Date.now() + 5000

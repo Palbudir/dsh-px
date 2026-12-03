@@ -3,8 +3,11 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { ChannelInbox } from '../packages/shared/channel-inbox'
-import { startFeishuConsumer, type NativeFeishuIntake } from '../packages/shared/feishu-consumer'
+import { ChannelInbox } from '../packages/dsh-px-channels/src/core/channel-inbox'
+import {
+  startFeishuConsumer,
+  type NativeFeishuIntake
+} from '../packages/dsh-px-channels/src/core/feishu-consumer'
 
 test('cold adapter registration is observed before takeover; waiting can be cancelled without mutation', async () => {
   let described = 0,

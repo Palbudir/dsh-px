@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { channelTaskOutput } from '../packages/dsh-px-workbench/src/channel-task-output'
+import { channelTaskOutput } from '../packages/dsh-px-channels/src/channel-task-output'
 
 test('transport recovery extracts only public native output and retains stable part identities', () => {
   const text = 'x'.repeat(3399) + '🐟' + 'z'.repeat(20)

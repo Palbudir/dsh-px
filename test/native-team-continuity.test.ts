@@ -4,7 +4,7 @@ import { historyRecord } from '../packages/dsh-px-memory/src/history'
 import { nativeWorkChanged, currentWorkInput } from '../packages/dsh-px-taskflow/src/evidence'
 import { publicTaskContext } from '../packages/shared/work-continuity-policy'
 import { readNativeWork } from '../packages/dsh-px-taskflow/src/native-work'
-import { installChannelTaskAudience } from '../packages/dsh-px-workbench/src/channel-task-audience'
+import { installChannelTaskAudience } from '../packages/dsh-px-channels/src/channel-task-audience'
 import {
   nativeDelegationBoundary,
   nativeDelegationRanges

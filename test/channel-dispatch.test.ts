@@ -4,8 +4,11 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { ChannelInbox } from '../packages/shared/channel-inbox'
-import { ChannelDispatch, type ChannelDispatchPorts } from '../packages/shared/channel-dispatch'
+import { ChannelInbox } from '../packages/dsh-px-channels/src/core/channel-inbox'
+import {
+  ChannelDispatch,
+  type ChannelDispatchPorts
+} from '../packages/dsh-px-channels/src/core/channel-dispatch'
 
 async function until(check: () => boolean) {
   const end = Date.now() + 4000

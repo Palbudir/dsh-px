@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
-import { ChannelSupervisor } from '../packages/shared/channel-supervisor'
+import { ChannelSupervisor } from '../packages/dsh-px-channels/src/core/channel-supervisor'
 type Config = { accountId: string; enabled: boolean; revision: number; mode: string }
 test('stop during asynchronous coordinator creation never starts the stale transport', async () => {
   let release!: () => void,

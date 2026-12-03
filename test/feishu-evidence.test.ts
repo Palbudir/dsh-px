@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { feishuEvidence, type FeishuTextEvidence } from '../packages/shared/feishu-evidence'
+import { feishuEvidence, type FeishuTextEvidence } from '../packages/dsh-px-channels/src/core/feishu-evidence'
 import { decideChannelAttention } from '../packages/shared/channel-attention'
 const account = { botId: 'bot_a', fingerprint: 'a'.repeat(64) }
 const sample = (): FeishuTextEvidence => ({

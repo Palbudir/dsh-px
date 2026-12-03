@@ -1,6 +1,6 @@
 import { channelControl, type ChannelControlAudit } from '../../shared/channel-control'
 import { questionAnswer, type ChannelInteractions } from '../../shared/channel-interactions'
-import type { ChannelInbox, ChannelInboxEvent } from '../../shared/channel-inbox'
+import type { ChannelInbox, ChannelInboxEvent } from './core/channel-inbox'
 import { ChannelError, type ChannelAccount } from './channel-settings'
 import type { FeishuTasks } from './feishu-tasks'
 

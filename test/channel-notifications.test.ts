@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { ChannelInbox } from '../packages/shared/channel-inbox'
-import { FeishuAttention } from '../packages/dsh-px-workbench/src/feishu-attention'
+import { ChannelInbox } from '../packages/dsh-px-channels/src/core/channel-inbox'
+import { FeishuAttention } from '../packages/dsh-px-channels/src/feishu-attention'
 import {
   channelRoute,
   defaultChannelAttention,
   type ChannelAccount
-} from '../packages/dsh-px-workbench/src/channel-settings'
+} from '../packages/dsh-px-channels/src/channel-settings'
 import { ChannelAttentionObserver } from '../packages/shared/channel-attention-observer'
 import { isInternalSession } from '../packages/dsh-px-memory/src/store'
 

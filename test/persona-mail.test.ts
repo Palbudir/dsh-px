@@ -9,7 +9,10 @@ import {
   mailConversation,
   type PersonaMailSender
 } from '../packages/shared/persona-mail-policy'
-import { PersonaMailJournal, type MailEnvelope } from '../packages/shared/persona-mail-journal'
+import {
+  PersonaMailJournal,
+  type MailEnvelope
+} from '../packages/dsh-px-channels/src/core/persona-mail-journal'
 import { conversationalSource } from '../packages/shared/channel-source'
 
 const personal: PersonaMailSender = { personaId: 'a', sessionId: 'source', project: 'project' }

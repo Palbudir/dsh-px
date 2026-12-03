@@ -1,4 +1,4 @@
-import { ChannelSupervisor } from '../../shared/channel-supervisor'
+import { ChannelSupervisor } from './core/channel-supervisor'
 import { join } from 'node:path'
 import { rejectUnauthenticatedRequest } from '../../shared/request-trust'
 import { readJsonBody } from './http'
@@ -224,7 +224,7 @@ export function registerChannels(ctx: any): void {
           name: '公共渠道交流（渠道管理）',
           description: '由渠道创建，固定人格与聊天受众，普通新会话无需选择。',
           plugins: [
-            { id: 'px-channel-audience', name: 'dsh-px-workbench', config: { publicChannel: true } },
+            { id: 'px-channel-audience', name: 'dsh-px-channels', config: { publicChannel: true } },
             {
               id: 'persona',
               name: '@deepseek-ai/dsh-persona',
