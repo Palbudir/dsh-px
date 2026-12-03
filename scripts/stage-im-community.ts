@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import source from '../config/im-community.json'
-import { patchImModule } from '../src/shared/im-compatibility'
+import { patchImModule } from '../src/patches/im-compatibility'
 import type { CommunityBundle } from '../src/shared/distribution'
 import { repoRoot } from './paths'
 
@@ -44,7 +44,7 @@ export function stageImCommunity(
     maxBuffer: 1024 * 1024
   })
   const { buildSync } = createRequire(join(repository, 'package.json'))('esbuild') as typeof import('esbuild')
-  const panelFile = join(repository, 'src/shared/im-reception-panel.tsx')
+  const panelFile = join(repository, 'src/patches/im-reception-panel.tsx')
   const panel = buildSync({
     entryPoints: [panelFile],
     bundle: true,

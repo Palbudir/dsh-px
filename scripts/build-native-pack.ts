@@ -11,7 +11,7 @@ import {
   patchSidebarClientTransport,
   patchSidebarHtmlRenderer,
   SIDEBAR_AUTH_SOURCE
-} from '../src/shared/sidebar-auth-compatibility'
+} from '../src/patches/sidebar-auth-compatibility'
 import { buildDistribution } from './pack-distribution'
 import { stageComputerDriver } from './stage-computer-driver'
 import { validCommunityList, type CommunityBundle } from '../src/shared/distribution'

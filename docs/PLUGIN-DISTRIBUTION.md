@@ -64,7 +64,7 @@
 
 当前构建过程是：从 npm 固定地址取得发布归档 → 校验 SHA-512 SRI → 解包为构建目录中的独立副本 → 校验原始宿主文件 SHA-256 → 应用 PX 认证兼容补丁 → 校验补丁后 SHA-256 → 放入 Pack 的 `bundledDependencies` → 通过组合包 patch 注册到原生宿主。
 
-补丁在原有来源检查之外接入原生 Connection 请求认证。修改仅发生在构建副本，原始社区归档、用户安装目录和包管理器共享缓存不被改写。来源和补丁由 `src/shared/sidebar-auth-compatibility.ts` 固定，打包由 `scripts/build-native-pack.ts` 执行。原包名、版本和 MIT 许可保留。
+补丁在原有来源检查之外接入原生 Connection 请求认证。修改仅发生在构建副本，原始社区归档、用户安装目录和包管理器共享缓存不被改写。来源和补丁由 `src/patches/sidebar-auth-compatibility.ts` 固定，打包由 `scripts/build-native-pack.ts` 执行。原包名、版本和 MIT 许可保留。
 
 维护规范：
 

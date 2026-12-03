@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import source from '../config/qq-community.json'
-import { patchQqModule } from '../src/shared/qq-compatibility'
+import { patchQqModule } from '../src/patches/qq-compatibility'
 import type { CommunityBundle } from '../src/shared/distribution'
 import { repoRoot } from './paths'
 
@@ -43,7 +43,7 @@ export function stageQqCommunity(
   if (marked.version !== '16.4.2') throw Error('QQ Markdown renderer requires the verified marked version')
   const renderer = buildSync({
     absWorkingDir: repository,
-    entryPoints: [join(repository, 'src/shared/qq-markdown.ts')],
+    entryPoints: [join(repository, 'src/patches/qq-markdown.ts')],
     bundle: true,
     platform: 'node',
     format: 'esm',
@@ -54,7 +54,7 @@ export function stageQqCommunity(
   writeFileSync(join(pkgDir, 'lib/px-markdown.js'), renderer)
   const persistence = buildSync({
     absWorkingDir: repository,
-    entryPoints: [join(repository, 'src/shared/qq-atomic.ts')],
+    entryPoints: [join(repository, 'src/patches/qq-atomic.ts')],
     bundle: true,
     platform: 'node',
     format: 'esm',

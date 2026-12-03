@@ -59,7 +59,7 @@ jobs:
           needed=true
           if [[ "$EVENT" != workflow_dispatch && "$BASE" =~ ^[a-f0-9]{40}$ ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             changes=$(git diff --name-only "$BASE" "$HEAD")
-            if ! printf '%s\n' "$changes" | grep -E '^(config/|scripts/(upstream-contracts|verify-upstream-lock|prepare-native-desktop|build-native-pack)|test/upstream-contracts|packages/shared/native-|\.github/workflows/)' >/dev/null; then
+            if ! printf '%s\n' "$changes" | grep -E '^(config/|scripts/(upstream-contracts|verify-upstream-lock|prepare-native-desktop|build-native-pack)|test/(contracts/)?upstream-contracts|(packages|src)/(shared|patches)/native-|\.github/workflows/)' >/dev/null; then
               needed=false
             fi
           fi

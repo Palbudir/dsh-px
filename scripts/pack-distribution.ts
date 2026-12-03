@@ -9,7 +9,7 @@ import {
   componentFile,
   type CommunityBundle
 } from '../src/shared/distribution'
-import { SIDEBAR_AUTH_SOURCE } from '../src/shared/sidebar-auth-compatibility'
+import { SIDEBAR_AUTH_SOURCE } from '../src/patches/sidebar-auth-compatibility'
 
 export const FOUNDATION = FOUNDATION_PLUGINS
 export const FEATURES = FEATURE_BUNDLES

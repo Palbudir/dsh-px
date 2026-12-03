@@ -8,14 +8,14 @@ import { build } from 'esbuild'
 import { releaseAssetNames } from './release-version.mjs'
 import { nsisAppGuid } from './nsis-guid.mjs'
 import { validDistribution, compositionMembers, componentFile } from '../src/shared/distribution.ts'
-import { patchNativeModelGuard, patchNativeCompactionBudget } from '../src/shared/native-model-guard.ts'
-import { patchNativeSkillCatalog } from '../src/shared/native-skill-catalog.ts'
-import { patchNativeHistoryAuthorization } from '../src/shared/native-history-authorization.ts'
+import { patchNativeModelGuard, patchNativeCompactionBudget } from '../src/patches/native-model-guard.ts'
+import { patchNativeSkillCatalog } from '../src/patches/native-skill-catalog.ts'
+import { patchNativeHistoryAuthorization } from '../src/patches/native-history-authorization.ts'
 import {
   patchNativePersonaController,
   patchNativePersonaSessionClient,
   patchNativePersonaWorkspaceClient
-} from '../src/shared/native-persona-navigation.ts'
+} from '../src/patches/native-persona-navigation.ts'
 import { DESKTOP_PNPM_ENTRY } from '../src/shared/native-desktop-runtime.ts'
 import { applyRuntimeDependencyOverrides } from './native-runtime-dependencies.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url))
