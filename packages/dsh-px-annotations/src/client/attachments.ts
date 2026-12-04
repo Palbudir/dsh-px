@@ -1,7 +1,6 @@
-import type { Client } from '../../../dsh-px-workspace/src/client/contracts'
-import type { Annotation } from '../../../dsh-px-workspace/src/model'
+import type { Annotation, Client } from '../../../shared/workspace/contracts'
 import { requestJson } from '../../../shared/client-http'
-import { base, errorText } from '../../../dsh-px-workspace/src/client/data'
+import { base, errorText } from '../../../shared/workspace/data'
 import {
   annotationSource,
   annotationText,

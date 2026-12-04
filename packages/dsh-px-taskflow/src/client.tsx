@@ -3,7 +3,7 @@ import { installUiStyles, controlStyle, cardStyle } from '../../shared/ui'
 import { useEffect, useState } from 'react'
 import { RequestError, requestJson } from '../../shared/client-http'
 import type { EvidenceDetail, Execution, TaskReview } from './evidence'
-import { appendToDraft, type DraftInputContext } from '../../shared/client-input'
+import { appendToDraft, type DraftInputContext } from './client-input'
 import { commandRetryDraft } from './command-retry-draft'
 import { NativeWorkPanel } from './client/native-work-panel'
 

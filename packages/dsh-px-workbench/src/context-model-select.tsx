@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestJson } from '../../shared/client-http'
 import { controlStyle, cardStyle } from '../../shared/ui'
-import { TIER_LABELS, type ContextTier } from '../../shared/context-policy'
+import { TIER_LABELS, type ContextTier } from './context-policy-model'
 import { observeRejectedModelSelection } from './model-selection-observer'
 
 type Selection = { provider: string; model: string; reasoningEffort?: string }

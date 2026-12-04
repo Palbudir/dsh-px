@@ -1,6 +1,6 @@
 import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { renameWithRetry } from '../../src/main/native-atomic.ts'
+import { renameWithRetry } from '../../packages/shared/atomic-fs.ts'
 
 /** Replace an artifact atomically; never write through QA/runtime hard links. */
 export function writeArtifact(destination, content) {

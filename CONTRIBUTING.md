@@ -11,7 +11,7 @@ npm ci
 npm run build
 ```
 
-`npm run build` 重建自制插件的 `lib` 产物，清单以 `config/plugins.json` 为准。需要完整 Pack 时运行 `npm run build:pack -- build-test/<新目录> --candidate`，输出目录必须不存在；`--candidate` 只用于隔离验证。本机 Desktop 验证与目录构建步骤见 [PACKAGING.md](docs/PACKAGING.md)。
+`npm run build` 按需重建自制插件的 `lib` 产物，清单以 `config/plugins.json` 为准。需要完整 Pack 时运行 `npm run build:pack -- build-test/<新目录> --candidate`，输出目录必须不存在；`--candidate` 只用于隔离验证。本机 Desktop 验证与目录构建步骤见 [PACKAGING.md](docs/PACKAGING.md)。
 
 完整 Pack 包含 Windows 原生电脑驱动与输入执行器。Windows 使用系统附带的 .NET Framework C# 编译器；Linux 构建 Pack 需要 `mono-mcs`、`libmono-system-web-extensions4.0-cil`、`libmono-system-drawing4.0-cil` 和 `unzip`，仅交叉编译 Windows 执行器，不在 Linux 注入输入。双平台 CI 都会构建并核对完整候选 Pack；原生输入与安装器运行验收在 Windows 进行。
 
@@ -40,9 +40,9 @@ npm run build
 node scripts/release-quality.mjs
 ```
 
-`check:repo` 包含插件清单、产品与原生宿主锁定交叉校验、文档、密钥扫描和格式检查。`release-quality.mjs` 是 CI 与发布共用的门禁：运行上述检查、确认构建后工作树无差异，再构建候选 Pack 到临时目录并核对 `artifact.json` 与归档内清单。它会联网下载固定来源的侧栏归档。
+`check:repo` 包含插件清单、架构与代码健康门禁、产品与原生宿主锁定交叉校验、文档、密钥扫描和格式检查。`release-quality.mjs` 是 CI 与发布共用的门禁：运行上述检查、确认构建后工作树无差异，再构建候选 Pack 到临时目录并核对 `artifact.json` 与归档内清单。它会联网下载固定来源的侧栏归档。
 
-提交源码及重建后的受管插件 `lib` 产物。生成文件不能手工编辑。变更依赖时同步锁文件并检查审计结果，不自动强制升级不兼容依赖。
+受管插件 `packages/*/lib/` 产物由 `npm run build`、`npm run test` 及 Pack 构建自动生成，不再提交入库。变更依赖时同步锁文件并检查审计结果，不自动强制升级不兼容依赖。
 
 每个 PR 在候选内容稳定后做一次针对增量的独立审查，优先使用 DeepSeek Flash。记录准确 SHA、范围、结论和需要处理的问题；后续代码修复只复核相关增量。确认会影响本机使用、数据或升级的 P0/P1/P2 必须修复；一般维护建议进入后续任务，不无限扩大当前版本。测试通过不替代审查，也不证明未测场景正确。
 

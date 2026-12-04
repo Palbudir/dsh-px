@@ -1,63 +1,14 @@
-/** Wire contracts shared by the plugin's host and client. */
-export interface RecordEvent {
-  seq: number
-  time: number
-  type: string
-  data: any
-}
-export interface Message {
-  id: string
-  seq: number
-  time: number
-  role: 'user' | 'assistant'
-  text: string
-}
-export interface Artifact {
-  path: string
-  description: string
-  time: number
-  seq: number
-}
-export interface Annotation {
-  id: string
-  sessionId: string
-  messageId: string
-  seq: number
-  role: Message['role']
-  sourceHash: string
-  quote: string
-  note: string
-  updatedAt: number
-}
-export type Timing =
-  { kind: 'once'; at: number } | { kind: 'interval'; minutes: number } | { kind: 'daily'; time: string }
-export interface Dispatch {
-  requestId: string
-  time: number
-  status:
-    'dispatching' | 'queued' | 'uncertain' | 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted'
-  detail?: string
-  turn?: number
-  startedAt?: number
-  finishedAt?: number
-}
-export interface Schedule {
-  id: string
-  title: string
-  sessionId: string
-  prompt: string
-  timing: Timing
-  enabled: boolean
-  nextAt: number | null
-  timeZone: string
-  history: Dispatch[]
-  updatedAt: number
-}
-export interface WorkspaceState {
-  version: 1
-  annotations: Annotation[]
-  schedules: Schedule[]
-}
+import type { Artifact, Dispatch, Message, RecordEvent, Timing } from '../../shared/workspace/contracts'
+export type {
+  Annotation,
+  Artifact,
+  Dispatch,
+  Message,
+  RecordEvent,
+  Schedule,
+  Timing,
+  WorkspaceState
+} from '../../shared/workspace/contracts'
 
 /** DSH snapshots are immutable append-only arrays. Only a changed prefix forces a rebuild. */
 export class SessionContentIndex {
@@ -192,7 +143,15 @@ export class SessionContentIndex {
   }
 
   private foldDispatch(event: RecordEvent): void {
-    const data = event.data ?? {}
+    const data = (event.data ?? {}) as {
+      turn?: number
+      target?: string
+      start?: number
+      inserted?: unknown[]
+      removedCount?: number
+      outcome?: string
+      reason?: { kind?: string; reason?: { kind?: string } }
+    }
     const requestOf = (message: any): string | undefined =>
       message?.source?.kind === 'user' && typeof message.source.rpcId === 'string'
         ? message.source.rpcId
@@ -209,10 +168,12 @@ export class SessionContentIndex {
       if (!requests) this.turnRequests.set(turn, (requests = new Set()))
       requests.add(id)
     }
-    if (event.type === 'turn/start' && Number.isSafeInteger(data.turn)) this.openTurn = data.turn
+    if (event.type === 'turn/start' && typeof data.turn === 'number' && Number.isSafeInteger(data.turn))
+      this.openTurn = data.turn
     if (
       event.type === 'agent/inbox/spliced' &&
       typeof data.target === 'string' &&
+      typeof data.start === 'number' &&
       Number.isInteger(data.start) &&
       Array.isArray(data.inserted)
     ) {
@@ -248,7 +209,7 @@ export class SessionContentIndex {
         reason === 'completed'
           ? 'completed'
           : reason === 'aborted'
-            ? ['user', 'parent', 'hook'].includes(data.reason.reason?.kind)
+            ? ['user', 'parent', 'hook'].includes(data.reason?.reason?.kind ?? '')
               ? 'cancelled'
               : 'interrupted'
             : reason === 'interrupted'
@@ -266,21 +227,23 @@ export class SessionContentIndex {
                 : reason === 'aborted'
                   ? '原生会话的执行已被中止。'
                   : '原生会话未正常结束，请核对执行结果后重试。'
-      for (const id of this.turnRequests.get(data.turn) ?? []) {
-        const previous = this.execution.get(id)!
-        const entered = this.enteredRequests.delete(id)
-        this.execution.set(id, {
-          ...previous,
-          status: status === 'completed' && !entered ? 'cancelled' : status,
-          finishedAt: event.time,
-          detail:
-            status === 'completed' && !entered
-              ? '请求被取出队列但没有进入模型执行；请核对目标会话中的队列调整。'
-              : detail
-        })
+      if (typeof data.turn === 'number') {
+        for (const id of this.turnRequests.get(data.turn) ?? []) {
+          const previous = this.execution.get(id)!
+          const entered = this.enteredRequests.delete(id)
+          this.execution.set(id, {
+            ...previous,
+            status: status === 'completed' && !entered ? 'cancelled' : status,
+            finishedAt: event.time,
+            detail:
+              status === 'completed' && !entered
+                ? '请求被取出队列但没有进入模型执行；请核对目标会话中的队列调整。'
+                : detail
+          })
+        }
+        this.turnRequests.delete(data.turn)
+        if (this.openTurn === data.turn) this.openTurn = undefined
       }
-      this.turnRequests.delete(data.turn)
-      if (this.openTurn === data.turn) this.openTurn = undefined
     }
   }
 }
@@ -288,7 +251,13 @@ export function messages(events: readonly RecordEvent[]): Message[] {
   const rows: Message[] = []
   for (const e of events) {
     if (e.type !== 'user/message' && e.type !== 'assistant/message') continue
-    const m = e.type === 'user/message' ? e.data : e.data?.message
+    const raw = e.data as {
+      id?: unknown
+      content?: unknown
+      source?: { kind?: unknown }
+      message?: { id?: unknown; content?: unknown; source?: { kind?: unknown } }
+    } | null
+    const m = e.type === 'user/message' ? raw : raw?.message
     // Do not export system/injected context, tool results, or hidden reasoning.
     if (e.type === 'user/message' && m?.source?.kind !== 'user') continue
     if (!m || typeof m.id !== 'string' || !Array.isArray(m.content)) continue
@@ -309,9 +278,10 @@ export function messages(events: readonly RecordEvent[]): Message[] {
 }
 export function artifacts(events: readonly RecordEvent[]): Artifact[] {
   const rows = new Map<string, Artifact>()
-  for (const e of events)
-    if (e.type === 'deliverables/presented' && Array.isArray(e.data?.files)) {
-      for (const f of e.data.files)
+  for (const e of events) {
+    const raw = e.data as { files?: Array<{ path?: unknown; description?: unknown }> } | null
+    if (e.type === 'deliverables/presented' && Array.isArray(raw?.files)) {
+      for (const f of raw.files)
         if (typeof f?.path === 'string' && f.path.length > 0 && f.path.length <= 4096) {
           rows.set(f.path, {
             path: f.path,
@@ -321,6 +291,7 @@ export function artifacts(events: readonly RecordEvent[]): Artifact[] {
           })
         }
     }
+  }
   return [...rows.values()].sort((a, b) => b.seq - a.seq)
 }
 export function nextOccurrence(timing: Timing, now: number): number {

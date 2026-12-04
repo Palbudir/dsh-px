@@ -1,7 +1,7 @@
 /** Signed Pack release feed: Ed25519 manifest verified with the pinned keys, then compared to this Pack. */
 import updateKeys from '../../../config/update-keys.json'
 import products from '../../../config/products.json'
-import { verifySignedRelease, type ReleaseManifest } from '../../../src/shared/signed-release'
+import { verifySignedRelease, type ReleaseManifest } from '../../shared/signed-release-verify'
 import { isNewer } from './version'
 
 export const PACK_FEED_URL = 'https://raw.githubusercontent.com/Palbudir/dsh-px/updates/pack-preview.json'

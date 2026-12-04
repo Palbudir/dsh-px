@@ -10,11 +10,8 @@ import { selectionSource } from './selection-source'
 export const name = 'dsh-px-workspace'
 export const inject: string[] = []
 export const DEFAULTS = { routePrefix: '/dsh-px-workspace' }
-export type WorkspaceFeature = 'artifacts' | 'annotations' | 'schedules'
-export interface WorkspaceFeatureContext {
-  effect: (fn: () => () => void, label: string) => void
-  pxWorkspace: { mount: (owner: WorkspaceFeatureContext, feature: WorkspaceFeature) => void }
-}
+import type { WorkspaceFeature, WorkspaceFeatureContext } from '../../shared/workspace/contracts'
+export type { WorkspaceFeature, WorkspaceFeatureContext } from '../../shared/workspace/contracts'
 interface Session {
   header: { id: string; cwd?: string; origin?: string }
   snapshotEvents: () => readonly RecordEvent[]

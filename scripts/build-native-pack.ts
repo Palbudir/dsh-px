@@ -11,7 +11,7 @@ import {
   patchSidebarClientTransport,
   patchSidebarHtmlRenderer,
   SIDEBAR_AUTH_SOURCE
-} from '../src/shared/sidebar-auth-compatibility'
+} from '../src/patches/sidebar-auth-compatibility'
 import { buildDistribution } from './pack-distribution'
 import { stageComputerDriver } from './stage-computer-driver'
 import { validCommunityList, type CommunityBundle } from '../src/shared/distribution'
@@ -50,6 +50,11 @@ if (!candidate) {
   if (!expectedHead || !/^[a-f0-9]{40}$/.test(expectedHead) || expectedHead !== sourceCommit)
     throw new Error('Release Pack requires --expect-head=<exact SHA> equal to the checked-out HEAD')
 }
+execFileSync(process.execPath, [join(root, 'scripts/build-plugins.mjs')], {
+  cwd: root,
+  stdio: 'inherit',
+  windowsHide: true
+})
 const communityCatalog = JSON.parse(readFileSync(join(root, 'config/community-plugins.json'), 'utf8'))
 if (communityCatalog.schemaVersion !== 1 || !validCommunityList(communityCatalog.bundles))
   throw Error('Invalid community bundle catalog')

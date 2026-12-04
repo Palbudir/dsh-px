@@ -1,0 +1,11 @@
+- insert:
+    - id: dsh-px-channels
+      name: dsh-px-channels
+    - id: dsh-px-channel-settings
+      name: dsh-px-channels
+      config:
+        channelSettings: true
+    - id: dsh-px-qq
+      name: dsh-px-channels
+      config:
+        qqHost: true

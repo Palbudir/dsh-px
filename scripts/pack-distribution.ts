@@ -9,7 +9,7 @@ import {
   componentFile,
   type CommunityBundle
 } from '../src/shared/distribution'
-import { SIDEBAR_AUTH_SOURCE } from '../src/shared/sidebar-auth-compatibility'
+import { SIDEBAR_AUTH_SOURCE } from '../src/patches/sidebar-auth-compatibility'
 
 export const FOUNDATION = FOUNDATION_PLUGINS
 export const FEATURES = FEATURE_BUNDLES
@@ -87,13 +87,7 @@ export function buildDistribution(
         join(pkgDir, 'cordis.patch.yml'),
         '- insert:\n' +
           members
-            .map(
-              (m) =>
-                `    - id: ${m === 'dsh-better-sidebar' ? 'better-sidebar' : m}\n      name: ${m}\n` +
-                (m === 'dsh-px-workbench'
-                  ? '    - id: dsh-px-channel-settings\n      name: dsh-px-workbench\n      config:\n        channelSettings: true\n'
-                  : '')
-            )
+            .map((m) => `    - id: ${m === 'dsh-better-sidebar' ? 'better-sidebar' : m}\n      name: ${m}\n`)
             .join('')
       )
       mkdirSync(join(pkgDir, 'locale'))
