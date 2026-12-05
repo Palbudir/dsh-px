@@ -87,6 +87,51 @@ test('installer strings are fully rebranded without changing the string table sh
   assert.throws(() => brand.brandInstallerStrings('LangString A ${LANG_ENGLISH} "x"\n'), /anchors/)
 })
 
+test('installer strings load from upstream 0.2.2+ installer/locales JSON and scripts/installer-locales.mjs', async (t) => {
+  const root = temp(t, 'installer-locales')
+  mkdirSync(join(root, 'installer', 'locales'), { recursive: true })
+  mkdirSync(join(root, 'scripts'), { recursive: true })
+  writeFileSync(
+    join(root, 'installer', 'locales', 'en_US.json'),
+    JSON.stringify({
+      nsisLanguage: 'ENGLISH',
+      strings: {
+        INSTALLER_INSTALL: 'Install now',
+        INSTALLER_RUNNING: 'DeepSeek Harness is running.'
+      }
+    })
+  )
+  writeFileSync(
+    join(root, 'installer', 'locales', 'zh_CN.json'),
+    JSON.stringify({
+      nsisLanguage: 'SIMPCHINESE',
+      strings: {
+        INSTALLER_INSTALL: '立即安装',
+        INSTALLER_RUNNING: 'DeepSeek Harness 正在运行。'
+      }
+    })
+  )
+  writeFileSync(
+    join(root, 'scripts', 'installer-locales.mjs'),
+    [
+      "import { readFileSync, readdirSync } from 'node:fs'",
+      'export function readInstallerLocales(dir) {',
+      "  return readdirSync(dir).filter(n => n.endsWith('.json')).sort().map(n => JSON.parse(readFileSync(`${dir}/${n}`, 'utf8')))",
+      '}',
+      'export function renderInstallerStrings(locales) {',
+      "  return '; Generated from installer/locales/*.json.\\n' + locales.map(l => `!ifdef LANG_${l.nsisLanguage}\\n` + Object.entries(l.strings).map(([k, v]) => `LangString ${k} \\${LANG_${l.nsisLanguage}} \"${v}\"\\n`).join('') + '!endif\\n').join('')",
+      '}',
+      ''
+    ].join('\n')
+  )
+  const official = await brand.loadOfficialInstallerStrings(root)
+  const branded = brand.brandInstallerStrings(official)
+  assert.doesNotMatch(branded, /DeepSeek|Harness/)
+  assert.equal((branded.match(/^LangString\s+\w+/gm) ?? []).length, 4)
+  assert.match(branded, /DSH-PX Desktop is running\./)
+  assert.match(branded, /DSH-PX Desktop 正在运行。/)
+})
+
 test('the NSIS wrapper predefines both /ifndef symbols before including the unchanged official script', () => {
   const text = brand.installerWrapper({
     stringsFile: 'C:/build/px/installer/strings.nsh',

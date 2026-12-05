@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import { prepareInstallerRecovery } from './installer-recovery.mjs'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 export const PX_INSTALLER_NAME = 'DSH-PX Desktop'
 const OFFICIAL_NAMES = ['DeepSeek Harness']
@@ -89,7 +89,27 @@ export default config;
 `
 }
 
-function main() {
+/** Load the pinned official NSIS string table from either legacy strings.nsh or 0.2.2+ locales JSON. */
+export async function loadOfficialInstallerStrings(app) {
+  const legacyStrings = join(app, 'installer/strings.nsh')
+  if (existsSync(legacyStrings)) return readFileSync(legacyStrings, 'utf8')
+  const localesModulePath = join(app, 'scripts/installer-locales.mjs')
+  const localesDirectory = join(app, 'installer/locales')
+  if (!existsSync(localesModulePath) || !existsSync(localesDirectory)) {
+    throw new Error(
+      'Upstream installer string resources are missing (expected installer/locales and scripts/installer-locales.mjs)'
+    )
+  }
+  const { readInstallerLocales, renderInstallerStrings } = await import(pathToFileURL(localesModulePath).href)
+  if (typeof readInstallerLocales !== 'function' || typeof renderInstallerStrings !== 'function') {
+    throw new Error(
+      'Upstream scripts/installer-locales.mjs no longer exports readInstallerLocales and renderInstallerStrings'
+    )
+  }
+  return renderInstallerStrings(readInstallerLocales(localesDirectory))
+}
+
+async function main() {
   const root = fileURLToPath(new URL('../', import.meta.url))
   const [upstreamArg, ...rest] = process.argv.slice(2)
   if (!upstreamArg || upstreamArg.startsWith('--'))
@@ -114,7 +134,7 @@ function main() {
     ui = join(brand, 'ui')
   mkdirSync(ui, { recursive: true })
   const strings = join(brand, 'strings.nsh')
-  writeFileSync(strings, brandInstallerStrings(readFileSync(join(app, 'installer/strings.nsh'), 'utf8')))
+  writeFileSync(strings, brandInstallerStrings(await loadOfficialInstallerStrings(app)))
   const wrapper = join(brand, 'installer.nsh')
   writeFileSync(
     wrapper,
@@ -155,4 +175,4 @@ function main() {
   console.log(`Branded installer config: ${join(px, 'builder-branded.mjs')}`)
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main()

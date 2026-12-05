@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -89,9 +89,11 @@ test('installer recovery always explains a silent failure and records why the ap
     output = join(root, 'out')
   mkdirSync(join(app, 'scripts'), { recursive: true })
   mkdirSync(join(app, 'installer'), { recursive: true })
+  writeFileSync(join(app, 'scripts/restart-banner.nsh'), '!macro ShowRestartBanner\n!macroend\n')
   writeFileSync(
     join(app, 'scripts/installer.nsh'),
     [
+      '!include "${__FILEDIR__}\\restart-banner.nsh"',
       '!macro customHeader',
       '    Function InstallerCheckAppRunning',
       '      !insertmacro customCheckAppRunning',
@@ -125,6 +127,7 @@ test('installer recovery always explains a silent failure and records why the ap
     'Function .onInstFailed\n  SetErrorLevel 2\n  Quit\nFunctionEnd\n'
   )
   prepareInstallerRecovery(app, output)
+  assert.equal(existsSync(join(output, 'scripts/restart-banner.nsh')), true)
   const main = readFileSync(join(output, 'scripts/installer.nsh'), 'utf8')
   assert.match(main, /\$\{If\} \$R1 >= 240/)
   assert.match(
@@ -156,6 +159,13 @@ test('installer recovery always explains a silent failure and records why the ap
     quiet,
     /\$\{GetOptions\} \$R0 "--px-quiet-failure" \$R1\s+\$\{If\} \$\{Errors\}\s+System::Call 'user32::MessageBoxW/
   )
+  // Missing local NSIS includes must fail staging immediately rather than at makensis time.
+  writeFileSync(
+    join(app, 'scripts/installer.nsh'),
+    '!include "${__FILEDIR__}\\missing-helper.nsh"\n' +
+      readFileSync(join(app, 'scripts/installer.nsh'), 'utf8')
+  )
+  assert.throws(() => prepareInstallerRecovery(app, join(root, 'out-missing')), /missing-helper\.nsh/)
 })
 
 test('installer acceptance refuses to run outside a CI runner', () => {
