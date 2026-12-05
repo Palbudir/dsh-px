@@ -103,7 +103,7 @@ jobs:
     env:
       UPSTREAM_REPOSITORY: deepseek-ai/deepseek-harness
       # Must equal config/native-desktop.json "commit"; the job re-checks it.
-      UPSTREAM_COMMIT: 1f81c047fc48fa190a683e469daa699857e9afe8
+      UPSTREAM_COMMIT: 9c2670d3bce5275e0d1610272958121af87787bb
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       DSH_DESKTOP_TARGET_PLATFORM: win32
       DSH_DESKTOP_TARGET_ARCH: x64

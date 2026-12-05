@@ -3,35 +3,35 @@
   "bundles": [
     {
       "name": "dsh-onebot-qq",
-      "version": "0.9.6",
-      "url": "https://registry.npmjs.org/dsh-onebot-qq/-/dsh-onebot-qq-0.9.6.tgz",
-      "integrity": "sha512-FxeIJB0TI6BUpRIolLKrXZnbIYn9cdw7WLTlzbjVGZBC/ZPz89mEAmguZ1Gya1EmgcXBqEGuKbu6AHEDFbjSBg==",
+      "version": "0.11.2",
+      "url": "https://registry.npmjs.org/dsh-onebot-qq/-/dsh-onebot-qq-0.11.2.tgz",
+      "integrity": "sha512-fkEn2ioLSgECZa13CAW+T+eUKlM1rciiIck1Wqx9jPJkXcMMJIU+V7iewXfDzNEwnHY3EkQYGREfHseIp2atMA==",
       "license": "BSD-3-Clause",
       "source": "https://github.com/mario841859784/dsh-onebot",
       "compatibility": "qq-v1"
     },
     {
       "name": "dsh-context",
-      "version": "0.75.1",
-      "url": "https://registry.npmjs.org/dsh-context/-/dsh-context-0.75.1.tgz",
-      "integrity": "sha512-gHpusP9i5hqepogAkZnAL9qyu+P5cwngW3ij5SKqHFyVUSN8sGvsIuSeL9foFaF7TpRHo1/C+nk4WLHVISWcvQ==",
+      "version": "0.90.1",
+      "url": "https://registry.npmjs.org/dsh-context/-/dsh-context-0.90.1.tgz",
+      "integrity": "sha512-70eKTFiLJpZz64SoQQ/T1lsjTFNtHv3MLQ93+k7Z6KAFuZBMpkt/o3euyYfx2LXJTcAi9UGs3Ami/F606ZFkXA==",
       "license": "Apache-2.0",
       "source": "https://github.com/bowenliang123/dsh-context"
     },
     {
       "name": "dsh-mnemon",
-      "version": "0.5.34",
-      "url": "https://registry.npmjs.org/dsh-mnemon/-/dsh-mnemon-0.5.34.tgz",
-      "integrity": "sha512-g70C2MdVJATtukOfcVdN8uLJfB7hCa70Qz24wDUGZu2y8rTvH30E48W4J9LukXgHb03mNcP3VjaZxJQoK2qOVA==",
+      "version": "0.5.60",
+      "url": "https://registry.npmjs.org/dsh-mnemon/-/dsh-mnemon-0.5.60.tgz",
+      "integrity": "sha512-TesvV6PP8eEgAXelX9s9CMV9Ppu9QEnHiRfDjjYzgF/PziquNvwg2DxzFmNeLIQ7SyZsfTjLG5KCJ8mQZbNRTw==",
       "license": "MIT",
       "source": "https://github.com/omdsh-dev/dsh-mnemon",
       "defaults": "px-knowledge-v2"
     },
     {
       "name": "@xmanrui/dsh-im",
-      "version": "5.6.0",
-      "url": "https://registry.npmjs.org/@xmanrui/dsh-im/-/dsh-im-5.6.0.tgz",
-      "integrity": "sha512-YSpRGQ2QhH94JP3byUtGJacGcXW+iLzy5lz+Dkv5QLySPVCGawkxNuCq/gX8NpWrrEQXc04tMUfVZxfpmuwo+w==",
+      "version": "5.12.0",
+      "url": "https://registry.npmjs.org/@xmanrui/dsh-im/-/dsh-im-5.12.0.tgz",
+      "integrity": "sha512-Hica+fHIfBrWWx+O0AXYOQKx98/6nyQ/co55umBe3tHUNOd7cqBQMFKht3sYmE3aP1A+qZY57ggmlzhRLuRn9w==",
       "license": "MIT",
       "source": "https://github.com/xmanrui/dsh-im",
       "compatibility": "im-mode-v1"

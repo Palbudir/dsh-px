@@ -299,8 +299,8 @@ function assertDigest(text, expected, label) {
 assertDigest(original, pin.compiledMainSha256, 'Desktop main')
 let main = replaceOnce(
   original,
-  'this.updater.allowDowngrade = false;',
-  'this.updater.allowDowngrade = false;\n\t\tconfigurePxUpdates(this.updater);'
+  'function selectUpdateChannel(updater, channel) {\n\tupdater.channel = channel;\n\tupdater.allowDowngrade = false;\n\tupdater.allowPrerelease = true;\n}',
+  'function selectUpdateChannel(updater, _channel) {\n\tupdater.channel = "preview";\n\tupdater.allowDowngrade = false;\n\tupdater.allowPrerelease = true;\n\tconfigurePxUpdates(updater);\n}'
 )
 main = replaceOnce(
   main,
@@ -334,7 +334,7 @@ main = replaceOnce(
 )
 main = replaceOnce(
   main,
-  '\tasync install(version) {',
+  '\tasync install(version, revision = this.generation) {',
   `\tasync restartPack(version, commit) {
     this.assertLive();
     if (this.downloadOperation || this.installOperation || this.downloaded) throw Error('请先完成或取消客户端更新');
@@ -351,7 +351,7 @@ main = replaceOnce(
     }).finally(() => { this.installOperation = undefined; });
     return this.installOperation;
   }
-\tasync install(version) {`
+\tasync install(version, revision = this.generation) {`
 )
 main = replaceOnce(
   main,
@@ -587,7 +587,7 @@ config.win.icon=${JSON.stringify(join(root, 'build/icon.png'))};config.extraReso
 config.extraResources.push({from:${JSON.stringify(packArchive)},to:'px-pack.tgz'});
 config.extraResources.push({from:${JSON.stringify(distributionDir)},to:'px-distribution',filter:['distribution.json','distribution/*.tgz']});
 config.files=config.files.map(f=>typeof f==='object'&&f.to==='dsh'?{...f,from:${JSON.stringify(pxRuntime)}}:typeof f==='object'&&f.to==='dsh/node_modules'?{...f,from:${JSON.stringify(join(pxRuntime, 'node_modules'))}}:f);
-config.files.push('!node_modules/zod/**',{from:${JSON.stringify(fixedDependencies.directory)},to:'node_modules/zod',filter:['**/*']});
+${fixedDependencies.overridden ? `config.files.push('!node_modules/zod/**',{from:${JSON.stringify(fixedDependencies.directory)},to:'node_modules/zod',filter:['**/*']});` : ''}
 config.extraResources=config.extraResources.map(r=>r.to==='runtime'?{...r,filter:['**/*','!cli/bin/dsh.cmd']}:r);
 config.extraResources.push({from:${JSON.stringify(cliPath)},to:'runtime/cli/bin/dsh.cmd'});
 config.extraResources.push({from:${JSON.stringify(join(output, 'px-cli.cjs'))},to:'runtime/cli/bin/px-cli.cjs'});
