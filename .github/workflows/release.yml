@@ -109,6 +109,8 @@ jobs:
       DSH_DESKTOP_TARGET_ARCH: x64
       DSH_DESKTOP_APP_ID: com.palbudir.dshpx.desktop
       DSH_DESKTOP_UNSIGNED: '1'
+      # Upstream 0.2.2-rc.5 package-target.ts forces BCJ so NSIS can extract unpacked ARM64 entries.
+      ELECTRON_BUILDER_7Z_FILTER: 'BCJ'
       # DSH_PX_DIRECTORY_PROBE is never set: this job runs the official installer preparation.
     steps:
       - name: Validate candidate identity
