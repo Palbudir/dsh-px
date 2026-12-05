@@ -1,5 +1,5 @@
 /** Prepare an isolated branded overlay over verified official build outputs. */
-import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync, rmSync } from 'node:fs'
 import { basename, dirname, resolve, join, relative } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
@@ -117,8 +117,9 @@ writeFileSync(pxAnchor, JSON.stringify(installationManifest, null, 2) + '\n')
 // Assemble a private runtime tree instead of overlapping electron-builder file mappings.
 const nativeRuntime = join(app, '.desktop-build/targets/win-x64/dsh')
 const pxRuntime = join(output, 'runtime-' + packSha256)
-const runtimeReady = join(pxRuntime, '.px-runtime-ready')
+const runtimeReady = join(output, 'runtime-' + packSha256 + '.ready')
 if (!existsSync(runtimeReady)) {
+  rmSync(pxRuntime, { recursive: true, force: true })
   cpSync(nativeRuntime, pxRuntime, { recursive: true })
   writeFileSync(
     join(pxRuntime, 'node_modules/@deepseek-ai/dsh/package.json'),
@@ -131,6 +132,7 @@ if (!existsSync(runtimeReady)) {
     })
   writeFileSync(runtimeReady, packSha256)
 }
+rmSync(join(pxRuntime, '.px-runtime-ready'), { force: true })
 // Preserve native admission, lock and shutdown; classify non-waking notifications and carry reasons over IPC.
 const hostRelative = 'node_modules/@deepseek-ai/dsh-desktop-host/lib/index.js'
 const nativeHost = readFileSync(join(nativeRuntime, hostRelative), 'utf8')
@@ -224,8 +226,12 @@ for (const path of [
   else runtimeInventory.files[at] = record
 }
 const fixedDependencies = applyRuntimeDependencyOverrides(pxRuntime, runtimeInventory)
-runtimeInventory.files.sort((a, b) => a.path.localeCompare(b.path))
+const { inventoryDesktopRuntime, verifyDesktopRuntime } = await import(
+  pathToFileURL(join(app, 'lib/types/runtime-tree.js')).href
+)
+runtimeInventory.files = inventoryDesktopRuntime(pxRuntime)
 writeFileSync(join(pxRuntime, 'desktop-runtime.json'), JSON.stringify(runtimeInventory, null, 2) + '\n')
+await verifyDesktopRuntime(pxRuntime, pin.version, { platform: 'win32', arch: 'x64' })
 if (
   packManifest.name !== 'dsh-px-pack' ||
   packManifest.version !== products.pack.version ||
@@ -580,7 +586,7 @@ factory = factory.replace(
 writeFileSync(join(output, 'factory.mjs'), factory)
 const cfg = `import {createElectronBuilderConfig} from './factory.mjs';
 process.env.ELECTRON_BUILDER_7Z_FILTER ??= 'BCJ';
-const config=createElectronBuilderConfig({...process.env,DSH_DESKTOP_UNSIGNED:'1',DSH_DESKTOP_TARGET_PLATFORM:'win32',DSH_DESKTOP_TARGET_ARCH:'x64',DSH_DESKTOP_APP_ID:${JSON.stringify(appId)},DSH_DESKTOP_BUILD_COMMIT:${JSON.stringify(ownHead)},DSH_DESKTOP_BUILD_DIRTY:${JSON.stringify(ownDirty ? '1' : '0')}});
+const config=createElectronBuilderConfig({...process.env,DSH_DESKTOP_UNSIGNED:'1',DSH_DESKTOP_TARGET_PLATFORM:'win32',DSH_DESKTOP_TARGET_ARCH:'x64',DSH_DESKTOP_APP_ID:${JSON.stringify(appId)},DSH_DESKTOP_BUILD_COMMIT:${JSON.stringify(ownHead)},DSH_DESKTOP_BUILD_DIRTY:${JSON.stringify(ownDirty ? '1' : '0')}},process.platform,process.arch,${JSON.stringify(pxRuntime)});
 config.appId=${JSON.stringify(appId)};config.productName='DSH-PX Desktop';config.protocols=[{name:'DSH-PX Desktop',schemes:['dsh-px']}];
 config.extraMetadata={...config.extraMetadata,name:'dsh-px-desktop',version:${JSON.stringify(products.desktop.version)},main:'lib/px-bootstrap.cjs',dshDesktopAppId:config.appId,dshPx:{packVersion:${JSON.stringify(products.pack.version)},protocolGeneration:${products.protocolGeneration},upstreamCommit:${JSON.stringify(expected)},upstreamVersion:${JSON.stringify(pin.version)},candidate:${candidate},sourceCommit:${JSON.stringify(ownHead)},sourceDirty:${ownDirty}}};
 config.files=config.files.filter(f=>f!=='lib/main.js');config.files.push('lib/px-main.mjs','lib/px-bootstrap.cjs','lib/px-updates.mjs','lib/px-update-preload.cjs','lib/px-updates.html','lib/px-updates-renderer.js',${brandedPreloads.map((n) => JSON.stringify('lib/px-' + n)).join(',')});
