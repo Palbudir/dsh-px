@@ -425,7 +425,7 @@ test('DSH 0.2.2-rc.5 session observation replaces removed sessionController.insp
   assert.doesNotMatch(controllerSource, /\n\t\tasync inspect\(/)
 
   let disposed = 0
-  const host = {
+  const hostTarget = {
     get: (name: string) =>
       name === 'sessionQuery'
         ? {
@@ -449,6 +449,16 @@ test('DSH 0.2.2-rc.5 session observation replaces removed sessionController.insp
           ? { create: async () => ({ sessionId: 's1' }) }
           : undefined
   }
+  // Reproduce Cordis 4.1 Context Proxy where `'sessionQuery' in host` is true while direct property reads throw.
+  const host = new Proxy(hostTarget, {
+    has: () => true,
+    get(target, prop, receiver) {
+      if (prop === 'sessionQuery' || prop === 'sessionController') {
+        throw new Error(`cannot get property "${String(prop)}" without inject`)
+      }
+      return Reflect.get(target, prop, receiver)
+    }
+  })
   assert.equal(canInspectHostSession(host), true)
   const snap = await inspectHostSession(host, 's1')
   assert.equal(snap.meta.id, 's1')

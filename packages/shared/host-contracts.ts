@@ -13,8 +13,16 @@ export function getHostService<T = unknown>(ctx: unknown, name: string): T | und
     return undefined
   }
   const host = ctx as HostServiceLookup
-  const value = typeof host.get === 'function' ? host.get(name) : host[name]
-  return value as T | undefined
+  if (typeof host.get === 'function') {
+    const viaGet = host.get(name)
+    if (viaGet !== undefined) {
+      return viaGet as T
+    }
+    if (!Object.prototype.hasOwnProperty.call(host, name)) {
+      return undefined
+    }
+  }
+  return host[name] as T | undefined
 }
 
 export interface HostLogger {
@@ -175,23 +183,12 @@ export interface InspectedHostSession<TEvent = HostSessionEvent> {
   inheritedEventCount?: number
 }
 
-function directHostProperty<T>(host: unknown, key: string): T | undefined {
-  if (!host || typeof host !== 'object' || !(key in host)) {
-    return undefined
-  }
-  return (host as Record<string, unknown>)[key] as T | undefined
-}
-
 export function canInspectHostSession(host: unknown): boolean {
-  const query =
-    directHostProperty<HostSessionQueryService>(host, 'sessionQuery') ??
-    getHostService<HostSessionQueryService>(host, 'sessionQuery')
+  const query = getHostService<HostSessionQueryService>(host, 'sessionQuery')
   if (typeof query?.observeSession === 'function') {
     return true
   }
-  const controller =
-    directHostProperty<{ inspect?: unknown }>(host, 'sessionController') ??
-    getHostService<{ inspect?: unknown }>(host, 'sessionController')
+  const controller = getHostService<{ inspect?: unknown }>(host, 'sessionController')
   return typeof controller?.inspect === 'function'
 }
 
@@ -205,9 +202,7 @@ export async function inspectHostSession<TEvent = HostSessionEvent>(
   sessionId: string,
   signal?: AbortSignal
 ): Promise<InspectedHostSession<TEvent>> {
-  const query =
-    directHostProperty<HostSessionQueryService<TEvent>>(host, 'sessionQuery') ??
-    getHostService<HostSessionQueryService<TEvent>>(host, 'sessionQuery')
+  const query = getHostService<HostSessionQueryService<TEvent>>(host, 'sessionQuery')
   if (typeof query?.observeSession === 'function') {
     const observation = await query.observeSession(sessionId, {
       projectionMode: 'none',
@@ -225,13 +220,9 @@ export async function inspectHostSession<TEvent = HostSessionEvent>(
       observation[Symbol.dispose]?.()
     }
   }
-  const controller =
-    directHostProperty<{
-      inspect?: (id: string, sig?: AbortSignal) => Promise<InspectedHostSession<TEvent>>
-    }>(host, 'sessionController') ??
-    getHostService<{
-      inspect?: (id: string, sig?: AbortSignal) => Promise<InspectedHostSession<TEvent>>
-    }>(host, 'sessionController')
+  const controller = getHostService<{
+    inspect?: (id: string, sig?: AbortSignal) => Promise<InspectedHostSession<TEvent>>
+  }>(host, 'sessionController')
   if (typeof controller?.inspect === 'function') {
     return controller.inspect(sessionId, signal)
   }
