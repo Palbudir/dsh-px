@@ -218,6 +218,7 @@ export async function openTaskSession(
   if (!route?.provider || !route?.model) {
     throw new ChannelError('请先选择原生默认模型', 409)
   }
+  const effectiveRoute = nativeModelSelection(deps.host, id, route).current ?? route
   const setup = async (ctx: AgentContext, agent: Agent) => {
     const projections = svc<{ stateOf(session: unknown, name: string): unknown }>('sessionProjections')
     const recorded = existing ? projections.stateOf(agent.session, 'agentPreset') : presets.defaultId
@@ -226,10 +227,7 @@ export async function openTaskSession(
     }
     await presets.mount(ctx, recorded)
     const { installModelSelection } = await import('@deepseek-ai/dsh-agent')
-    ctx.effect(
-      () => installModelSelection(ctx, nativeModelSelection(deps.host, id, route)),
-      'channels: task model selection'
-    )
+    ctx.effect(() => installModelSelection(ctx), 'channels: task model selection')
     installChannelTaskAudience(ctx, agent)
     return {
       commit: () => {
@@ -242,11 +240,11 @@ export async function openTaskSession(
   }
   const handle = await agents.withoutInitiator(() =>
     existing
-      ? agents.resume({ resumeSessionId: id, agentOptions: route, signal, setup })
+      ? agents.resume({ resumeSessionId: id, agentOptions: effectiveRoute, signal, setup })
       : agents.create({
           sessionId: id,
           meta: { cwd, agentPreset: presets.defaultId },
-          agentOptions: route,
+          agentOptions: effectiveRoute,
           signal,
           setup
         })

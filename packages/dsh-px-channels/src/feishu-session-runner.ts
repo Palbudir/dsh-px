@@ -177,14 +177,12 @@ export async function openFeishuSession(
   if (!route?.provider || !route?.model) {
     throw new ChannelError('请先在原生设置中选择默认模型', 409)
   }
+  const effectiveRoute = nativeModelSelection(deps.host, id, route).current ?? route
   const setup = async (ctx: AgentContext) => {
     const presets = svc<{ mount(target: AgentContext, presetId: string): Promise<void> }>('agentPresets')
     await presets.mount(ctx, 'px-channel-public')
     const { installModelSelection } = await import('@deepseek-ai/dsh-agent')
-    ctx.effect(
-      () => installModelSelection(ctx, nativeModelSelection(deps.host, id, route)),
-      'channels: native model selection'
-    )
+    ctx.effect(() => installModelSelection(ctx), 'channels: native model selection')
     return {
       commit: () => {
         signal.throwIfAborted()
@@ -196,10 +194,10 @@ export async function openFeishuSession(
   }
   const handle = await agents.withoutInitiator(() =>
     existing
-      ? agents.resume({ resumeSessionId: id, agentOptions: route, signal, setup })
+      ? agents.resume({ resumeSessionId: id, agentOptions: effectiveRoute, signal, setup })
       : agents.create({
           sessionId: id,
-          agentOptions: route,
+          agentOptions: effectiveRoute,
           meta: { cwd, agentPreset: 'px-channel-public' },
           signal,
           setup

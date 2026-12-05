@@ -12,8 +12,8 @@ export function patchQqRegistryModule(original: string): string {
     )
   }
   replace(
-    "if (headerCwd !== this.effectiveCwd()) {\n                    this.deps.log('debug', 'workspace attach skipped:",
-    "if (headerCwd !== this.effectiveCwd() && !this.deps.px.isManagedWorkspace(headerCwd)) {\n                    this.deps.log('debug', 'workspace attach skipped:"
+    "if (headerCwd !== this.effectiveCwd(chatId)) {\n                    this.deps.log('debug', 'workspace attach skipped:",
+    "if (headerCwd !== this.effectiveCwd(chatId) && !this.deps.px.isManagedWorkspace(headerCwd)) {\n                    this.deps.log('debug', 'workspace attach skipped:"
   )
   replace(
     'effectiveCwd(chatId) {',
@@ -75,10 +75,6 @@ export function patchQqRegistryModule(original: string): string {
     "const tmpPath = this.switchablePath() + '.tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);\n            await writeFile(tmpPath, JSON.stringify(payload, null, 2), 'utf8');\n            await rename(tmpPath, this.switchablePath());",
     'await qqAtomicText(this.switchablePath(), JSON.stringify(payload, null, 2));'
   )
-  replace(
-    "import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';",
-    "import { mkdir } from 'node:fs/promises';"
-  )
   for (const label of ['mapping', 'retired-sessions', 'switchable-sessions']) {
     replace(
       "this.deps.log('warn', '" + label + " save failed: ' + describeError(error));",
@@ -108,7 +104,7 @@ export function patchQqRegistryModule(original: string): string {
   replace('modelWiring() {', 'modelWiring(sessionId) {')
   replace(
     'modelWiring(sessionId) {',
-    'pxModel(ctx, sessionId) { installModelSelection(ctx, this.modelWiring(sessionId).selectionRef); }\n    modelWiring(sessionId) {'
+    'pxModel(ctx, _sessionId) { installModelSelection(ctx); }\n    modelWiring(sessionId) {'
   )
   code = replaceExactCount(
     code,
@@ -118,15 +114,12 @@ export function patchQqRegistryModule(original: string): string {
     'QQ model wiring anchor mismatch'
   )
   replace(
-    'const selectionRef = selection !== undefined\n            ? { current: selection, assembled: undefined }\n            : undefined;',
-    'const selectionRef = this.deps.px.modelSelection(sessionId, selection);'
+    'const selection = this.deps.defaultModel?.();\n        const agentOptions = {};',
+    'const selection = this.deps.px.modelSelection(sessionId, this.deps.defaultModel?.())?.current;\n        const agentOptions = {};'
   )
+  replace('buildSetup(chatId, recordedPreset) {', 'buildSetup(chatId, recordedPreset, sessionId) {')
   replace(
-    'buildSetup(selectionRef, recordedPreset) {',
-    'buildSetup(selectionRef, recordedPreset, sessionId, chatId) {'
-  )
-  replace(
-    'this.deps.installChannelScope(agentCtx);',
+    'this.deps.installChannelScope(agentCtx, chatId);',
     'this.deps.installChannelScope(agentCtx, sessionId, chatId);'
   )
   replace(
@@ -134,8 +127,8 @@ export function patchQqRegistryModule(original: string): string {
     'await this.joinPreset(agentCtx, recordedPreset ?? this.deps.px.preset(chatId));'
   )
   replace(
-    'const setup = this.buildSetup(selectionRef);',
-    'const setup = this.buildSetup(selectionRef, undefined, sessionId, chatId);'
+    'const setup = this.buildSetup(chatId);',
+    'const setup = this.buildSetup(chatId, undefined, sessionId);'
   )
   replace(
     'handle = await this.deps.agents.create({\n                sessionId,',
@@ -147,7 +140,7 @@ export function patchQqRegistryModule(original: string): string {
   )
   replace(
     'sessionId: fallbackId,\n                meta,\n                agentOptions,\n                setup,',
-    'sessionId: fallbackId,\n                meta,\n                agentOptions,\n                setup: this.buildSetup(selectionRef, undefined, fallbackId, chatId),'
+    'sessionId: fallbackId,\n                meta,\n                agentOptions,\n                setup: this.buildSetup(chatId, undefined, fallbackId),'
   )
   replace(
     'async resumeChat(chatId, sessionId) {',
@@ -163,15 +156,15 @@ export function patchQqRegistryModule(original: string): string {
   )
   replace(
     'const handle = await this.deps.agents.resume({',
-    'const existing = this.deps.agents.get(sessionId);\n        const handle = existing ? await this.deps.px.borrow(existing, (agentCtx) => {\n            this.deps.installChannelScope(agentCtx, sessionId, chatId);\n            if (selectionRef !== undefined) installModelSelection(agentCtx, selectionRef);\n        }) : await this.deps.agents.resume({'
+    'const existing = this.deps.agents.get(sessionId);\n        const handle = existing ? await this.deps.px.borrow(existing, (agentCtx) => {\n            this.deps.installChannelScope(agentCtx, sessionId, chatId);\n            installModelSelection(agentCtx);\n        }) : await this.deps.agents.resume({'
   )
   replace(
-    'setup: this.buildSetup(selectionRef, recordedPreset),',
-    'setup: this.buildSetup(selectionRef, recordedPreset, sessionId, chatId),'
+    'setup: this.buildSetup(chatId, recordedPreset),',
+    'setup: this.buildSetup(chatId, recordedPreset, sessionId),'
   )
   replace(
-    "const chat = this.createChatAgent(chatId, handle, selectionRef, '');\n        try {\n            await handle.agent.whenIdle();",
-    "const chat = this.createChatAgent(chatId, handle, selectionRef, '');\n        try {\n            if (!existing) await handle.agent.whenIdle();"
+    "const chat = this.createChatAgent(chatId, handle, '');\n        try {\n            await handle.agent.whenIdle();",
+    "const chat = this.createChatAgent(chatId, handle, '');\n        try {\n            if (!existing) await handle.agent.whenIdle();"
   )
   replace(
     'if (chat !== undefined && chat.busy) {',

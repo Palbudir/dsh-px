@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { Script } from 'node:vm'
+import { z } from 'zod'
 import { MemoryStore } from '../../packages/dsh-px-memory/src/persona/store'
 import { PersonaNavigation } from '../../packages/dsh-px-memory/src/persona/persona-navigation'
 import { personaNavigationClient } from '../../packages/dsh-px-memory/src/client/persona-navigation-client'
@@ -65,7 +66,10 @@ function fixture(t: any) {
     remoteErrorOf,
     SessionQueryError,
     randomUUID,
+    z$1: z,
+    brandNumber: (n: number) => n,
     brandString: (s: string) => s,
+    installModelSelection: () => {},
     mkdir: async () => {}
   })
   const live = new Map<string, any>(),
@@ -107,6 +111,7 @@ function fixture(t: any) {
     agents: {
       get: (id: string) => live.get(id),
       isOwnedBy: () => false,
+      turnBoundaryOf: (s: any) => ({ openTurnStartSeq: null, lastTurn: s.blank ? 0 : 1 }),
       create: async ({ sessionId, meta, setup }: any) => {
         calls.push({ kind: 'factory', id: sessionId, binding: store.read().bindings[sessionId] })
         if (flags.createFailure) {
@@ -150,6 +155,7 @@ function fixture(t: any) {
     get: (name: string) =>
       name === 'agentPresets'
         ? {
+            presetForSession: (s: any) => s.preset,
             select: async (agent: any, target: string) => {
               if (!agent.session.blank) throw new RemoteError('agent-preset/locked', 'locked')
               agent.session.append('agent-preset/selected', { agentPreset: target })
@@ -413,14 +419,9 @@ function browserFixture() {
   const patched = patchNativePersonaSessionClient(client),
     ws = patchNativePersonaWorkspaceClient(workspaceClient)
   const native =
-    patched.slice(
-      patched.indexOf('\t\tvar SessionManager = class'),
-      patched.indexOf('\t\t//#region lib/types/client/index.js')
-    ) +
-    ws.slice(
-      ws.indexOf('\t\tvar UiWorkspaceService = class'),
-      ws.indexOf('\t\t/**\n\t\t* `error` as the Session')
-    )
+    patched.slice(patched.indexOf('var SessionManager=class'), patched.indexOf(';const inject=[')) +
+    ';' +
+    ws.slice(ws.indexOf('var UiWorkspaceService=class'), ws.indexOf('function sessionCreateErrorOf('))
   const snapshot = (initial: any) => {
     let value = initial
     return {

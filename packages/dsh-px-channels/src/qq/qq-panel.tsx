@@ -183,6 +183,7 @@ export function QqSettingsPanel(): unknown {
     }
   }
 
+  const componentDisabled = !view && /\bHTTP 404\b/.test(loadError)
   const online = !loadError && view?.connection.state === 'online'
 
   function renderFeedback(location: QqFeedbackLocation, interactionId?: string): unknown {
@@ -208,6 +209,9 @@ export function QqSettingsPanel(): unknown {
   }
 
   function statusHeading(): string {
+    if (componentDisabled) {
+      return '组件未启用'
+    }
     if (loadError) {
       return '状态暂不可用'
     }
@@ -236,9 +240,11 @@ export function QqSettingsPanel(): unknown {
         <strong>{statusHeading()}</strong>
         {view?.connection.nickname && <span> · {view.connection.nickname}</span>}
         <p role={view?.connection.state === 'error' ? 'alert' : 'status'}>
-          {loadError
-            ? '暂时无法读取接入状态，已保留填写内容。'
-            : (view?.connection.message ?? '正在读取设置…')}
+          {componentDisabled
+            ? 'QQ 接入组件（dsh-px-qq）当前未在插件配置中启用；启用并重启服务后即可配置与连接。'
+            : loadError
+              ? '暂时无法读取接入状态，已保留填写内容。'
+              : (view?.connection.message ?? '正在读取设置…')}
         </p>
         {!!view?.active && (
           <p>当前有 {view.active} 个活动或排队会话。保存配置会重新连接，请先等待任务完成。</p>
@@ -270,7 +276,7 @@ export function QqSettingsPanel(): unknown {
           )}
         </div>
         {dirty && <p className="px-muted">有未保存的设置。连接检查使用保存后的配置。</p>}
-        {loadError && <p role="alert">{loadError}</p>}
+        {loadError && !componentDisabled && <p role="alert">{loadError}</p>}
         {renderFeedback('connection')}
         {!view?.pendingInteractions?.length && renderFeedback('interaction')}
       </section>

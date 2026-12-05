@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
 
 export const NATIVE_MODEL_CONTROLLER_SHA256 =
-  'a9801acb577b03053c5d5a3191ff555c5f1d791d0acddec113bea4511e33b386'
+  'c6ce8f8014d943c8f2dceaf7a9b184a56b2de757de6097938646549d2d2a9087'
 
 /** One pre-mutation hook under DSH's own admission serialization; no replacement of its RPC or selection logic. */
 export function patchNativeModelGuard(source: string): string {
   if (createHash('sha256').update(source).digest('hex') !== NATIVE_MODEL_CONTROLLER_SHA256) {
-    throw Error('Native model controller differs from pinned 0.2.1-rc.3')
+    throw Error('Native model controller differs from pinned 0.2.2-rc.5')
   }
   const replace = (from: string, to: string) => {
     if (source.split(from).length !== 2) {
@@ -15,8 +15,8 @@ export function patchNativeModelGuard(source: string): string {
     source = source.replace(from, to)
   }
   replace(
-    'this.agents.selectForNextRequest(agent, selected);',
-    'await this.ctx.get("pxContextPolicy")?.select(agent, selected);\n\t\t\t\tthis.agents.selectForNextRequest(agent, selected);'
+    'agent.model.select(selected);',
+    'await this.ctx.get("pxContextPolicy")?.select(agent, selected);\n\t\t\t\tagent.model.select(selected);'
   )
   // The existing UI/RPC method keeps its default-saving behavior. IM plugins use
   // the local-only companion method; it shares validation and native admission.
@@ -39,9 +39,9 @@ export function patchNativeModelGuard(source: string): string {
 export function patchNativeCompactionBudget(source: string): string {
   if (
     createHash('sha256').update(source).digest('hex') !==
-    'b7ac52f20a36430cf01a66b3a36f23a48ffdb22708d714dbe1fff541b5df4ec5'
+    'e1a3019949d01b22baa91d6eb672d9559d76b97fb5bb45e0428715a316bf11d4'
   ) {
-    throw Error('Native compaction differs from pinned 0.2.1-rc.3')
+    throw Error('Native compaction differs from pinned 0.2.2-rc.5')
   }
   const replace = (from: string, to: string) => {
     if (source.split(from).length !== 2) {

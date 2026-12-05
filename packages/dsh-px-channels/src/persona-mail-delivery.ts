@@ -143,7 +143,10 @@ export async function runPersonaMailDelivery(
     handle = await agents.withoutInitiator(() =>
       agents.create({
         sessionId: envelope.receiverSessionId,
-        agentOptions: { ...route, maxTokens: 6000 },
+        agentOptions: {
+          ...(nativeModelSelection(deps.host, envelope.receiverSessionId, route).current ?? route),
+          maxTokens: 6000
+        },
         meta: { cwd, origin: 'subagent' },
         signal: stop.signal,
         setup: (ctx: AgentSetupCtx) => {
@@ -152,11 +155,7 @@ export async function runPersonaMailDelivery(
             noticeKind: 'px-persona-mail-advisory',
             label: 'persona-mail: input boundary'
           })
-          ctx.effect(
-            () =>
-              installModelSelection(ctx, nativeModelSelection(deps.host, envelope.receiverSessionId, route)),
-            'persona-mail: model'
-          )
+          ctx.effect(() => installModelSelection(ctx), 'persona-mail: model')
           ctx.tools.presentAs('native')
           ctx.tools.guard((exec) => {
             try {
