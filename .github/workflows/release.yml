@@ -103,12 +103,14 @@ jobs:
     env:
       UPSTREAM_REPOSITORY: deepseek-ai/deepseek-harness
       # Must equal config/native-desktop.json "commit"; the job re-checks it.
-      UPSTREAM_COMMIT: 1f81c047fc48fa190a683e469daa699857e9afe8
+      UPSTREAM_COMMIT: 9c2670d3bce5275e0d1610272958121af87787bb
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       DSH_DESKTOP_TARGET_PLATFORM: win32
       DSH_DESKTOP_TARGET_ARCH: x64
       DSH_DESKTOP_APP_ID: com.palbudir.dshpx.desktop
       DSH_DESKTOP_UNSIGNED: '1'
+      # Upstream 0.2.2-rc.5 package-target.ts forces BCJ so NSIS can extract unpacked ARM64 entries.
+      ELECTRON_BUILDER_7Z_FILTER: 'BCJ'
       # DSH_PX_DIRECTORY_PROBE is never set: this job runs the official installer preparation.
     steps:
       - name: Validate candidate identity

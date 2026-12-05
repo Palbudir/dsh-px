@@ -202,34 +202,34 @@ export function patchImModule(file: keyof typeof source.files, original: string)
       'async describeDeliveryAccount(t){',
       renamed(controllerMethods, {
         '#requireBot': '#m',
-        '#inboundConsumers': '#p',
-        '#assertOpen': '#R',
-        '#serializeConfig': '#T',
-        '#withBotTransition': '#L',
-        '#deliveryAccount': '#B',
+        '#inboundConsumers': '#h',
+        '#assertOpen': '#M',
+        '#serializeConfig': '#k',
+        '#withBotTransition': '#D',
+        '#deliveryAccount': '#f',
         '#credentials': '#r',
         '#runtimes': '#o',
-        '#stopRuntime': '#k',
-        '#touch': '#F',
+        '#stopRuntime': '#P',
+        '#touch': '#G',
         '#configStore': '#a',
-        '#startRuntime': '#b'
+        '#startRuntime': '#w'
       }) + 'async describeDeliveryAccount(t){'
     )
     replace(
-      'account:a,connected:Qg(mc(this.#o.get(t))),capabilities:["proactive-text-checked"',
-      'account:a,reception:this.pxReceptionState(t),connected:Qg(mc(this.#o.get(t))),capabilities:["consumer-mode-control-px1","proactive-text-checked"'
+      'account:a,connected:al(Ag(this.#o.get(t))),capabilities:["proactive-text-checked"',
+      'account:a,reception:this.pxReceptionState(t),connected:al(Ag(this.#o.get(t))),capabilities:["consumer-mode-control-px1","proactive-text-checked"'
     )
     replace(
-      'let r=this.#p.register(t,{fingerprint:o,onEvent:a,signal:e});try{',
-      'if(pxExpectedRevision!==undefined&&pxExpectedRevision!==this.pxReceptionState(t).revision)throw Object.assign(new Error("consumer-state-changed"),{code:"consumer-state-changed"});let r=this.#p.register(t,{fingerprint:o,onEvent:a,signal:e});this.#pxConsumerRevisions.set(t,pxModeRevisionId());try{'
+      'let r=this.#h.register(t,{fingerprint:o,onEvent:a,signal:e});try{',
+      'if(pxExpectedRevision!==undefined&&pxExpectedRevision!==this.pxReceptionState(t).revision)throw Object.assign(new Error("consumer-state-changed"),{code:"consumer-state-changed"});let r=this.#h.register(t,{fingerprint:o,onEvent:a,signal:e});this.#pxConsumerRevisions.set(t,pxModeRevisionId());try{'
     )
     replace(
       'async consumeInbound(t,{expectedFingerprint:o,onEvent:a,signal:e}={})',
       'async consumeInbound(t,{expectedFingerprint:o,expectedRevision:pxExpectedRevision,onEvent:a,signal:e}={})'
     )
     replace(
-      'async#k(t){let o=this.#o.get(t);this.#o.delete(t),o&&await o.stop()}',
-      renamed(stopRuntime, { '#stopRuntime': '#k', '#runtimes': '#o', '#touch': '#F' })
+      'async#P(t){let o=this.#o.get(t);this.#o.delete(t),o&&await o.stop()}',
+      renamed(stopRuntime, { '#stopRuntime': '#P', '#runtimes': '#o', '#touch': '#G' })
     )
     replace(
       'throw this.#o.get(t.id)===a&&this.#o.delete(t.id),await a.stop({preserveError:!0}).catch(()=>{}),e',
@@ -246,18 +246,18 @@ export function patchImModule(file: keyof typeof source.files, original: string)
       'pxHas(botId){return this.#e.has(botId)}signalFor(t,o){let a=this.#e.get(t);'
     )
     replace(
-      'async consumeInbound(t,o={}){let a=aa(t);',
+      'async consumeInbound(t,o={}){let a=Ea(t);',
       renamed(restoreService, {
-        'botIdOf(': 'aa(',
-        'cancellation(': 'cI(',
-        'deliveryError(': 'cA(',
-        '#checkedRegistrationFor': '#r',
-        '#assertRegistered': '#A'
-      }) + 'async consumeInbound(t,o={}){let a=aa(t);'
+        'botIdOf(': 'Ea(',
+        'cancellation(': 'Sg(',
+        'deliveryError(': 'IA(',
+        '#checkedRegistrationFor': '#l',
+        '#assertRegistered': '#r'
+      }) + 'async consumeInbound(t,o={}){let a=Ea(t);'
     )
     replace(
-      'consumeInbound:(s,c)=>{if(typeof o.consumeInbound',
-      'restoreInbound:(botId,options)=>{if(typeof o.restoreInbound!=="function")throw Object.assign(new Error("capability-unavailable"),{code:"capability-unavailable"});return o.restoreInbound(botId,options)},consumeInbound:(s,c)=>{if(typeof o.consumeInbound'
+      'consumeInbound:(c,g)=>{if(typeof o.consumeInbound',
+      'restoreInbound:(botId,options)=>{if(typeof o.restoreInbound!=="function")throw Object.assign(new Error("capability-unavailable"),{code:"capability-unavailable"});return o.restoreInbound(botId,options)},consumeInbound:(c,g)=>{if(typeof o.consumeInbound'
     )
     // The provider's minified local service name is checked together with the whole archive hash.
     const marker = 'contractVersion:1,receiptVersion:1,inboundVersion:1,consumeInbound:'
@@ -266,7 +266,9 @@ export function patchImModule(file: keyof typeof source.files, original: string)
       throw Error('IM provider anchor mismatch')
     }
     const tail = code.slice(at + marker.length, at + marker.length + 120)
-    const match = tail.match(/^\((\w+),(\w+)\)=>(\w+)\.consumeInbound\(\1,\2\)/)
+    const match = tail.match(
+      /^\(([A-Za-z0-9_$]+),([A-Za-z0-9_$]+)\)=>([A-Za-z0-9_$]+)\.consumeInbound\(\1,\2\)/
+    )
     if (!match) {
       throw Error('IM provider service binding mismatch')
     }
@@ -275,27 +277,27 @@ export function patchImModule(file: keyof typeof source.files, original: string)
       `contractVersion:1,receiptVersion:1,inboundVersion:1,pxModeControlVersion:1,restoreInbound:(botId,options)=>${match[3]}.restoreInbound(botId,options),consumeInbound:`
     )
     replace(
-      'var Zp=Object.freeze({reconnectBot:',
-      'var Zp=Object.freeze({receptionDescribe:"bot.reception.describe",receptionRestore:"bot.reception.restore",reconnectBot:'
+      'var Wh=Object.freeze({reconnectBot:',
+      'var Wh=Object.freeze({receptionDescribe:"bot.reception.describe",receptionRestore:"bot.reception.restore",reconnectBot:'
     )
     replace(
-      'if(n===Zp.reconnectBot)',
+      'if(n===Wh.reconnectBot)',
       renamed(validateRpc, {
         endpoint: 'n',
         payload: 't',
-        hasOnlyKeys: '_a',
-        safeOpaqueId: 'Xa'
-      }) + 'if(n===Zp.reconnectBot)'
+        hasOnlyKeys: 'Ji',
+        safeOpaqueId: 'ga'
+      }) + 'if(n===Wh.reconnectBot)'
     )
     replace(
-      'if(A===Lt.status)g=await pr(await n.status(),{encodeQr:i});',
+      'if(A===Ot.status)g=await gr(await n.status(),{encodeQr:i});',
       renamed(handleRpc, {
         endpoint: 'A',
         payload: 'r',
         controller: 'n',
         'value =': 'g =',
         'signal });': 'signal:s });'
-      }) + 'if(A===Lt.status)g=await pr(await n.status(),{encodeQr:i});'
+      }) + 'if(A===Ot.status)g=await gr(await n.status(),{encodeQr:i});'
     )
   } else {
     throw Error('Unknown IM compatibility module: ' + file)

@@ -1,6 +1,6 @@
 # DSH-PX development
 
-DSH-PX is a Windows local Agent product built on native DSH plugins. Read README.md, docs/ROADMAP.md and docs/PLUGINS.md before changing product boundaries.
+DSH-PX is a Windows local Agent product built on native DSH plugins. Read README.md, docs/maintenance/README.md, docs/ROADMAP.md and docs/PLUGINS.md before changing product boundaries, upstream base versions, patches or plugin contracts. Keep docs/maintenance/ updated alongside code changes.
 
 - Work on a branch. Keep implementation, verification and release preparation reviewable. Do not publish a version before the current commit passes quality checks and independent review.
 - Reuse DSH execution, permissions, sessions, jobs, storage and plugin contracts. Validate against the pinned runtime types and real behavior.

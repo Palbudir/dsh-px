@@ -97,3 +97,39 @@ test('release verification rejects old shell bytes, missing host records and lef
   files.set(notePath, Buffer.from('{}'))
   assert.throws(verify, /record is missing/)
 })
+
+test('native zod >= 4.6.6 is verified directly without requiring a nested override source', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'px-runtime-deps-native-'))
+  t.after(() => {
+    assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep))
+    rmSync(root, { recursive: true, force: true })
+  })
+  const target = join(root, 'node_modules/zod')
+  mkdirSync(target, { recursive: true })
+  const entries = [
+    ['package.json', JSON.stringify({ name: 'zod', version: '4.6.6' })],
+    ['index.js', 'export const nativeSafe = true;']
+  ]
+  const inventory: any = {
+    schemaVersion: 1,
+    files: entries.map(([name, content]) => {
+      writeFileSync(join(target, name), content)
+      return {
+        path: 'node_modules/zod/' + name,
+        bytes: Buffer.byteLength(content),
+        sha256: createHash('sha256').update(content).digest('hex'),
+        executable: false
+      }
+    })
+  }
+  const result = applyRuntimeDependencyOverrides(root, inventory)
+  assert.equal(result.version, '4.6.6')
+  assert.equal(result.overridden, false)
+  const files = new Map<string, Buffer>()
+  for (const [name, content] of entries) {
+    files.set('node_modules/zod/' + name, Buffer.from(content))
+    files.set('dsh/node_modules/zod/' + name, Buffer.from(content))
+  }
+  files.set('dsh/px-dependency-overrides.json', readFileSync(join(root, 'px-dependency-overrides.json')))
+  verifyPackagedDependencyOverrides([...files.keys()], (p: string) => files.get(p)!, inventory)
+})

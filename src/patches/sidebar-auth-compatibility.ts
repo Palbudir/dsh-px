@@ -2,48 +2,35 @@ import { replaceExactOnce, sha256Hex, verifySourceSha256 } from './patch-primiti
 
 export const SIDEBAR_AUTH_SOURCE = {
   name: 'dsh-better-sidebar',
-  version: '0.28.0',
+  version: '0.33.0',
   integrity:
-    'sha512-x7+/YmH/HrSlXWOBZkhL7qQqcDgZEnDcWrhR5GlizzUZjz+w84FbQ6jo8trJC9tyaQxMaNvXVnXwDxn4I330Ew==',
-  sourceSha256: '00080091516184efe0005d8521cb890ae89032b9abcd514b752c4ef7642fa129',
-  patchedSha256: 'faf9b055bfce04aa87648dd8ecb8e7ea5ca02ab85609ef3e199b796e61fac66f',
-  patchId: 'px-sidebar-native-cwd-v1'
+    'sha512-ZWiFCkFe9dgl9YvzQSACs+N0stvdyx5SmDFeVrVSs7xQnbtEX78Z/55tmBDvcluBzNPiM5SS4hfa7Q8DgQDxsQ==',
+  sourceSha256: '85c0a7dc950f0b671aed06559f29cda357317c730addffea83017769f78cb6a6',
+  patchedSha256: '85c0a7dc950f0b671aed06559f29cda357317c730addffea83017769f78cb6a6',
+  patchId: 'px-sidebar-native-auth-v2'
 } as const
 
 /** Applied only to a private copied payload, never to an installed package or pnpm's shared store. */
 export function patchSidebarAuthentication(source: string): { code: string; sha256: string } {
   verifySourceSha256(source, SIDEBAR_AUTH_SOURCE.sourceSha256, '侧栏来源与已核验版本不一致，拒绝应用认证补丁')
-  const fence = 'const fence = (req) => ctx.connection.requestRejection(req) === void 0;'
-  if (source.split(fence).length !== 2) {
-    throw new Error('侧栏认证合约已变化，拒绝应用补丁')
+  if (
+    !source.includes('const requestRejection = connection.requestRejection;') ||
+    !source.includes('async function sessionRootOf(base)')
+  ) {
+    throw new Error('侧栏认证或目录合约已变化，拒绝应用补丁')
   }
-  // Keep native auth and writes. Relative files must keep the execution directory,
-  // rather than silently jumping to an enclosing repository root.
-  const code = patchSidebarSessionDirectory(source)
-  const sha256 = sha256Hex(code)
+  // Upstream 0.33.0 natively preserves session cwd via sessionRootOf/isAdoptableTop and checks native auth.
+  const sha256 = sha256Hex(source)
   if (sha256 !== SIDEBAR_AUTH_SOURCE.patchedSha256) {
-    throw Error('侧栏目录补丁摘要不一致：' + sha256)
+    throw Error('侧栏服务端摘要不一致：' + sha256)
   }
-  return { code, sha256 }
-}
-
-export function patchSidebarSessionDirectory(source: string): string {
-  const base = 'const effectiveBase = pathUnderOf(base, canonicalTop) ? base : canonicalTop;'
-  const ancestor = 'if (topKey === baseKey) continue;'
-  let code = replaceExactOnce(source, base, 'const effectiveBase = base;', '侧栏会话目录合约已变化')
-  code = replaceExactOnce(
-    code,
-    ancestor,
-    'if (topKey === baseKey || pathUnderOf(top, base)) continue;',
-    '侧栏会话目录合约已变化'
-  )
-  return code
+  return { code: source, sha256 }
 }
 
 export const SIDEBAR_CLIENT_SOURCE = {
-  sourceSha256: '53b70b1b5317205247c074b8121e1ececec1df2dc3771b0641f0a66b8fd127e1',
-  patchedSha256: '2b397f98efcbb58e536c3370ea7568f891e7488fd6eebe23f702e2653867ed57',
-  patchId: 'px-sidebar-native-client-v5'
+  sourceSha256: 'ec71e4668fecdf8aead458c855aee092737e9f2e4387c1cc495cf6a41233f923',
+  patchedSha256: '181ecfa6efbbedab57975e0ede3e01d905aa0e25c7a07251d48c7ce6f9202f14',
+  patchId: 'px-sidebar-native-client-v6'
 } as const
 
 /** Native shell owns transport/auth; HTML receives an absolute path before the upstream URL codec. */
@@ -52,7 +39,7 @@ export function patchSidebarClientTransport(source: string): { code: string; sha
   if (!source.includes('globalThis.__DSH_TRANSPORT__?.streamBaseUrl')) {
     throw Error('侧栏原生连接合约已变化')
   }
-  const code = patchSidebarMarkdownMedia(patchSidebarLocalFileLinks(patchSidebarHtmlViewer(source)))
+  const code = patchSidebarLocalFileLinks(patchSidebarHtmlViewer(source))
   const sha256 = sha256Hex(code)
   if (sha256 !== SIDEBAR_CLIENT_SOURCE.patchedSha256) {
     throw Error('侧栏客户端补丁摘要不一致：' + sha256)
@@ -95,9 +82,9 @@ export function patchSidebarHtmlViewer(source: string): string {
 }
 
 export const SIDEBAR_EDITOR_SOURCE = {
-  sourceSha256: 'e899df938ceb8ea29ff2319e15a89e76155775ba07c8cf65a970a1c8596b69fd',
-  patchedSha256: '09421d5e1cd4efa0284f64998045a700db56cb9decacba0a44a27f9664b32051',
-  patchId: 'px-sidebar-native-html-v4'
+  sourceSha256: '82af61620c0d5469197e45019dcf2161b23f95c93f8af61a31df1ec80435642a',
+  patchedSha256: 'fc7eec6786d6ca4ed9862205bb56360e65bd9fb7334ce11b50ff8177fabe92b1',
+  patchId: 'px-sidebar-native-html-v5'
 } as const
 
 /** Retain the upstream editor/draft/save controls; delegate preview bytes to the PX native-file renderer. */
@@ -118,10 +105,8 @@ export function patchSidebarHtmlRenderer(source: string): { code: string; sha256
     '})] })),\n\t\t\tselectionPopup.popup !== null',
     '侧栏 HTML 渲染合约已变化'
   )
-  code = patchSidebarEditorSave(code)
-  code = patchSidebarMarkdownMedia(code)
+  // Upstream 0.33.0 natively preserves in-flight draft edits on save and resolves document Markdown images via pathImages.
   code = patchSidebarLocalFileLinks(code)
-  // Upstream now supplies the Markdown navigation/media delegate.
   const sha256 = sha256Hex(code)
   if (sha256 !== SIDEBAR_EDITOR_SOURCE.patchedSha256) {
     throw Error('侧栏 HTML 补丁产物摘要不一致：' + sha256)
@@ -133,70 +118,8 @@ export function patchSidebarHtmlRenderer(source: string): { code: string; sha256
 export function patchSidebarLocalFileLinks(source: string): string {
   return replaceExactOnce(
     source,
-    'if (!MARKDOWN_EXT_RE.test(path)) return null;',
+    'if (!MARKDOWN_EXT_RE.test(path) && (!allLocalFiles || fragment !== "" && !isHostLineFragment(fragment))) return null;',
     'if (!MARKDOWN_EXT_RE.test(path) && fragment !== "" && !isHostLineFragment(fragment)) return null;',
     '侧栏 Markdown 文件导航合约已变化'
   )
-}
-
-/** Reuse upstream's tolerant URL decoder once, before the media route encodes the filesystem path. */
-export function patchSidebarMarkdownMedia(source: string): string {
-  const candidate = 'const candidate = isAbsolutePath$1(trimmed) ? trimmed : directory + trimmed;'
-  const props = /(function markdownTextProps\(text, labels\) \{\s*return \{)(\s*text,)/u
-  if (source.split(candidate).length !== 2 || source.split('function decodePercent(value) {').length !== 2) {
-    throw Error('侧栏 Markdown 图片路径合约已变化')
-  }
-  if (!props.test(source)) {
-    throw Error('侧栏 Markdown 图片渲染合约已变化')
-  }
-  // Match native fileMediaUrl/pathImages: Desktop must use its authenticated
-  // same-origin protocol forwarder, not a bare cross-origin HTTP image request.
-  return source
-    .replace(
-      candidate,
-      String.raw`const local = decodePercent(trimmed);
-      const candidate = isAbsolutePath$1(local) ? local : directory + local;
-      const page = typeof document === "undefined" ? "" : document.baseURI;
-      if (page?.startsWith("dsh-app://app/")) {
-        if (!isAbsolutePath$1(candidate) || /^[\\/]{2}/u.test(candidate) || /[\u0000-\u001f\u007f]/u.test(candidate)) return dest;
-        const absolute = normalizeLocalPath(candidate);
-        if (!isAbsolutePath$1(absolute) || /^[\\/]{2}/u.test(absolute) || /[\u0000-\u001f\u007f]/u.test(absolute)) return dest;
-        return new URL("api/file?path=" + encodeURIComponent(absolute), page).href;
-      }`
-    )
-    .replace(
-      props,
-      (_match: string, head: string, text: string) =>
-        head +
-        String.raw`
-pathImages: { resolve: (value) => {
-  if (typeof document === "undefined" || !document.baseURI.startsWith("dsh-app://app/") || !value.startsWith("dsh-app://app/api/file?")) return void 0;
-  try {
-    const path = new URL(value).searchParams.get("path");
-    return path && isAbsolutePath$1(path) && !/^[\\/]{2}/u.test(path) && !/[\u0000-\u001f\u007f]/u.test(path) ? value : void 0;
-  } catch { return void 0; }
-} },` +
-        text
-    )
-}
-
-/** Preserve changes typed during an in-flight native save; the native write owns format and revision checks. */
-export function patchSidebarEditorSave(source: string): string {
-  const begin =
-    'api.fsWrite(scope, path, view.state.doc.toString(), mtimeRef.current ?? null).then((result) => {'
-  const settled =
-    '\t\t\t\tsetDraft(null);\n\t\t\t\tsetDirty(false);\n\t\t\t\tsetConflict(false);\n\t\t\t\tsetSaveState("saved");'
-  let code = replaceExactOnce(
-    source,
-    begin,
-    'const savedText = view.state.doc.toString();\n\t\t\tapi.fsWrite(scope, path, savedText, mtimeRef.current ?? null).then((result) => {',
-    '侧栏编辑保存合约已变化'
-  )
-  code = replaceExactOnce(
-    code,
-    settled,
-    '\t\t\t\tconst live = viewRef.current?.state.doc.toString() ?? savedText;\n\t\t\t\tconst changed = !sameDocument(live, savedText);\n\t\t\t\tsetDraft(changed ? live : null); setDirty(changed); setConflict(false); setSaveState(changed ? "idle" : "saved");',
-    '侧栏编辑保存合约已变化'
-  )
-  return code
 }

@@ -1,7 +1,10 @@
-import type { ModelSelection, ModelSelectionRef } from '@deepseek-ai/dsh-agent'
+import type { ModelSelection } from '@deepseek-ai/dsh-agent'
 
 export type NativeModelSelection = ModelSelection
-export type NativeModelSelectionRef = ModelSelectionRef
+export interface NativeModelSelectionRef {
+  current: ModelSelection | undefined
+  assembled: ModelSelection | undefined
+}
 
 interface ModelSelectionHost {
   get?: (name: string) => unknown
@@ -28,7 +31,7 @@ export function nativeModelSelection(
   hostInput: unknown,
   sessionId: string,
   fallback: ModelSelection | undefined
-): ModelSelectionRef {
+): NativeModelSelectionRef {
   const host = hostInput as ModelSelectionHost
   const get = (name: string): unknown => (host.get ? host.get(name) : host[name])
   let currentFallback = fallback

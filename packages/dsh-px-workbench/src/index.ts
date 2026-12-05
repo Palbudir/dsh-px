@@ -7,6 +7,7 @@ import { registerActivity } from './activity'
 import { installFileEditing } from './file-edit'
 import { installContextPolicy, modelCapacity, ownRequestContext } from './context-policy'
 import { AudiencePolicies } from '../../shared/audience-policy'
+import { inspectHostSession } from '../../shared/host-contracts'
 
 export const name = 'dsh-px-workbench'
 export const inject: string[] = []
@@ -92,7 +93,7 @@ export async function apply(ctx: HostPluginContext): Promise<void> {
               throw Error('会话或模型参数无效')
             const host: any = ctx,
               controller = host.get('sessionController')
-            const snapshot = await controller.inspect(id)
+            const snapshot = await inspectHostSession(host, id)
             let bound = (await host.get('pxContextPolicy').state.get(id))?.tier
             const prior = ownRequestContext({
               snapshotEvents: () => snapshot.events,
@@ -104,7 +105,7 @@ export async function apply(ctx: HostPluginContext): Promise<void> {
               bound,
               target,
               requiresContinuation: !!bound && bound !== target.tier,
-              nativeGuard: controller.pxModelSelectionGuardVersion === 1,
+              nativeGuard: controller?.pxModelSelectionGuardVersion === 1,
               canContinue: !!host.get('pxMemoryContext')
             })
           } catch (e) {

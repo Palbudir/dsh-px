@@ -171,9 +171,7 @@ test('failed catalog refresh clears stale names and the pinned patch rejects unk
   assert.equal(f.source.lexicon({ sessionId: 'a' }), undefined)
   assert.throws(
     () =>
-      patchNativeSkillCatalog(
-        original.replace('const skills = ctx.remote.skills;', 'const skills = untrusted;')
-      ),
+      patchNativeSkillCatalog(original.replace('const skills=ctx.remote.skills;', 'const skills=untrusted;')),
     /pinned/
   )
   assert.throws(() => patchNativeSkillCatalog(patchNativeSkillCatalog(original)), /pinned/)

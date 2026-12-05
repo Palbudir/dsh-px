@@ -7,6 +7,7 @@ import type { HistoryEvent } from '../history/history'
 import { awaitSkillDiscovery } from './native-resources'
 import { skillDraftContent } from './experience-format'
 import { inspectMemorySession } from '../persona/session-context'
+import { inspectHostSession } from '../../../shared/host-contracts'
 import {
   BACKTEST_JUDGE_PROMPT_PREFIX,
   BACKTEST_SIMULATION_PROMPT_PREFIX,
@@ -46,8 +47,8 @@ import type {
 export * from './experience-schemas'
 
 interface ExperienceHost {
-  sessionController: {
-    inspect: (id: string) => Promise<{ meta: { cwd: string }; events: readonly HistoryEvent[] }>
+  sessionController?: {
+    inspect?: (id: string) => Promise<{ meta: { cwd?: string }; events: readonly HistoryEvent[] }>
   }
   on: (event: string, listener: (...args: never[]) => unknown, options?: { prepend?: boolean }) => () => void
   get?: (name: string) => unknown
@@ -169,10 +170,10 @@ export class ExperienceService {
   }
   private async source(caller: ExperienceCaller, id = caller.sessionId) {
     this.assertSourceSessionAllowed(id)
-    const host = this.host as ExperienceHost
-    const inspected = await host.sessionController.inspect(id)
-    this.assertSourceOwner(caller, id, inspected.meta.cwd)
-    return experienceWindow(inspected.events, id, inspected.meta.cwd)
+    const inspected = await inspectHostSession<HistoryEvent>(this.host, id)
+    const cwd = inspected.meta.cwd ?? ''
+    this.assertSourceOwner(caller, id, cwd)
+    return experienceWindow(inspected.events, id, cwd)
   }
   private scopedHost(parent: ExperienceParentAgent) {
     const host = this.host as ExperienceHost

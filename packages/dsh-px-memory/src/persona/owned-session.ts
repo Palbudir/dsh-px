@@ -40,7 +40,7 @@ interface PersonaCreationResult {
 
 interface OwnedSessionController {
   pxPersonaCreationVersion?: number
-  inspect: (id: string) => Promise<ObservedSession>
+  inspect?: (id: string) => Promise<ObservedSession>
   create: (request: Record<string, unknown>) => Promise<{ sessionId?: string } | undefined>
   createForPersona?: (
     request: Record<string, unknown>,
@@ -137,7 +137,10 @@ async function observe(host: unknown, id: string): Promise<ObservedSession | und
   // The older controller's inspect contract has a typed missing error. Unknown errors are never absence.
   try {
     const controller = getHostService<OwnedSessionController>(host, 'sessionController')
-    return await controller!.inspect(id)
+    if (typeof controller?.inspect !== 'function') {
+      throw new MemoryError('原生会话读取服务不可用', 503)
+    }
+    return await controller.inspect(id)
   } catch (error: unknown) {
     if (errorCode(error) === 'session/not-found' || errorCtorName(error) === 'ApiSessionNotFound') {
       return

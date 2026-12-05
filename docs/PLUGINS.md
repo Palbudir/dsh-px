@@ -52,11 +52,11 @@ Desktop 将 updater、workbench、workspace 装配为 installation 层的 `dsh-p
 
 ## 社区能力组合
 
-自 0.5 起的发行清单 schema 2 在 PX 基础包、八个功能包之外，单独声明社区成员。当前固定来源、版本、许可与完整性见 [community-plugins.json](../config/community-plugins.json)：dsh-context 0.75.1、dsh-mnemon 0.5.34，以及基于 @xmanrui/dsh-im 5.6.0 的受管兼容版本 5.6.0-px.1。构建器保存上游原始归档，Desktop 在原生 profile 中分别安装，保留包身份与配置页，不把它们嵌进 PX 功能包。派生修改单独披露，不称为未修改的社区原包。
+自 0.5 起的发行清单 schema 2 在 PX 基础包、八个功能包之外，单独声明社区成员。当前固定来源、版本、许可与完整性见 [community-plugins.json](../config/community-plugins.json)：dsh-context 0.90.1、dsh-mnemon 0.5.60，以及基于 @xmanrui/dsh-im 5.12.0 的受管兼容版本 5.12.0-px.1（另见 [插件全图谱](maintenance/PLUGINS-MAP.md) 与 [基座与补丁台账](maintenance/BASE-AND-PATCHES.md)）。构建器保存上游原始归档，Desktop 在原生 profile 中分别安装，保留包身份与配置页，不把它们嵌进 PX 功能包。派生修改单独披露，不称为未修改的社区原包。
 
-0.6 受管组合通过 `px-knowledge-v2` 默认装配标记，一次性启用 General 策略和 PX 四范围知识 Source；原项目档案保留为手动来源，避免重复自动注入。启用原生生命周期以组装可调用 View，关闭闲时复盘；不默认启用运行时记忆、外部 Provider 或自动历史提炼。完成装配后保留用户后续设置。PX 知识当前复用公开的 Documents 引擎 0.5.11，各范围分开存于 DSH_HOME 的 `storages/dsh-px-knowledge-scopes`；原 Mnemon 存储目录保留。
+0.6 起受管组合通过 `px-knowledge-v2` 默认装配标记，一次性启用 General 策略和 PX 四范围知识 Source；原项目档案保留为手动来源，避免重复自动注入。启用原生生命周期以组装可调用 View，关闭闲时复盘；不默认启用运行时记忆、外部 Provider 或自动历史提炼。完成装配后保留用户后续设置。PX 知识当前复用公开的 Documents 引擎 0.6.8，各范围分开存于 DSH_HOME 的 `storages/dsh-px-knowledge-scopes`；原 Mnemon 存储目录保留。
 
-经验流程复用 Skills Source 0.5.1 的候选、修订、回测记录与文件采纳，以人格和项目分开实例化。生成器通过原生 Job 和仅能提交结构化结果的子智能体运行；它没有交互式 Agent 预设，不继承预设中的终端和委派工具。后台记录仍由 DSH 保存，但不加入普通人格历史检索。模拟回测检查方案覆盖，真实工具执行与采纳决策另行核对。
+经验流程复用 Skills Source 0.5.21 的候选、修订、回测记录与文件采纳，以人格和项目分开实例化。生成器通过原生 Job 和仅能提交结构化结果的子智能体运行；它没有交互式 Agent 预设，不继承预设中的终端和委派工具。后台记录仍由 DSH 保存，但不加入普通人格历史检索。模拟回测检查方案覆盖，真实工具执行与采纳决策另行核对。
 
 IM 保留原生机器人配置与渠道管理入口。机器人 App ID、密钥、可访问用户及目标会话由用户在原生配置页设置；PX 不预置机器人、不自动发送消息。新建的 IM 会话同样遵循 PX 人格绑定、上下文档位和电脑操作开关；渠道接入不会自动开启电脑或浏览器权限。不同使用者若共用一个会话，就共用该会话的上下文；这不是独立账户的租户隔离系统。
 
@@ -64,7 +64,7 @@ IM 保留原生机器人配置与渠道管理入口。机器人 App ID、密钥�
 
 独立 Web 通过原生插件管理器安装聚合 PX Pack，并分别安装需要的社区原包；下载归档的 `package/distribution/` 中附有经过校验的原始 tarball，也可按上述固定版本从 npm 安装。已有社区安装不重复添加或覆盖。Mnemon 的 Web 配置由用户通过其原生配置页设置：建议 General 策略、PX 知识自动参与召回/写入/投影、原项目档案仅手动参与，开启生命周期和路由说明，关闭闲时复盘、运行时记忆与记忆空间。浏览器连接 PX Desktop 的同一服务时，直接共用 Desktop 已安装的组合。
 
-taskflow 的 `task_state` 读取原生权威状态；冷读取只使用原生投影恢复与只读存储，不唤醒 Agent。账本保存时的 Goal/Team 引用由宿主校验，并与当前状态分开。`task_wait` 只观察当前会话的原生 Job、Team 变化和插话，最长等待 60 秒；它不读取作业输出、不唤醒成员、不启动或取消工作。电脑驱动使用可取消的子进程；异常后旧观察失效，不自动重发动作。0.8 代际升级到 DSH 0.2.1-rc.3，并复验模型选择及压缩预算覆盖层；先更新 Desktop，再使用同代际 Pack 独立更新。
+taskflow 的 `task_state` 读取原生权威状态；冷读取只使用原生投影恢复与只读存储，不唤醒 Agent。账本保存时的 Goal/Team 引用由宿主校验，并与当前状态分开。`task_wait` 只观察当前会话的原生 Job、Team 变化和插话，最长等待 60 秒；它不读取作业输出、不唤醒成员、不启动或取消工作。电脑驱动使用可取消的子进程；异常后旧观察失效，不自动重发动作。0.11 代际升级到 DSH 0.2.2-rc.5，并复验全部原生覆盖层与社区兼容派生；先更新 Desktop，再使用同代际 Pack 独立更新。
 
 Desktop 构建覆盖层还修复原生 Skill 菜单的永久目录缓存：查询候选和打开技能引用时重新使用原生 `skills.list`，合并同一会话正在进行的请求，只在名称变化时通知词表；不会后台轮询或改写调用权限。禁用仍由宿主检查。该修复位于 [native-skill-catalog.ts](../src/patches/native-skill-catalog.ts)，校验锁定版本的完整行为函数并更新运行时文件摘要；CSS 构建路径差异不影响行为校验。连接该宿主的 Web 页面使用相同客户端模块；仅在未修改的官方宿主安装 Pack 不会替换它的原生 UI 文件。
 
@@ -78,13 +78,13 @@ IM 兼容来源与文件摘要见 [im-community.json](../config/im-community.jso
 
 ## QQ 兼容成员
 
-QQ 社区成员使用独立包身份 `dsh-onebot-qq`，从上游 0.9.6 派生为 0.9.6-px.4。构建首先核对固定 npm SRI 和文件摘要，再应用可审查的兼容修改；发行验收重新生成派生结果并逐文件对照。上游名称、许可与来源保留，不能把派生版本称为未修改的社区原包。原始来源在 [qq-community.json](../config/qq-community.json)，修改在 [qq-compatibility.ts](../src/patches/qq-compatibility.ts)。
+QQ 社区成员使用独立包身份 `dsh-onebot-qq`，从上游 0.11.2 派生为 0.11.2-px.1。构建首先核对固定 npm SRI 和文件摘要，再应用可审查的兼容修改；发行验收重新生成派生结果并逐文件对照。上游名称、许可与来源保留，不能把派生版本称为未修改的社区原包。原始来源在 [qq-community.json](../config/qq-community.json)，修改在 [qq-compatibility.ts](../src/patches/qq-compatibility.ts)。
 
 QQ 原生传输、会话工厂和发送仍由社区成员实现；PX 负责可信发送者标记、公共预设、原聊天任务路由、会话模型校验、投递去重及单一设置页。公共权限使用原生工具 guard，配置和凭据分别归原生 configEditor / credentials；原生审批和提问通过同一等待请求交回答案。投递回执不是另一套任务状态。账号配置只保存在社区成员的 `pxQq` 字段，既有第三方字段不覆盖；自行安装的上游版本保留，只有配套兼容成员可以启用 PX QQ 接入。详见 [QQ 使用说明](QQ.md)。
 
 ## 侧栏兼容补丁
 
-随附的 [dsh-better-sidebar](https://github.com/omdsh-dev/DSH-better-sidebar) 0.28.0 使用其 MIT 许可。它已使用宿主 Connection 认证与 `__DSH_TRANSPORT__` 地址，PX 保留这些原生实现。宿主补丁保留会话的实际执行目录，避免嵌套项目的相对路径跳到外层 Git 根目录；客户端补丁处理 HTML/Markdown 相对路径、含转义字符的图片地址、普通本地文件链接、HTML 沙箱预览，以及保存过程中继续输入时的草稿状态。文件版本与编码检查沿用该版上游实现。来源 SRI、原始与结果 SHA-256 定义于 [sidebar-auth-compatibility.ts](../src/patches/sidebar-auth-compatibility.ts)，补丁只作用于构建目录中的私有拷贝。
+随附的 [dsh-better-sidebar](https://github.com/omdsh-dev/DSH-better-sidebar) 0.33.0 使用其 MIT 许可。它已使用宿主 Connection 认证与 `__DSH_TRANSPORT__` 地址，且上游 0.33.0 已原生修复目录提升、编辑器保存竞争与文档图片路径问题；PX 仅保留 3 项最小兼容补丁：客户端 Markdown 相对图片/本地文件链接重写、HTML 沙箱相对资源装配与安全预览保护。文件版本与编码检查沿用该版上游实现。来源 SRI、原始与结果 SHA-256 定义于 [sidebar-auth-compatibility.ts](../src/patches/sidebar-auth-compatibility.ts)，补丁只作用于构建目录中的私有拷贝。
 
 该版本没有自己的终端注册表，不需要旧补丁的终端计数服务。workbench 读取已观察会话中的两类终端资源：各 Agent 的工具终端（`terminals` 服务，官方预设把它装在每个预设版本共享的隔离插件组里，按 Agent 通过 `agentPresets.serviceFor` 查找）和用户在侧栏打开的交互 shell（宿主的 `terminalController`）。官方接口没有完整终端所有者枚举；后台任务读取也只覆盖当前 Agent 和无主任务。因此活动接口返回 `scope: observed-sessions`、`known: false`，`observedKnown` 仅表示该范围内读取成功。数量是观测下界，零不表示宿主空闲；该接口不参与停机决策。缺少服务或接口不兼容时，连观测结果也报告为未知。
 

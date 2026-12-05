@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ToolRuntime } from '@deepseek-ai/dsh-tools'
+import { ToolExecutionPipeline } from '@deepseek-ai/dsh-tools/pipeline'
 import { apply } from '../../packages/dsh-px-taskflow/src/index'
 
 test('native classification permits evidence overlap while reads retain session snapshots and checkpoints stay exclusive', async () => {
@@ -14,11 +14,8 @@ test('native classification permits evidence overlap while reads retain session 
     }
   }
   apply(ctx)
-  const nativeMode = (name: string) =>
-    ToolRuntime.prototype.executionMode.call(
-      { resolveExecution: (key: string) => tools.get(key) } as unknown as ToolRuntime,
-      { name, arguments: {} } as any
-    ).kind
+  const pipeline = new ToolExecutionPipeline(ctx, { get: (key: string) => tools.get(key) })
+  const nativeMode = (name: string) => pipeline.executionMode({ name, arguments: {} } as any).kind
   for (const name of ['task_state', 'task_review', 'task_evidence'])
     assert.equal(nativeMode(name), 'parallel')
   assert.equal(nativeMode('task_checkpoint'), 'exclusive')

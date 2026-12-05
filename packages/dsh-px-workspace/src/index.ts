@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { SessionContentIndex, type RecordEvent } from './model'
 import { identifier, InputError, Scheduler, WorkspaceStore } from './store'
 import { readFailure } from '../../shared/session-errors'
+import { inspectHostSession, isHostSessionNotFoundError } from '../../shared/host-contracts'
 import { indexImportedSessions } from './import-index'
 import { selectionSource } from './selection-source'
 
@@ -22,7 +23,7 @@ interface Host {
   sessions: { get: (id: string) => Session | undefined }
   sessionPersistence?: { stat: (id: string) => Promise<{ revision: string } | undefined> }
   sessionController: {
-    inspect: (id: string) => Promise<{ meta: Session['header']; events: readonly RecordEvent[] }>
+    inspect?: (id: string) => Promise<{ meta: Session['header']; events: readonly RecordEvent[] }>
     prompt: (
       request: {
         requestId: string
@@ -96,13 +97,9 @@ export function apply(ctx: { inject: (services: string[], cb: (host: Host) => vo
       const live = host.sessions.get(identifier(id))
       if (live) return { meta: live.header, events: live.snapshotEvents() }
       try {
-        return await host.sessionController.inspect(id)
+        return await inspectHostSession<RecordEvent>(host, id)
       } catch (error: any) {
-        if (
-          error?.constructor?.name === 'ApiSessionNotFound' ||
-          error?.code === 'SESSION_QUERY_SESSION_NOT_FOUND'
-        )
-          throw new InputError('此会话记录不存在，请重新选择会话。', 404)
+        if (isHostSessionNotFoundError(error)) throw new InputError('此会话记录不存在，请重新选择会话。', 404)
         throw error
       }
     }

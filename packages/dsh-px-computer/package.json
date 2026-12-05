@@ -1,6 +1,6 @@
 {
   "name": "dsh-px-computer",
-  "version": "0.10.0-alpha.1",
+  "version": "0.11.0-alpha.1",
   "private": true,
   "type": "module",
   "description": "DSH-PX 电脑操作：经用户授权操作 Windows 应用与浏览器",
@@ -21,7 +21,7 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@playwright/mcp": "0.0.80",
+    "@playwright/mcp": "0.0.86",
     "@trycua/cua-driver": "0.28.0"
   },
   "dsh": {

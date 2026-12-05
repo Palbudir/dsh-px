@@ -20,11 +20,11 @@ export function patchNativePersonaController(source: string): string {
   // Accept the original pinned artifact or exactly the existing PX model-selection overlay.
   if (
     ![
-      'a9801acb577b03053c5d5a3191ff555c5f1d791d0acddec113bea4511e33b386',
-      'a2044acb4c0c9862b89372fbc1bbc6582bac7f8423446d0eae0c6c9b01ce9924'
+      'c6ce8f8014d943c8f2dceaf7a9b184a56b2de757de6097938646549d2d2a9087',
+      'c5fd4ea46cb8bd40cf5c04de2c7dd8b8dfaa4a68c425e92555a96c9e17bbdf76'
     ].includes(digest(source))
   ) {
-    throw Error('Native persona controller differs from pinned 0.2.1-rc.3')
+    throw Error('Native persona controller differs from pinned 0.2.2-rc.5')
   }
   const patch = editor(source)
   const replace = patch.replace
@@ -96,67 +96,61 @@ export function patchNativePersonaController(source: string): string {
 
 /** Optional transport still passes through native placeholder, error and draft-address bookkeeping. */
 export function patchNativePersonaSessionClient(source: string): string {
-  if (digest(source) !== '82f2301c18f0e51340c1eedf8ecdfb939e873b3770a80632e438b86e82887d0e') {
-    throw Error('Native session client differs from pinned 0.2.1-rc.3')
+  if (digest(source) !== 'e9af25a01168a8405730c107471cbd6befccfab3294e793b10e1467c57255852') {
+    throw Error('Native session client differs from pinned 0.2.2-rc.5')
   }
   const patch = editor(source)
-  patch.replace('async create(opts = {}) {', 'async create(opts = {}, transport) {', 2)
+  patch.replace('async create(opts={}){', 'async create(opts={},transport){', 2)
   patch.replace(
-    'const result = await this.remote.session.create(payload);',
-    'const result = await (transport ? transport(payload) : this.remote.session.create(payload));'
+    'const result=await this.remote.session.create(payload);',
+    'const result=await(transport?transport(payload):this.remote.session.create(payload));'
   )
   patch.replace(
-    'const result = await this.manager.create(opts);',
-    'const result = await this.manager.create(opts, transport);'
+    'const result=await this.manager.create(opts);',
+    'const result=await this.manager.create(opts,transport);'
   )
   patch.replace(
-    'rootCtx.reflect.provide("sessions", this, void 0);',
-    'this.pxPersonaTransportVersion = 1;\n\t\t\t\trootCtx.reflect.provide("sessions", this, void 0);'
+    'rootCtx.reflect.provide(`sessions`,this,void 0)',
+    'this.pxPersonaTransportVersion=1;rootCtx.reflect.provide(`sessions`,this,void 0)'
   )
   return patch.result()
 }
 
 /** New/workspace connection captures one window selection. Restoring a saved blank deliberately uses native create. */
 export function patchNativePersonaWorkspaceClient(source: string): string {
-  const start = source.indexOf('\t\tvar UiWorkspaceService = class')
-  const end = source.indexOf('\t\t/**\n\t\t* `error` as the Session', start)
+  const start = source.indexOf('var UiWorkspaceService=class')
+  const end = source.indexOf('function sessionCreateErrorOf(', start)
   if (
-    !source.includes('id: "@deepseek-ai/dsh-client-ui-workspace"') ||
+    !source.includes('id:`@deepseek-ai/dsh-client-ui-workspace`') ||
     start < 0 ||
     end < start ||
-    digest(source.slice(start, end)) !== 'b93a06b3aeeafa92c6e1b5727bff020efacbe85c04a7bd44091dfb4d3ff10083'
+    digest(source.slice(start, end)) !== 'ab0227d493c5fd53d44b61f70d63356e8a40d5f2af1f0741d50e791f5576e625'
   ) {
-    throw Error('Native workspace navigation differs from pinned 0.2.1-rc.3')
+    throw Error('Native workspace navigation differs from pinned 0.2.2-rc.5')
   }
   const patch = editor(source)
+  patch.replace('super(ctx,`uiWorkspace`);', 'super(ctx,`uiWorkspace`);this.pxPersonaNavigationVersion=1;')
   patch.replace(
-    'super(ctx, "uiWorkspace");',
-    'super(ctx, "uiWorkspace");\n\t\t\t\tthis.pxPersonaNavigationVersion = 1;'
+    'const inflight=this.connecting.get(workspaceId);',
+    'const persona=this.ctx.get(`pxPersonaNavigation`)?.capture();const inflight=this.connecting.get(workspaceId);'
   )
   patch.replace(
-    'const inflight = this.connecting.get(workspaceId);',
-    'const persona = this.ctx.get("pxPersonaNavigation")?.capture();\n\t\t\t\tconst inflight = this.connecting.get(workspaceId);'
+    'inflight.agentPreset===reuse.agentPreset)',
+    'inflight.agentPreset===reuse.agentPreset&&inflight.personaKey===persona?.key)'
+  )
+  patch.replace('this.createInWorkspace(workspace,reuse)', 'this.createInWorkspace(workspace,reuse,persona)')
+  patch.replace(
+    'agentPreset:reuse.agentPreset,attempt',
+    'agentPreset:reuse.agentPreset,personaKey:persona?.key,attempt'
+  )
+  patch.replace('createInWorkspace(workspace,options){', 'createInWorkspace(workspace,options,persona){')
+  patch.replace(
+    '...options.agentPreset===void 0?{}:{agentPreset:options.agentPreset}})',
+    '...options.agentPreset===void 0?{}:{agentPreset:options.agentPreset}},persona?.transport)'
   )
   patch.replace(
-    'inflight.agentPreset === reuse.agentPreset)',
-    'inflight.agentPreset === reuse.agentPreset && inflight.personaKey === persona?.key)'
-  )
-  patch.replace(
-    'this.createInWorkspace(workspace, reuse)',
-    'this.createInWorkspace(workspace, reuse, persona)'
-  )
-  patch.replace(
-    'agentPreset: reuse.agentPreset,\n\t\t\t\t\tattempt',
-    'agentPreset: reuse.agentPreset,\n\t\t\t\t\tpersonaKey: persona?.key,\n\t\t\t\t\tattempt'
-  )
-  patch.replace('createInWorkspace(workspace, options) {', 'createInWorkspace(workspace, options, persona) {')
-  patch.replace(
-    '...options.agentPreset === void 0 ? {} : { agentPreset: options.agentPreset }\n\t\t\t\t});',
-    '...options.agentPreset === void 0 ? {} : { agentPreset: options.agentPreset }\n\t\t\t\t}, persona?.transport);'
-  )
-  patch.replace(
-    'async createNamed(request) {\n\t\t\t\tconst sessionId = await this.sessions.create(request);',
-    'async createNamed(request, transport) {\n\t\t\t\tconst sessionId = await this.sessions.create(request, transport);'
+    'async createNamed(request){const sessionId=await this.sessions.create(request);',
+    'async createNamed(request,transport){const sessionId=await this.sessions.create(request,transport);'
   )
   return patch.result()
 }

@@ -1,6 +1,6 @@
 {
   "name": "dsh-px-memory",
-  "version": "0.10.0-alpha.1",
+  "version": "0.11.0-alpha.1",
   "private": true,
   "type": "module",
   "description": "统一管理人格记忆、经历检索、知识与 Skills",
@@ -21,13 +21,13 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@deepseek-ai/dsh-compaction": "0.2.1-rc.3",
-    "@deepseek-ai/dsh-compaction-basic": "0.2.1-rc.3",
-    "@deepseek-ai/dsh-llm": "0.2.1-rc.3",
-    "dsh-mnemon": "0.5.34",
-    "dsh-mnemon-source-documents": "0.5.11",
+    "@deepseek-ai/dsh-compaction": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-compaction-basic": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
+    "dsh-mnemon": "0.5.60",
+    "dsh-mnemon-source-documents": "0.6.8",
     "yaml": "2.9.1",
-    "dsh-mnemon-source-skills": "0.5.1"
+    "dsh-mnemon-source-skills": "0.5.21"
   },
   "dsh": {
     "bundle": {

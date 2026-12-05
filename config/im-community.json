@@ -1,20 +1,20 @@
 {
   "name": "@xmanrui/dsh-im",
-  "version": "5.6.0",
-  "url": "https://registry.npmjs.org/@xmanrui/dsh-im/-/dsh-im-5.6.0.tgz",
-  "integrity": "sha512-YSpRGQ2QhH94JP3byUtGJacGcXW+iLzy5lz+Dkv5QLySPVCGawkxNuCq/gX8NpWrrEQXc04tMUfVZxfpmuwo+w==",
+  "version": "5.12.0",
+  "url": "https://registry.npmjs.org/@xmanrui/dsh-im/-/dsh-im-5.12.0.tgz",
+  "integrity": "sha512-Hica+fHIfBrWWx+O0AXYOQKx98/6nyQ/co55umBe3tHUNOd7cqBQMFKht3sYmE3aP1A+qZY57ggmlzhRLuRn9w==",
   "license": "MIT",
   "source": "https://github.com/xmanrui/dsh-im",
-  "derivedVersion": "5.6.0-px.1",
+  "derivedVersion": "5.12.0-px.1",
   "compatibility": "im-mode-v1",
   "files": {
-    "src/channels/feishu/multi-bot-controller.mjs": "8090e833592d7e8549a63e3902879d7450243152d31679ff2ee3e28b36c21674",
+    "src/channels/feishu/multi-bot-controller.mjs": "db8784b8098ec2b65e4e1c6d7e489e6985e8792671d7a87a9d7aa8a4253c3035",
     "src/channels/feishu/external-consumer.mjs": "3b74646d7f74fad9aea283c79fc6347952dc7d190925d4c09ecf22d00863de33",
-    "plugin-src/host/delivery-adapter.mjs": "9825c39eb8a798349de22a6d82e99feca194578eb32a37c914617171f7eaadcd",
-    "plugin-src/host/delivery-service.mjs": "df3fe814f364224295b9e9d93cdd1c3f1ad5422816aa7573b68254ef3c3fe4f4",
-    "plugin-src/host/index.mjs": "951abed064debfbe0b1d1c5612f5fda47b242af5b42c6b4348022893268c279f",
-    "lib/index.js": "609211f3953bcd87cc4519fbabca6715de1d530e13b98219a6f4a8fedafae72a",
-    "plugin-src/host/channels/feishu/rpc.mjs": "82b68793b94997d7ccf1968e8df441e6880cd965982cf396329b91a6d62ed4c2",
-    "plugin-src/client/channels/feishu/index.js": "668b908c3db6b607b50cd895691ffdd66f786d6976ee2909b51f8a6885e4f00e"
+    "plugin-src/host/delivery-adapter.mjs": "3a3c86d72727a261cde1335fd3b267dbbaec3362586e408afa01f1d1dc284144",
+    "plugin-src/host/delivery-service.mjs": "e9cb811fae521d4ea35561565510181558a63abf74112d85bb50f16f1cac955e",
+    "plugin-src/host/index.mjs": "75169958bda87b26e15318c4551dc2875c03d0703ede33da2f6c6c609ab5608d",
+    "lib/index.js": "4756f855a813b013bdefa2186399dee2cd7dbece61a29f03edcc2cd2e520e132",
+    "plugin-src/host/channels/feishu/rpc.mjs": "752ab44b55b26d92b42ec7d91341d5ca7993d3e6b2101030ba15b08ab089cfd1",
+    "plugin-src/client/channels/feishu/index.js": "dbd8065f8cd7d0751b56705b0ae3b40f041a270e0e734909b43fa21227c519b0"
   }
 }

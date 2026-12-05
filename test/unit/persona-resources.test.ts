@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
+import * as nativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { MemoryStore } from '../../packages/dsh-px-memory/src/persona/store'
 import { TurnIdentity } from '../../packages/dsh-px-memory/src/persona/identity'
@@ -118,7 +119,9 @@ test('real native final guards constrain scoped and nested tools and cannot over
   const app = new Context()
   app.provide('systemPrompt', { tools: () => () => {} })
   const runtime = app.plugin(ToolRuntime)
+  const executor = app.plugin(nativeToolExecutor)
   await runtime.await()
+  await executor.await()
   let completed!: () => void, failed!: (e: unknown) => void
   const done = new Promise<void>((resolve, reject) => {
     completed = resolve
@@ -155,26 +158,37 @@ test('real native final guards constrain scoped and nested tools and cannot over
         )
         host.tools.register(
           definition('delegate', async (_: any, exec: any) => {
-            const result = await host.tools.execute({
-              name: 'write',
-              callId: exec.callId + ':nested',
-              arguments: {},
+            const batch = await host.tools.execute({
+              calls: [
+                {
+                  type: 'tool-call',
+                  id: exec.callId + ':nested',
+                  name: 'write',
+                  arguments: '{}'
+                }
+              ],
               agent: exec.agent,
-              parent: exec.token,
               signal: exec.signal
             })
-            return result.isError ? 'NESTED_DENIED' : 'NESTED_ALLOWED'
+            return batch.results[0].result.isError ? 'NESTED_DENIED' : 'NESTED_ALLOWED'
           })
         )
         await Promise.resolve()
-        const invoke = (agent: any, name: string) =>
-          host.tools.execute({
-            name,
-            callId: 'test-' + Math.random(),
-            arguments: {},
+        const invoke = async (agent: any, name: string) => {
+          const batch = await host.tools.execute({
+            calls: [
+              {
+                type: 'tool-call',
+                id: 'test-' + Math.random(),
+                name,
+                arguments: '{}'
+              }
+            ],
             agent,
             signal: new AbortController().signal
           })
+          return batch.results[0].result
+        }
         host.on('tools/pre-execute', () => ({ kind: 'allow' }))
         assert.equal((await invoke(a, 'read')).isError, false)
         assert.equal((await invoke(a, 'write')).isError, true)
@@ -205,6 +219,7 @@ test('real native final guards constrain scoped and nested tools and cannot over
     await done
   } finally {
     await mounted.dispose()
+    await executor.dispose()
     await runtime.dispose()
   }
 })

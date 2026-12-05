@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 export function patchNativeHistoryAuthorization(input: string): string {
   let source = input
   const baseHash = createHash('sha256').update(source).digest('hex')
-  if (baseHash !== 'b2feaf3164d81080c667d4a391316a3a9549b1bd380a4bf23dedddce5707df11') {
+  if (baseHash !== 'a9f01a42bf804dda6b07cb915e7dfd9b45204a4d0cba5dd4a9b1d703a5aac3ef') {
     throw Error('Native history authorization requires pinned source')
   }
   const replace = (a: string, b: string) => {

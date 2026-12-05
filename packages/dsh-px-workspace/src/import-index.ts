@@ -1,10 +1,11 @@
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { writeAtomic } from '../../shared/atomic-fs'
+import { inspectHostSession } from '../../shared/host-contracts'
 
 interface IndexHost {
   sessionController: {
-    inspect: (
+    inspect?: (
       id: string,
       signal?: AbortSignal
     ) => Promise<{ meta: { id: string; cwd?: string; origin?: string } }>
@@ -42,7 +43,7 @@ export async function indexImportedSessions(
       const id = basename(item.replaceAll('\\', '/'))
       if (!/^[a-zA-Z0-9_-]{1,200}$/.test(id)) throw new Error('导入记录会话标识无效')
       try {
-        const { meta } = await host.sessionController.inspect(id, signal)
+        const { meta } = await inspectHostSession(host, id, signal)
         signal.throwIfAborted()
         if (!meta.cwd || meta.origin === 'subagent' || !existsSync(meta.cwd)) {
           skipped.push(id)

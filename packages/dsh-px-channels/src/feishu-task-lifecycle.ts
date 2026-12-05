@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import type { Agent, ModelSelection } from '@deepseek-ai/dsh-agent'
 import type { SessionStore } from '@deepseek-ai/dsh-session'
 import type { SessionChannel } from '../../shared/subject-context'
+import { inspectHostSession, isHostSessionNotFoundError } from '../../shared/host-contracts'
 import type { ChannelInbox, PendingChannelMessage } from './core/channel-inbox'
 import type { NativeChannelAdmission } from './core/channel-admission'
 import { nativeModelSelection } from './core/native-model-selection'
@@ -192,19 +193,15 @@ export async function openTaskSession(
     workspace: chatWorkspace,
     task: { requesterId: row.event.actorId, rootSessionId: id }
   }
-  let existing: { meta: { cwd: string } } | undefined
+  let existing: { meta: { cwd?: string } } | undefined
   try {
-    const controller = svc<{ inspect(sessionId: string): Promise<{ meta: { cwd: string } }> }>(
-      'sessionController'
-    )
-    existing = await controller.inspect(id)
+    existing = await inspectHostSession(deps.host, id, signal)
   } catch (error: unknown) {
-    const err = error as { code?: string; constructor?: { name?: string } } | undefined
-    if (err?.code !== 'session/not-found' && err?.constructor?.name !== 'ApiSessionNotFound') {
+    if (!isHostSessionNotFoundError(error)) {
       throw error
     }
   }
-  if (existing && resolve(existing.meta.cwd) !== resolve(cwd)) {
+  if (existing && resolve(existing.meta.cwd ?? '') !== resolve(cwd)) {
     throw new ChannelError('原任务工作区归属不同', 409)
   }
   memory.bind(id, row.recipient.personaId, channel)
@@ -218,6 +215,7 @@ export async function openTaskSession(
   if (!route?.provider || !route?.model) {
     throw new ChannelError('请先选择原生默认模型', 409)
   }
+  const effectiveRoute = nativeModelSelection(deps.host, id, route).current ?? route
   const setup = async (ctx: AgentContext, agent: Agent) => {
     const projections = svc<{ stateOf(session: unknown, name: string): unknown }>('sessionProjections')
     const recorded = existing ? projections.stateOf(agent.session, 'agentPreset') : presets.defaultId
@@ -226,10 +224,7 @@ export async function openTaskSession(
     }
     await presets.mount(ctx, recorded)
     const { installModelSelection } = await import('@deepseek-ai/dsh-agent')
-    ctx.effect(
-      () => installModelSelection(ctx, nativeModelSelection(deps.host, id, route)),
-      'channels: task model selection'
-    )
+    ctx.effect(() => installModelSelection(ctx), 'channels: task model selection')
     installChannelTaskAudience(ctx, agent)
     return {
       commit: () => {
@@ -242,11 +237,11 @@ export async function openTaskSession(
   }
   const handle = await agents.withoutInitiator(() =>
     existing
-      ? agents.resume({ resumeSessionId: id, agentOptions: route, signal, setup })
+      ? agents.resume({ resumeSessionId: id, agentOptions: effectiveRoute, signal, setup })
       : agents.create({
           sessionId: id,
           meta: { cwd, agentPreset: presets.defaultId },
-          agentOptions: route,
+          agentOptions: effectiveRoute,
           signal,
           setup
         })

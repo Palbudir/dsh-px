@@ -5,7 +5,13 @@ export function readFailure(error: unknown): {
   retryable: boolean
 } {
   const e = error as { name?: string; code?: string; message?: string }
-  if (e?.name === 'SessionPersistenceNotFoundError' || e?.code === 'ENOENT')
+  if (
+    e?.name === 'SessionPersistenceNotFoundError' ||
+    e?.code === 'ENOENT' ||
+    e?.code === 'SESSION_QUERY_SESSION_NOT_FOUND' ||
+    e?.code === 'session/not-found' ||
+    e?.name === 'ApiSessionNotFound'
+  )
     return {
       status: 404,
       code: 'SESSION_NOT_FOUND',
@@ -14,6 +20,7 @@ export function readFailure(error: unknown): {
     }
   if (
     e?.name === 'SessionPersistenceCorruptionError' ||
+    e?.code === 'SESSION_QUERY_CORRUPT_SESSION' ||
     e instanceof SyntaxError ||
     /^(?:corrupt (?:Zstandard )?session log(?::| ")|empty or header-less (?:Zstandard )?session log$)/.test(
       e?.message ?? ''

@@ -1,5 +1,5 @@
 /**
- * Structural host contracts for pinned DSH 0.2.1-rc.3 plugins.
+ * Structural host contracts for pinned DSH 0.2.2-rc.5 plugins.
  * Pure TypeScript (no React imports) so both host plugins and Node tests share one contract surface.
  */
 
@@ -13,8 +13,16 @@ export function getHostService<T = unknown>(ctx: unknown, name: string): T | und
     return undefined
   }
   const host = ctx as HostServiceLookup
-  const value = typeof host.get === 'function' ? host.get(name) : host[name]
-  return value as T | undefined
+  if (typeof host.get === 'function') {
+    const viaGet = host.get(name)
+    if (viaGet !== undefined) {
+      return viaGet as T
+    }
+    if (!Object.prototype.hasOwnProperty.call(host, name)) {
+      return undefined
+    }
+  }
+  return host[name] as T | undefined
 }
 
 export interface HostLogger {
@@ -153,4 +161,85 @@ export interface HostContextLike extends HostServiceLookup {
     label?: string
   ) => unknown
   on: (event: string, listener: (...args: never[]) => unknown, options?: { prepend?: boolean }) => () => void
+}
+
+export interface HostSessionObservation<TEvent = HostSessionEvent> {
+  header: HostSessionHeader
+  inheritedEventCount?: number
+  events: Iterable<TEvent>
+  [Symbol.dispose]?: () => void
+}
+
+export interface HostSessionQueryService<TEvent = HostSessionEvent> {
+  observeSession?: (
+    sessionId: string,
+    options?: { projectionMode?: 'all' | 'none'; signal?: AbortSignal }
+  ) => Promise<HostSessionObservation<TEvent>>
+}
+
+export interface InspectedHostSession<TEvent = HostSessionEvent> {
+  meta: HostSessionHeader
+  events: readonly TEvent[]
+  inheritedEventCount?: number
+}
+
+export function canInspectHostSession(host: unknown): boolean {
+  const query = getHostService<HostSessionQueryService>(host, 'sessionQuery')
+  if (typeof query?.observeSession === 'function') {
+    return true
+  }
+  const controller = getHostService<{ inspect?: unknown }>(host, 'sessionController')
+  return typeof controller?.inspect === 'function'
+}
+
+/**
+ * Read a session's header and events without waking an Agent.
+ * Uses DSH 0.2.2+ `sessionQuery.observeSession` when available and falls back to legacy
+ * `sessionController.inspect` for unit fixtures.
+ */
+export async function inspectHostSession<TEvent = HostSessionEvent>(
+  host: unknown,
+  sessionId: string,
+  signal?: AbortSignal
+): Promise<InspectedHostSession<TEvent>> {
+  const query = getHostService<HostSessionQueryService<TEvent>>(host, 'sessionQuery')
+  if (typeof query?.observeSession === 'function') {
+    const observation = await query.observeSession(sessionId, {
+      projectionMode: 'none',
+      ...(signal === undefined ? {} : { signal })
+    })
+    try {
+      return {
+        meta: observation.header,
+        events: [...observation.events],
+        ...(observation.inheritedEventCount === undefined
+          ? {}
+          : { inheritedEventCount: observation.inheritedEventCount })
+      }
+    } finally {
+      observation[Symbol.dispose]?.()
+    }
+  }
+  const controller = getHostService<{
+    inspect?: (id: string, sig?: AbortSignal) => Promise<InspectedHostSession<TEvent>>
+  }>(host, 'sessionController')
+  if (typeof controller?.inspect === 'function') {
+    return controller.inspect(sessionId, signal)
+  }
+  throw new Error('原生会话读取服务不可用')
+}
+
+export function isHostSessionNotFoundError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false
+  }
+  const err = error as { code?: unknown; name?: unknown; constructor?: { name?: unknown } }
+  return (
+    err.code === 'SESSION_QUERY_SESSION_NOT_FOUND' ||
+    err.code === 'session/not-found' ||
+    err.name === 'ApiSessionNotFound' ||
+    err.constructor?.name === 'ApiSessionNotFound' ||
+    err.name === 'SessionPersistenceNotFoundError' ||
+    err.code === 'ENOENT'
+  )
 }

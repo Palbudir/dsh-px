@@ -1,4 +1,9 @@
 import type { SessionChannel } from '../../../shared/subject-context'
+import {
+  canInspectHostSession,
+  inspectHostSession,
+  isHostSessionNotFoundError
+} from '../../../shared/host-contracts'
 import { channelFor, conversation, QqError } from './policy'
 import type { QqAttentionInbox } from './attention-inbox'
 import type { QqRoutingPorts } from './persona-routing'
@@ -23,15 +28,7 @@ interface RouteChangeRequest {
 }
 
 function isSessionNotFoundError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') {
-    return false
-  }
-  const err = error as { code?: unknown; name?: unknown }
-  return (
-    err.code === 'session/not-found' ||
-    err.name === 'ApiSessionNotFound' ||
-    err.name === 'SessionPersistenceNotFoundError'
-  )
+  return isHostSessionNotFoundError(error)
 }
 
 export function createQqRoutingPorts(runtime: QqPolicyRuntime, inbox: QqAttentionInbox): QqRoutingPorts {
@@ -255,12 +252,12 @@ export async function ensureRoutedSession(
     throw new QqError('目标会话的人格或资料受众不匹配，未切换', 409)
   }
   const controller = getHostService<QqSessionController>(runtime.host, 'sessionController')
-  if (!controller?.create || !controller?.inspect) {
+  if (!controller?.create || !canInspectHostSession(runtime.host)) {
     throw new QqError('原生会话服务不可用', 503)
   }
   if (existing) {
     try {
-      await controller.inspect(sessionId)
+      await inspectHostSession(runtime.host, sessionId)
       return
     } catch (error) {
       if (!isSessionNotFoundError(error)) {

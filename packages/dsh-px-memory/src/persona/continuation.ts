@@ -1,7 +1,7 @@
 import { MemoryError, type MemoryStore, type Handoff } from './store'
 import { historyRecord, type HistoryEvent, type HistoryRecord } from '../history/history'
 import { conversationalSource } from '../../../shared/channel-source'
-import { getHostService } from '../../../shared/host-contracts'
+import { canInspectHostSession, getHostService, inspectHostSession } from '../../../shared/host-contracts'
 import { creationSessionId, ownedCreationRequest, createOwnedNativeSession } from './owned-session'
 
 interface ContinuationControllerService {
@@ -166,7 +166,7 @@ async function createPersonaAttempt(
     throw new MemoryError('请选择新建或接续方式')
   }
   const controller = getHostService<ContinuationControllerService>(host, 'sessionController')
-  if (!controller?.create || !controller?.inspect) {
+  if (!controller?.create || !canInspectHostSession(host)) {
     throw new MemoryError('原生会话创建接口不可用', 503)
   }
   const state = store.read()
@@ -184,7 +184,7 @@ async function createPersonaAttempt(
   ) {
     throw new MemoryError('新会话请求已经用于其他操作', 409)
   }
-  const source = await controller.inspect(sourceId, signal)
+  const source = await inspectHostSession<HistoryEvent>(host, sourceId, signal)
   let handoff = existing?.handoff
   if (args.handoff && !existing) {
     const agents = getHostService<ContinuationAgentsService>(host, 'agents')
@@ -206,7 +206,7 @@ async function createPersonaAttempt(
   return createOwnedNativeSession(host, store, id, {
     creation: {
       kind: 'continuation',
-      cwd: source.meta.cwd,
+      cwd: source.meta.cwd ?? '',
       workspaceId: workspace?.id,
       agentPreset: source.meta.agentPreset,
       complete: false
