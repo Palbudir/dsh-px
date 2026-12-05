@@ -2,6 +2,8 @@ import { join } from 'node:path'
 import { rejectUnauthenticatedRequest, type HostAuthentication } from '../../../shared/request-trust'
 import {
   getHostService,
+  inspectHostSession,
+  isHostSessionNotFoundError,
   type HostAgentsService,
   type HostContextLike,
   type HostHttpRequest,
@@ -34,7 +36,6 @@ export interface MemoryHttpDeps {
 }
 
 interface SessionControllerLike {
-  inspect: (sessionId: string) => Promise<{ events: Array<{ type: string }> }>
   selectModel: (input: Record<string, unknown>) => Promise<void>
 }
 
@@ -144,7 +145,7 @@ export function registerMemoryHttp(deps: MemoryHttpDeps): void {
                         personaId: persona.id,
                         handoff: true
                       })
-                      const created = await sessionController!.inspect(nextId)
+                      const created = await inspectHostSession<{ type: string }>(host, nextId)
                       const contextPolicy = getHostService<{ state?: ContextPolicyStateLike }>(
                         host,
                         'pxContextPolicy'
@@ -305,6 +306,12 @@ export function registerMemoryHttp(deps: MemoryHttpDeps): void {
                 project
               })
             } catch (error) {
+              if (!(error instanceof MemoryError) && isHostSessionNotFoundError(error)) {
+                return send(404, {
+                  error: '此会话记录不存在，请重新选择或新建会话',
+                  retryable: false
+                })
+              }
               send(error instanceof MemoryError ? error.status : 503, {
                 error: error instanceof Error ? error.message : '记忆暂不可用',
                 retryable: false

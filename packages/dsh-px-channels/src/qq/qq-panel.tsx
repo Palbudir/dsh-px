@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { controlStyle } from '../../../shared/ui'
-import { requestJson } from '../../../shared/client-http'
+import { RequestError, requestJson } from '../../../shared/client-http'
 import { DEFAULT_QQ_SETTINGS, type QqSettings } from './policy'
 import { AttentionPanel } from './attention-panel'
 import { PersonaRoutingPanel } from './persona-routing-panel'
@@ -29,6 +29,7 @@ export function QqSettingsPanel(): unknown {
   const [catalogBusy, setCatalogBusy] = useState(false)
   const [catalogError, setCatalogError] = useState('')
   const [loadError, setLoadError] = useState('')
+  const [loadStatus, setLoadStatus] = useState(0)
   const [feedbackAt, setFeedbackAt] = useState<QqFeedbackLocation>('settings')
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [feedbackInteraction, setFeedbackInteraction] = useState('')
@@ -54,6 +55,7 @@ export function QqSettingsPanel(): unknown {
           return
         }
         setLoadError('')
+        setLoadStatus(0)
         if (first) {
           adopt(result)
           first = false
@@ -63,6 +65,7 @@ export function QqSettingsPanel(): unknown {
       } catch (err) {
         if (active) {
           setLoadError(err instanceof Error ? err.message : '无法读取 QQ 设置')
+          setLoadStatus(err instanceof RequestError ? err.status : 0)
         }
       } finally {
         if (active) {
@@ -183,7 +186,7 @@ export function QqSettingsPanel(): unknown {
     }
   }
 
-  const componentDisabled = !view && /\bHTTP 404\b/.test(loadError)
+  const componentDisabled = !view && (loadStatus === 404 || /\bHTTP 404\b/.test(loadError))
   const online = !loadError && view?.connection.state === 'online'
 
   function renderFeedback(location: QqFeedbackLocation, interactionId?: string): unknown {

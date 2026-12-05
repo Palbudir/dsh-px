@@ -15,7 +15,7 @@
 
 ### 基座提供的原生服务面（PX 直接复用，不重写）
 
-- **宿主核心服务（Cordis Host）**：`sessions`、`sessionPersistence`、`sessionProjections`、`sessionController`、`agents`、`agentPresets`、`agentDefaultModel`、`llm`、`tools`（`0.2.2` 起按 `ToolExecutionPipeline` 与独立执行器 `@deepseek-ai/dsh-tool-executor-native` / `ptc` 分层）、`systemPrompt`、`goals`、`teams`、`jobs`、`skills`、`configEditor`、`credentials`、`webServer`、`connection`、`terminalController`。
+- **宿主核心服务（Cordis Host）**：`sessions`、`sessionPersistence`、`sessionProjections`、`sessionQuery`（`0.2.2` 起由 `sessionQuery.observeSession` 接替已移除的 `sessionController.inspect`，PX 通过 `packages/shared/host-contracts.ts` 的 `inspectHostSession` 统一复用）、`sessionController`、`agents`、`agentPresets`、`agentDefaultModel`、`llm`、`tools`（`0.2.2` 起按 `ToolExecutionPipeline` 与独立执行器 `@deepseek-ai/dsh-tool-executor-native` / `ptc` 分层）、`systemPrompt`、`goals`、`teams`、`jobs`、`skills`、`configEditor`、`credentials`、`webServer`、`connection`、`terminalController`。
 - **客户端核心服务（Cordis Client）**：`connection`、`sessions`、`uiWorkspace`、`layout`、`sidebar`、`sidebarRight`、`slots`、`settings`、`locale`、`inputTriggers`、`modules`。
 - **上游类型契约锁**：[upstream-contracts.mjs](../../scripts/upstream-contracts.mjs) 锁定了全部 **25 个** `@deepseek-ai/*@0.2.2-rc.5` npm 包的 SHA-512 SRI 与关键 `.d.ts` / 代码切片，防止无感知的宿主 API 漂移。
 

@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import type { Agent, ModelSelection } from '@deepseek-ai/dsh-agent'
 import type { SessionStore } from '@deepseek-ai/dsh-session'
 import type { SessionChannel } from '../../shared/subject-context'
+import { inspectHostSession, isHostSessionNotFoundError } from '../../shared/host-contracts'
 import type { ChannelInbox, PendingChannelMessage } from './core/channel-inbox'
 import type { ChannelDispatch } from './core/channel-dispatch'
 import type { ChannelInteractions } from './core/channel-interactions'
@@ -146,13 +147,9 @@ export async function openFeishuSession(
   const binding = memory.inspect(id)?.binding
   let existing: { meta: { cwd?: string } } | undefined
   try {
-    const controller = svc<{ inspect(sessionId: string): Promise<{ meta: { cwd?: string } }> }>(
-      'sessionController'
-    )
-    existing = await controller.inspect(id)
+    existing = await inspectHostSession(deps.host, id, signal)
   } catch (error: unknown) {
-    const err = error as { code?: string; constructor?: { name?: string } } | undefined
-    if (err?.code !== 'session/not-found' && err?.constructor?.name !== 'ApiSessionNotFound') {
+    if (!isHostSessionNotFoundError(error)) {
       throw error
     }
   }

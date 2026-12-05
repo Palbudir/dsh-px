@@ -1,14 +1,10 @@
 import { nativeReader, type HistoryEvent } from '../history/history'
-import { getHostService, type HostSessionHeader } from '../../../shared/host-contracts'
+import { getHostService, inspectHostSession, type HostSessionHeader } from '../../../shared/host-contracts'
 import type { MemoryStore } from './store'
 
 export interface InspectedMemorySession {
   meta: HostSessionHeader
   events: readonly HistoryEvent[]
-}
-
-interface InspectableSessionController {
-  inspect: (id: string) => Promise<InspectedMemorySession>
 }
 
 interface LiveSessionsService {
@@ -23,12 +19,7 @@ export async function inspectMemorySession(
   needEvents = false
 ): Promise<InspectedMemorySession> {
   if (needEvents || !identities.read().bindings[id]?.locked) {
-    const direct =
-      host && typeof host === 'object' && 'sessionController' in host
-        ? (host as { sessionController?: InspectableSessionController }).sessionController
-        : undefined
-    const controller = direct ?? getHostService<InspectableSessionController>(host, 'sessionController')
-    return controller!.inspect(id)
+    return inspectHostSession<HistoryEvent>(host, id)
   }
   const live = getHostService<LiveSessionsService>(host, 'sessions')?.get?.(id)
   if (live) {

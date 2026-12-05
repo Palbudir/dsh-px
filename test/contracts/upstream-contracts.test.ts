@@ -15,6 +15,11 @@ import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import {
+  canInspectHostSession,
+  inspectHostSession,
+  isHostSessionNotFoundError
+} from '../../packages/shared/host-contracts'
 
 const load = (name: string) => import(pathToFileURL(resolve('scripts', name)).href)
 const {
@@ -408,4 +413,53 @@ test('real pinned tarballs match a staged DSH runtime byte for byte', async (t) 
     }
   }
   assert.ok(compared > 40, `compared ${compared} files`)
+})
+
+test('DSH 0.2.2-rc.5 session observation replaces removed sessionController.inspect', async () => {
+  const controllerSource = readFileSync(
+    'node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js',
+    'utf8'
+  )
+  const { SessionQueryEngine } = await import('@deepseek-ai/dsh-session-query')
+  assert.equal(typeof SessionQueryEngine.prototype.observeSession, 'function')
+  assert.doesNotMatch(controllerSource, /\n\t\tasync inspect\(/)
+
+  let disposed = 0
+  const host = {
+    get: (name: string) =>
+      name === 'sessionQuery'
+        ? {
+            observeSession: async (id: string, opts?: { projectionMode?: string; signal?: AbortSignal }) => {
+              assert.equal(opts?.projectionMode, 'none')
+              if (id === 'missing') {
+                const err = Object.assign(new Error('not found'), { code: 'SESSION_QUERY_SESSION_NOT_FOUND' })
+                throw err
+              }
+              return {
+                header: { id, cwd: 'C:\\work' },
+                inheritedEventCount: 3,
+                events: [{ seq: 0, time: 1, type: 'user/message' }],
+                [Symbol.dispose]() {
+                  disposed++
+                }
+              }
+            }
+          }
+        : name === 'sessionController'
+          ? { create: async () => ({ sessionId: 's1' }) }
+          : undefined
+  }
+  assert.equal(canInspectHostSession(host), true)
+  const snap = await inspectHostSession(host, 's1')
+  assert.equal(snap.meta.id, 's1')
+  assert.equal(snap.meta.cwd, 'C:\\work')
+  assert.equal(snap.inheritedEventCount, 3)
+  assert.equal(snap.events.length, 1)
+  assert.equal(disposed, 1)
+
+  await assert.rejects(
+    () => inspectHostSession(host, 'missing'),
+    (err: unknown) => isHostSessionNotFoundError(err)
+  )
+  assert.equal(canInspectHostSession({ get: () => undefined }), false)
 })
