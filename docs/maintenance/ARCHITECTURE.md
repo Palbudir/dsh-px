@@ -1,0 +1,78 @@
+# DSH-PX 五层正交架构与数据边界
+
+本文档定义 DSH-PX 当前基线的模块分层、依赖规则、磁盘数据归属与受众隔离边界。历史重构设计依据见 [0.10 架构契约](../design/ARCHITECTURE-010.md)。
+
+## 1. 五层正交架构全景
+
+```mermaid
+flowchart TD
+    subgraph L1["第 1 层：交互接入与多渠道协作层（可选外围）"]
+        UI["DSH 原生 Desktop / Web 入口"]
+        CH["dsh-px-channels（飞书适配 · QQ 适配 · 统一核心 · 人格信箱）"]
+        COMM_IM["社区派生：@xmanrui/dsh-im · dsh-onebot-qq"]
+    end
+
+    subgraph L2["第 2 层：人格与长期记忆中枢层"]
+        MEM["dsh-px-memory（persona / memory / knowledge / skills / history / segments / host / client）"]
+        COMM_MN["社区原包：dsh-mnemon"]
+    end
+
+    subgraph L3["第 3 层：任务账本与工作台协作层"]
+        TF["dsh-px-taskflow（Goal/Team 总览 · 工作账本 · task_state / task_wait）"]
+        WS["dsh-px-workspace（工作工具栏 · 会话索引 · 共享存储）"]
+        PANELS["可选协作面板：dsh-px-annotations · dsh-px-schedules · dsh-px-artifacts"]
+        COMM_WS["社区配套：dsh-context · dsh-better-sidebar（含补丁）"]
+    end
+
+    subgraph L4["第 4 层：具身环境操作与隔离层"]
+        COMP["dsh-px-computer（默认关闭 · 权限审批 · 快照代次 · 前景租约 · EnvironmentProvider）"]
+        ENV["执行驱动：HostWindows（CUA + C#）· Playwright MCP · 预留 vm-guest"]
+    end
+
+    subgraph L5["第 5 层：基础底座、共享契约与宿主覆盖层"]
+        CORE["dsh-px-core 基础组：dsh-px-workbench · dsh-px-updater · dsh-px-workspace"]
+        SHARED["packages/shared/（构建时内联 · 仅多消费者契约与 host-contracts）"]
+        SRC["src/（src/main Desktop 装配与升级 · src/patches 补丁隔离 · src/shared 发行契约）"]
+    end
+
+    HOST["锁定上游运行时：DeepSeek Harness 0.2.2-rc.5（Cordis 4.1 + Electron + Web）"]
+
+    CH --- COMM_IM
+    CH --> MEM
+    MEM --- COMM_MN
+    TF --- COMM_WS
+    PANELS --> WS
+    COMP --> ENV
+    L1 --> SHARED
+    L2 --> SHARED
+    L3 --> SHARED
+    L4 --> SHARED
+    CORE --> SHARED
+    L5 --> HOST
+```
+
+## 2. 模块依赖硬规则（由 `check:health` 持续守护）
+
+1. **禁止跨包直接穿透引用**：任何 `packages/<A>/src/**` 不得直接 `import` 另一插件 `packages/<B>/src/**` 或根 `src/**`；跨插件契约必须上收至 `packages/shared/`（通过 Cordis 服务或共享契约协作）。
+2. **`packages/shared/` 纯净约束**：禁止在 `packages/shared/` 中放置仅被单个包使用的业务模块；共享层仅承载跨两包及以上的工具、UI 原语、策略与 [host-contracts.ts](../../packages/shared/host-contracts.ts)。
+3. **基础包不可被外围渠道污染**：`dsh-px-core`（`workbench`、`updater`、`workspace`）装入 Desktop `installation` 层，保持轻量稳定；多渠道协作（飞书、QQ、人格通信）完全独立于可选 profile 包 `dsh-px-channels`。
+4. **单文件体量与类型约束**：源码文件保持 `<= 450` 行、禁止压缩写法（无大括号多语句与逗号链）、持续收敛 `any` 数量；构建产物 `packages/*/lib/` 不入库，按需生成。
+
+## 3. 磁盘存储与配置归属
+
+| 数据类别                    | 实际位置                                                                                     | 所有者                                       | 升级 / 卸载策略                              |
+| :-------------------------- | :------------------------------------------------------------------------------------------- | :------------------------------------------- | :------------------------------------------- |
+| 会话正文、凭据、模型配置    | `DSH_HOME`（默认 `%USERPROFILE%\.dsh-px`）                                                   | DSH 原生                                     | 卸载与更新永久保留，PX 不改写正文            |
+| 插件激活与原生设置补丁      | `DSH_HOME/cordis.patch.yml`                                                                  | DSH + `src/main/native-composition-patch.ts` | 升级仅做幂等迁移，保留用户禁用项与自定义配置 |
+| 受管组合包状态与回滚备份    | `DSH_HOME/.dsh-px/composition-state.json`                                                    | `src/main/native-composition.ts`             | 原子写入；安装失败自动回退上一组合           |
+| 人格、热记忆、导航与经历    | `DSH_HOME/storages/dsh-px-memory/`                                                           | `dsh-px-memory`                              | 按人格独立维护，不随工作区切换丢失           |
+| PX 四范围知识库             | `DSH_HOME/storages/dsh-px-knowledge-scopes/`                                                 | `dsh-px-memory`（复用 Documents 引擎）       | 与原 Mnemon 存储隔离共存                     |
+| 渠道绑定、去重与人格信箱    | `DSH_HOME/storages/dsh-px-channels/`、`storages/dsh-px-qq/`、`storages/dsh-px-persona-mail/` | `dsh-px-channels`                            | 0.9 → 0.10 → 0.11 原地继承，不丢历史映射     |
+| 批注、定时任务与工作区索引  | `DSH_HOME/storages/dsh-px-workspace/`                                                        | `dsh-px-workspace`                           | 损坏时保留原件，恢复后的定时任务默认暂停     |
+| Electron 窗口状态与更新缓存 | `%APPDATA%\dsh-px-desktop`                                                                   | 官方 Desktop 外壳                            | 与 `DSH_HOME` 分离，卸载只清理外壳缓存       |
+
+## 4. 受众隔离与安全边界
+
+- **四类交互受众**：`本机私密会话`（完整用户权限）、`外部公开群聊`（使用受限公共预设 `px-channel-public`，禁止越权读写本机私有资料）、`明确授权成员`（可触发原群任务与私聊审批/提问回传）、`受控人格信箱`（仅允许显式授权的人格关系间有界交流，隔离双方私有会话与记忆）。
+- **电脑操作独立开关**：`dsh-px-computer` 默认按会话关闭桌面与浏览器控制；外部渠道消息绝不会自动打开电脑或浏览器权限；终端、凭据与系统安全窗口始终禁止操作。
+- **环境抽象预留**：[environment-provider.ts](../../packages/dsh-px-computer/src/environment-provider.ts) 将执行环境抽象为 `DesktopEnvironmentProvider`，当前内置 `HostWindowsEnvironmentProvider`（`host-windows`），为后续接入独立虚拟机客户机（`vm-guest`，不争抢宿主机键鼠焦点）预留标准契约。

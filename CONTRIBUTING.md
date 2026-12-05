@@ -1,6 +1,6 @@
 # 开发与维护
 
-先阅读 [产品标准](docs/PRODUCT.md)、[当前状态](docs/STATUS.md)、[Pack 与 Desktop](docs/EDITIONS.md) 和 [插件合约](docs/PLUGINS.md)。范围与优先级以 [路线图](docs/ROADMAP.md) 为准。
+先阅读 [维护手册](docs/maintenance/README.md)（架构分层、DSH 基座与补丁台账、插件全图谱、升级手册），以及 [产品标准](docs/PRODUCT.md)、[当前状态](docs/STATUS.md)、[Pack 与 Desktop](docs/EDITIONS.md) 和 [插件合约](docs/PLUGINS.md)。范围与优先级以 [路线图](docs/ROADMAP.md) 为准。
 
 ## 开发环境
 
