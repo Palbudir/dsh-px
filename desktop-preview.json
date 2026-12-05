@@ -5,9 +5,9 @@
     "product": "desktop",
     "channel": "preview",
     "platform": "win32-x64",
-    "version": "0.10.0-alpha.1",
-    "packVersion": "0.10.0-alpha.1",
-    "protocolGeneration": 10,
+    "version": "0.11.0-alpha.1",
+    "packVersion": "0.11.0-alpha.1",
+    "protocolGeneration": 11,
     "upgradeFromGenerations": [
       2,
       3,
@@ -17,30 +17,31 @@
       7,
       8,
       9,
-      10
+      10,
+      11
     ],
-    "hostVersion": "0.2.1-rc.3",
-    "upstreamCommit": "1f81c047fc48fa190a683e469daa699857e9afe8",
-    "sourceCommit": "69d5230b4a0c3b85098f5e73d3ef1ef4c7c168b9",
-    "issuedAt": "2026-12-05T12:35:34.907Z",
+    "hostVersion": "0.2.2-rc.5",
+    "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "sourceCommit": "444a9aa9302d5ce7461eba54643e4d79e11a3681",
+    "issuedAt": "2026-12-05T15:25:56.357Z",
     "files": [
       {
         "role": "installer",
-        "name": "DSH-PX-Desktop-0.10.0-alpha.1-win-x64.exe",
-        "url": "https://github.com/Palbudir/dsh-px/releases/download/desktop-v0.10.0-alpha.1/DSH-PX-Desktop-0.10.0-alpha.1-win-x64.exe",
-        "size": 385955791,
-        "sha256": "e0f1ae54dacc9033414600b36c85829082d6a3a33e9b34a3c449a6616e3e0828",
-        "sha512": "AqcpeAGEiO4oN1o6VPPhvsq9qUZrhti/VZS3GM2jvzGaIGB5X8VwlkYUyZFWuu/OEAFqkMqN/TNKKiTJm2YN9Q=="
+        "name": "DSH-PX-Desktop-0.11.0-alpha.1-win-x64.exe",
+        "url": "https://github.com/Palbudir/dsh-px/releases/download/desktop-v0.11.0-alpha.1/DSH-PX-Desktop-0.11.0-alpha.1-win-x64.exe",
+        "size": 402300391,
+        "sha256": "b3dc38caab9cc021b0cd728f6faf444864b392eee0f3c9395cff0f06c2b1f85b",
+        "sha512": "iHKhdEeKFnsTdyN0WHluDmOuxw3NaGs/Yd/pAdWpgWGs83db5nVCZWaNyDOmEPMPS1X7tDUg+0D2XzQ7ArKUBw=="
       },
       {
         "role": "blockmap",
-        "name": "DSH-PX-Desktop-0.10.0-alpha.1-win-x64.exe.blockmap",
-        "url": "https://github.com/Palbudir/dsh-px/releases/download/desktop-v0.10.0-alpha.1/DSH-PX-Desktop-0.10.0-alpha.1-win-x64.exe.blockmap",
-        "size": 402230,
-        "sha256": "f6b7cebfcd9a74e411e7082639cd643bd74dbd79afecfb321522ea1716d02fc4",
-        "sha512": "zadwgUGwTQZFi46XwP5Q9n2yiOSRH25xmcO4ZhXwTKzd0rr0cZP81Au71hYVkJJITChvkOfXEhrukOr5O3k+zg=="
+        "name": "DSH-PX-Desktop-0.11.0-alpha.1-win-x64.exe.blockmap",
+        "url": "https://github.com/Palbudir/dsh-px/releases/download/desktop-v0.11.0-alpha.1/DSH-PX-Desktop-0.11.0-alpha.1-win-x64.exe.blockmap",
+        "size": 417895,
+        "sha256": "69eef9bf8589e355eaa17dcf1a94c57a11188f05301f4645f49c8d2d41faba34",
+        "sha512": "rwHRhYiFCBgfHt/0bWwjGOnaprNXghKKLE4nufYG99wIcSI5YEo49PRAQea0u9jj6e0hCTJeIgmK0lt+j51bjw=="
       }
     ]
   },
-  "signature": "dfXaazfyNfID5m0ZjR3kOyvM2m90swTguqLGKZI6QJPwPG42rnGTMKeM3FurqNlq7M9ratfNFaMwhvUh+OioDA=="
+  "signature": "+fa5Uyx2Z2JJeU9Q4Fw8JKj+9STeuR13nts42eUY9DcFcEaPxZ26rIlvevs0y7BVk2O4mQjrIO/o01crdaw3Bg=="
 }
