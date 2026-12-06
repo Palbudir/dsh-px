@@ -4,8 +4,8 @@
 
 - [Pack / Desktop 0.11.0-alpha.1 · DSH 0.2.2-rc.5 基座升级、社区插件同步与维护手册体系](0.11.0-alpha.1.md)（下载安装状态以 Releases 为准）
 - [Pack / Desktop 0.10.0-alpha.1 · 独立长期助理架构与统一多渠道接入](0.10.0-alpha.1.md)（下载安装状态以 Releases 为准）
-- [Pack / Desktop 0.9.0-alpha.1 · 持续角色与跨渠道协作](0.9.0-alpha.1.md)（下载安装状态以 Releases 为准）
-- [Pack 0.8.2-alpha.1 · 角色表达与 QQ 消息模式](0.8.2-alpha.1.md)（下载安装状态以 Releases 为准）
+- [Pack / Desktop 0.9.0-alpha.1 · 持续人格与跨渠道协作](0.9.0-alpha.1.md)（下载安装状态以 Releases 为准）
+- [Pack 0.8.2-alpha.1 · 人格表达与 QQ 消息模式](0.8.2-alpha.1.md)（下载安装状态以 Releases 为准）
 - [Pack / Desktop 0.8.1-alpha.1 · 普通 QQ 账号与原聊天任务交付](0.8.1-alpha.1.md)（下载安装状态以 Releases 为准）
 - [Pack / Desktop 0.8.0-alpha.1 · 原生升级、执行效率与经验转 Skill](0.8.0-alpha.1.md)（下载安装状态以 Releases 为准）
 - [Pack 0.7.4-alpha.1 · 统一记忆与知识工作台](0.7.4-alpha.1.md)
@@ -18,7 +18,7 @@
 - 0.5.0-alpha.1 · 原生 Goal/Team 任务连续性、独立社区知识与上下文插件、后台电脑操作驱动及工具栏整理；从旧版升级时先更新 Desktop：[Desktop](https://github.com/Palbudir/dsh-px/releases/tag/desktop-v0.5.0-alpha.1) · [Pack](https://github.com/Palbudir/dsh-px/releases/tag/pack-v0.5.0-alpha.1)
 - 0.4.2-alpha.1 · 可选的电脑操作功能包（Windows 应用与浏览器，默认关闭）：[Desktop](https://github.com/Palbudir/dsh-px/releases/tag/desktop-v0.4.2-alpha.1) · [Pack](https://github.com/Palbudir/dsh-px/releases/tag/pack-v0.4.2-alpha.1)
 - 0.4.1-alpha.1 · 客户端更新前检查安装登记，记录安装失败原因：[Desktop](https://github.com/Palbudir/dsh-px/releases/tag/desktop-v0.4.1-alpha.1) · [Pack](https://github.com/Palbudir/dsh-px/releases/tag/pack-v0.4.1-alpha.1)
-- 0.4.0-alpha.1 · 角色与记忆、长会话工作账本；功能成员由签名 Pack 清单声明：[Desktop](https://github.com/Palbudir/dsh-px/releases/tag/desktop-v0.4.0-alpha.1) · [Pack](https://github.com/Palbudir/dsh-px/releases/tag/pack-v0.4.0-alpha.1)
+- 0.4.0-alpha.1 · 人格与记忆、长会话工作账本；功能成员由签名 Pack 清单声明：[Desktop](https://github.com/Palbudir/dsh-px/releases/tag/desktop-v0.4.0-alpha.1) · [Pack](https://github.com/Palbudir/dsh-px/releases/tag/pack-v0.4.0-alpha.1)
 - 0.3.3-alpha.1 · 客户端与整个 Pack 分别更新，客户端支持差分下载：[Desktop](https://github.com/Palbudir/dsh-px/releases/tag/desktop-v0.3.3-alpha.1) · [Pack](https://github.com/Palbudir/dsh-px/releases/tag/pack-v0.3.3-alpha.1)
 - 0.3.2-alpha.1 · 批注以紧凑标签加入输入框：[Desktop](https://github.com/Palbudir/dsh-px/releases/tag/desktop-v0.3.2-alpha.1) · [Pack](https://github.com/Palbudir/dsh-px/releases/tag/pack-v0.3.2-alpha.1)
 - 0.3.1-alpha.1 · 选句批注改为原句旁的小浮层：[Desktop](https://github.com/Palbudir/dsh-px/releases/tag/desktop-v0.3.1-alpha.1) · [Pack](https://github.com/Palbudir/dsh-px/releases/tag/pack-v0.3.1-alpha.1)

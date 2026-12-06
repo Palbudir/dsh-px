@@ -81,7 +81,7 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
       () =>
         prompt?.section({
           name: 'dsh-px-role-expression',
-          order: (prompt.getSectionOrder?.('__KEEP_DEPLOYMENT_ROLE_SUFFIX__') ?? 900) + 1,
+          order: (prompt.getSectionOrder?.('DEPLOYMENT_PERSONA_SUFFIX') ?? 900) + 1,
           interpolate: false,
           text: ({ agent }) => {
             if (!agent) {

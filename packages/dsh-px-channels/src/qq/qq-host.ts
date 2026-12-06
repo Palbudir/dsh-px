@@ -170,8 +170,8 @@ async function activateQqHost(ctx: QqHost): Promise<void> {
         plugins: [
           { id: 'px-qq-audience', name: 'dsh-px-channels', config: { publicQq: true } },
           {
-            id: 'role',
-            name: '@deepseek-ai/dsh-role',
+            id: 'persona',
+            name: '@deepseek-ai/dsh-persona',
             config: { prefix: 'Follow the configured role and the current conversation context.' }
           },
           { id: 'time-context', name: '@deepseek-ai/dsh-time-context' },

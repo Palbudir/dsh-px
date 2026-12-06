@@ -157,8 +157,8 @@ export function registerChannels(ctxInput: unknown): void {
           plugins: [
             { id: 'px-channel-audience', name: 'dsh-px-channels', config: { publicChannel: true } },
             {
-              id: 'role',
-              name: '@deepseek-ai/dsh-role',
+              id: 'persona',
+              name: '@deepseek-ai/dsh-persona',
               config: { prefix: 'Follow the configured role and current conversation context.' }
             },
             { id: 'time-context', name: '@deepseek-ai/dsh-time-context' },

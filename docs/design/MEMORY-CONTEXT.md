@@ -39,7 +39,7 @@
 
 | 能力           | 源码确认的现状                                                                                 | PX 需要补充的部分                              |
 | -------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| 角色           | `dsh-role` 可以在 agent scope 中覆盖部署角色，提供 prefix、suffix 等配置                       | 易用的角色列表、会话绑定、版本、切换规则       |
+| 角色           | `dsh-persona` 可以在 agent scope 中覆盖部署角色，提供 prefix、suffix 等配置                    | 易用的角色列表、会话绑定、版本、切换规则       |
 | 预设           | `agentPresets.select()` 检查 turn boundary，开始首轮后拒绝切换                                 | 不应把工作中换角色实现成整套插件预设热切换     |
 | Prompt 扩展    | `systemPrompt.section`、`systemPrompt.context`、assemble waterfall；动态上下文可记录为原生快照 | 分层注入、预算、读取来源和失效处理             |
 | 自动压缩       | 旧历史摘要加近期原文，自动压力触发、溢出恢复和 `/compact`                                      | 任务状态保真、压缩后检索和可理解的状态提示     |
@@ -51,7 +51,7 @@
 | PX 执行证据    | `task_review`、`task_evidence`、`task_checkpoint`                                              | 从可选交接笔记扩展为轻量、结构化的当前工作视图 |
 | 跨会话记忆     | 当前 PX 没有专用的长期记忆产品层                                                               | 记忆作用域、检索、修改、遗忘、隔离和 UI        |
 
-主要源码依据：[角色](https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/preset/role/src/index.ts)、[预设选择](https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/preset/agent-preset-registry/src/index.ts)、[系统提示注册](https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/core/system-prompt/src/index.ts)、[压缩接口](https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/compaction/compaction/src/index.ts)、[goal](https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/goal/goal/README.md)、[PX taskflow](../../packages/dsh-px-taskflow/src/index.ts)。
+主要源码依据：[角色](https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/preset/persona/src/index.ts)、[预设选择](https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/preset/agent-preset-registry/src/index.ts)、[系统提示注册](https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/core/system-prompt/src/index.ts)、[压缩接口](https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/compaction/compaction/src/index.ts)、[goal](https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/goal/goal/README.md)、[PX taskflow](../../packages/dsh-px-taskflow/src/index.ts)。
 
 ### 对长会话尤其重要的具体行为
 
