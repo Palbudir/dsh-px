@@ -511,7 +511,6 @@ export class DevHostRig {
     const slots: AgentSkillSlot[] = []
     this.agentSkills.set(id, slots)
 
-    const agentCleanups: Array<() => Promise<void> | void> = []
     const agent: RigAgent = {
       id,
       session,
@@ -557,7 +556,6 @@ export class DevHostRig {
               await cleanup()
             }
           }
-          agentCleanups.push(dispose)
           return { dispose, await: async () => {} }
         },
         on: (event, listener, opts) => this.registerListener(event, listener, opts),
