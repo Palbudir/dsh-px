@@ -1,4 +1,4 @@
-import type { HostPluginContext } from '@deepseek-ai/cordis'
+/// <reference path="./modules.d.ts" />
 import { installPublicChannelAgent } from './channel-public-agent'
 import { registerChannels } from './channels'
 import { registerRoleMail } from './role-mail-service'
@@ -8,9 +8,13 @@ import { registerQq } from './qq/qq-host'
 export const name = 'dsh-px-channels'
 export const inject: string[] = []
 
-interface ChannelsHost extends HostPluginContext {
+interface ChannelsHost {
   root?: { emit: (event: string) => void }
   emit?: (event: string) => void
+  effect?: (fn: () => (() => void) | void, label?: string) => unknown
+  inject: (deps: string[], fn: (host: unknown) => unknown) => Promise<unknown> | unknown
+  on: (event: string, listener: (...args: unknown[]) => unknown, options?: { prepend?: boolean }) => unknown
+  provide: (name: string, service: unknown) => unknown
 }
 
 interface ChannelsConfig {

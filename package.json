@@ -33,6 +33,7 @@
     "check:roadmap": "node scripts/check-roadmap.mjs",
     "dev:verify": "npm run build:plugins && node --expose-gc scripts/run.mjs dev-verify",
     "dev:soak": "npm run build:plugins && node --expose-gc scripts/run.mjs dev-verify --suite=soak --sessions=200",
+    "dev:eval:live": "npm run build:plugins && node --expose-gc scripts/run.mjs dev-verify --live",
     "dev:repro": "node scripts/run.mjs dev-repro"
   },
   "overrides": {

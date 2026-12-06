@@ -7,9 +7,9 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
-  renameSync,
   writeFileSync
 } from 'node:fs'
+import { renameWithRetry } from './native-atomic'
 import { join, relative, resolve, sep, dirname, basename } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { WorkspaceStore, validateWorkspaceState } from '../../packages/dsh-px-workspace/src/store'
@@ -180,7 +180,7 @@ export function importLegacyData(source: string, target: string) {
       if (hash(saved) !== hash(p)) throw new Error('会话副本校验失败')
     }
     mkdirSync(dirname(dst), { recursive: true })
-    renameSync(stage, dst)
+    renameWithRetry(stage, dst)
     report.sessions.push(rel)
     save()
   }

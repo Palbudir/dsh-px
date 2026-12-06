@@ -231,7 +231,7 @@ export async function applySegmentMemoryDecision(
   }
   const memory = record.prepared.memories[index]
   const caller = buildMemoryCaller(deps.host, deps.identities, deps.knowledge, sessionId, project, 'human')
-  const evidence = []
+  const evidence: Array<{ sessionId: string; seq: number; kind: string; time: number; excerpt: string }> = []
   for (const seq of memory.seqs) {
     const event = await deps.history.read(deps.host, sessionId, sessionId, seq)
     if (event.eventHash !== record.source.eventHashes[record.source.seqs.indexOf(seq)]) {

@@ -13,6 +13,9 @@ import {
   writeAtomic as writeWorkspaceAtomic
 } from '../packages/dsh-px-workspace/src/store-persistence'
 import { ChannelInbox } from '../packages/dsh-px-channels/src/core/channel-inbox'
+import { SettingsStore } from '../packages/dsh-px-computer/src/settings'
+import { McpStdioClient } from '../packages/dsh-px-computer/src/mcp-stdio'
+import { processAlive } from '../packages/dsh-px-computer/src/browser'
 import { DevHostRig } from './host-rig'
 import { runCheck, type EngineReport } from './types'
 
@@ -265,6 +268,108 @@ export async function runSoakEngine(workRoot: string, sessions = 60): Promise<En
             strictWindowsRmPassed: true
           },
           details: `Verified ${sqliteCount} SQLite DBs via PRAGMA quick_check and removed DSH_HOME with strict force=false`
+        }
+      }
+    ),
+
+    await runCheck(
+      'soak',
+      'soak/computer-settings-and-subprocess-tree',
+      'Computer settings atomic lock recovery and MCP worker subprocess teardown leave zero zombie processes or .tmp files',
+      async () => {
+        const dir = join(workRoot, 'computer-subproc')
+        mkdirSync(dir, { recursive: true })
+        const settingsFile = join(dir, 'settings.json')
+        const store = new SettingsStore(settingsFile)
+
+        const transient = createTransientOps(['EBUSY', 'EPERM'])
+        const s1 = store.change(
+          0,
+          (next) => {
+            next.desktop = true
+          },
+          transient.ops
+        )
+        assert.equal(transient.attempts(), 3)
+        assert.equal(s1.revision, 1)
+        assert.equal(s1.desktop, true)
+
+        const hardFail = createTransientOps(Array.from({ length: 12 }, () => 'EPERM'))
+        assert.throws(
+          () =>
+            store.change(
+              s1.revision,
+              (next) => {
+                next.browser = 'isolated'
+              },
+              hardFail.ops
+            ),
+          /EPERM/
+        )
+        const reloaded = new SettingsStore(settingsFile).read()
+        assert.equal(reloaded.revision, 1)
+        assert.equal(reloaded.browser, 'off')
+        const leftoverTmp = walkFiles(dir).filter((f) => /\.tmp(?:$|-)/i.test(f))
+        assert.equal(leftoverTmp.length, 0, `Unexpected .tmp files: ${leftoverTmp.join(', ')}`)
+
+        const workerScript = [
+          'const rl = require("node:readline").createInterface({ input: process.stdin });',
+          'rl.on("line", (line) => {',
+          '  if (!line.trim()) return;',
+          '  const msg = JSON.parse(line);',
+          '  if (msg.method === "initialize") {',
+          '    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: "2025-06-18", capabilities: {}, serverInfo: { name: "mock-mcp", version: "1" } } }) + "\\n");',
+          '  } else if (msg.method === "tools/call") {',
+          '    if (msg.params?.name === "slow") { return; }',
+          '    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: String(process.pid) }] } }) + "\\n");',
+          '  }',
+          '});'
+        ].join(' ')
+
+        const spawnedPids: number[] = []
+        for (const mode of ['normal', 'aborted'] as const) {
+          const client = new McpStdioClient({
+            command: process.execPath,
+            args: ['-e', workerScript],
+            cwd: dir,
+            env: { ...process.env } as Record<string, string>,
+            roots: [dir]
+          })
+          try {
+            await client.start(new AbortController().signal)
+            const pidRes = await client.callTool('ping', {}, new AbortController().signal, 10_000)
+            const pid = Number(pidRes.content[0]?.text)
+            assert.ok(Number.isInteger(pid) && pid > 0, `Invalid worker PID: ${pidRes.content[0]?.text}`)
+            spawnedPids.push(pid)
+            assert.equal(processAlive(pid), true, `Expected worker PID ${pid} to be alive`)
+            if (mode === 'aborted') {
+              const abortCtrl = new AbortController()
+              const slowCall = client.callTool('slow', {}, abortCtrl.signal, 10_000)
+              abortCtrl.abort(new Error('soak-cancel'))
+              await assert.rejects(() => slowCall)
+            }
+          } finally {
+            await client.close()
+          }
+          assert.equal(client.alive, false)
+        }
+
+        const deadline = Date.now() + 2500
+        while (Date.now() < deadline && spawnedPids.some((pid) => processAlive(pid))) {
+          await new Promise((r) => setTimeout(r, 50))
+        }
+        const survivors = spawnedPids.filter((pid) => processAlive(pid))
+        assert.equal(survivors.length, 0, `Zombie MCP worker PIDs remained alive: ${survivors.join(', ')}`)
+
+        rmSync(dir, { recursive: true, force: false })
+        return {
+          metrics: {
+            settingsTransientAttempts: transient.attempts(),
+            spawnedWorkers: spawnedPids.length,
+            zombieWorkersRemaining: survivors.length,
+            leftoverTmpFiles: leftoverTmp.length
+          },
+          details: 'Verified SettingsStore atomic lock recovery and zero-zombie McpStdioClient worker exit'
         }
       }
     )

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
-export type HarnessSuiteName = 'soak' | 'capabilities' | 'role-lifecycle' | 'repro-extractor'
+export type HarnessSuiteName = 'soak' | 'capabilities' | 'role-lifecycle' | 'repro-extractor' | 'live-eval'
 
 export function findRepoRoot(startDir: string): string {
   const injected = (globalThis as { __DSH_REPO__?: string }).__DSH_REPO__
@@ -72,6 +72,7 @@ export interface HarnessRunOptions {
   sessions?: number
   outDir?: string
   quiet?: boolean
+  live?: boolean
 }
 
 export interface ReproExtractOptions {

@@ -10,14 +10,15 @@ function parseArg(prefix: string): string | undefined {
 async function main(): Promise<void> {
   const suiteArg = parseArg('--suite=')
   let suites: HarnessSuiteName[] | undefined
+  const validSuites: readonly HarnessSuiteName[] = [...ALL_HARNESS_SUITES, 'live-eval']
   if (suiteArg) {
     const requested = suiteArg
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
     for (const item of requested) {
-      if (!ALL_HARNESS_SUITES.includes(item as HarnessSuiteName)) {
-        throw new Error(`Unknown suite "${item}". Valid suites: ${ALL_HARNESS_SUITES.join(', ')}`)
+      if (!validSuites.includes(item as HarnessSuiteName)) {
+        throw new Error(`Unknown suite "${item}". Valid suites: ${validSuites.join(', ')}`)
       }
     }
     suites = requested as HarnessSuiteName[]
@@ -31,11 +32,13 @@ async function main(): Promise<void> {
 
   const outArg = parseArg('--out=')
   const jsonOutput = process.argv.slice(2).includes('--json')
+  const live = process.argv.slice(2).includes('--live')
   const report = await runDevHarness({
     suites,
     sessions,
     outDir: outArg ? resolve(outArg) : undefined,
-    quiet: jsonOutput
+    quiet: jsonOutput,
+    live
   })
   if (jsonOutput) {
     process.stdout.write(JSON.stringify(report, null, 2) + '\n')

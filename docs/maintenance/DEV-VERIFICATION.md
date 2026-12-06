@@ -10,12 +10,13 @@
 
 ## 四大验证引擎
 
-| 引擎                                               | 源码模块                               | 覆盖问题域                                                                                                                                          | 核心验收硬标准                                                                                                                                                                                                      |
-| :------------------------------------------------- | :------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **1. 基础内存、句柄与文件浸泡** (`soak`)           | `dev-harness/soak-engine.ts`           | Windows 瞬时文件锁（`EBUSY`/`EPERM`/`EACCES`）、原子写入回滚、高频会话创建/卸载内存收敛、SQLite 完整性与句柄释放                                    | 瞬时锁自动重试成功；持续失败不破坏旧文件且残留 `.tmp` 为 `0`；GC 后单会话堆增量受控；所有 `.sqlite` 通过 `PRAGMA quick_check`；`dispose()` 后在 Windows 上以 `rmSync(..., { force: false })` 彻底删除目录无句柄泄漏 |
-| **2. 工具、环境与技能利用诊断** (`capabilities`)   | `dev-harness/capability-engine.ts`     | 提示词组装与预算、公共受众预设缺失 fail-closed、工具 JSON Schema 与可自纠错误引导、角色私有技能隔离与 `pxRoleResources` / `pxAudiencePolicies` 拦截 | 私有会话包含核心段落且不超预算；未就绪公共预设以 `409` 拒绝；核心工具非法参数不抛未处理 `TypeError`；角色私有技能与工具黑名单严格按角色与受众隔离                                                                   |
-| **3. 时间压缩角色生命周期仿真** (`role-lifecycle`) | `dev-harness/role-lifecycle-engine.ts` | 跨会话记忆落地（`project`/`role`）、规则纠正与遗忘替代、跨会话原文检索（`role_history`）与片段快照、有界交接（`throughSeq`）与隐私零泄露            | 新会话正确召回旧约定；`forget` 后旧习惯立即退出后续注入；交接严格卡死在 `throughSeq`；跨角色与公共群聊金丝雀泄露率为 `0%`                                                                                           |
-| **4. 实机会话只读脱敏提取** (`repro-extractor`)    | `dev-harness/repro-extractor.ts`       | 将真实使用中出现的异常 `DSH_HOME` / 会话转换为可安全分享与离线复现的诊断包                                                                          | 全程只读打开存储与 SQLite（`readOnly: true`），绝不修改用户数据；自动调用 `scripts/check-secrets.mjs` 的 `maskSecrets` 并替换本机路径，生成 `repro-bundle.json` 与 `repro-report.md`                                |
+| 引擎                                               | 源码模块                               | 覆盖问题域                                                                                                                                                      | 核心验收硬标准                                                                                                                                                                                                                      |
+| :------------------------------------------------- | :------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. 基础内存、句柄、子进程与文件浸泡** (`soak`)   | `dev-harness/soak-engine.ts`           | Windows 瞬时文件锁（`EBUSY`/`EPERM`/`EACCES`）、原子写入回滚、高频会话创建/卸载内存收敛、SQLite 完整性与句柄释放、`dsh-px-computer` 设置原子写与 MCP 子进程退出 | 瞬时锁自动重试成功；持续失败不破坏旧文件且残留 `.tmp` 为 `0`；GC 后单会话堆增量受控；所有 `.sqlite` 通过 `PRAGMA quick_check`；`dispose()` 后以 `rmSync(..., { force: false })` 彻底删除目录无句柄泄漏；子进程退出后存活 PID 为 `0` |
+| **2. 工具、环境与技能利用诊断** (`capabilities`)   | `dev-harness/capability-engine.ts`     | 提示词组装与预算、公共受众预设缺失 fail-closed、工具 JSON Schema 与可自纠错误引导、角色私有技能隔离与 `pxRoleResources` / `pxAudiencePolicies` 拦截             | 私有会话包含核心段落且不超预算；未就绪公共预设以 `409` 拒绝；核心工具非法参数不抛未处理 `TypeError`；角色私有技能与工具黑名单严格按角色与受众隔离                                                                                   |
+| **3. 时间压缩角色生命周期仿真** (`role-lifecycle`) | `dev-harness/role-lifecycle-engine.ts` | 跨会话记忆落地（`project`/`role`）、规则纠正与遗忘替代、跨会话原文检索（`role_history`）与片段快照、有界交接（`throughSeq`）与隐私零泄露                        | 新会话正确召回旧约定；`forget` 后旧习惯立即退出后续注入；交接严格卡死在 `throughSeq`；跨角色与公共群聊金丝雀泄露率为 `0%`                                                                                                           |
+| **4. 实机会话只读脱敏提取** (`repro-extractor`)    | `dev-harness/repro-extractor.ts`       | 将真实使用中出现的异常 `DSH_HOME` / 会话转换为可安全分享与离线复现的诊断包                                                                                      | 全程只读打开存储与 SQLite（`readOnly: true`），绝不修改用户数据；自动调用 `scripts/check-secrets.mjs` 的 `maskSecrets` 并替换本机路径，生成 `repro-bundle.json` 与 `repro-report.md`                                                |
+| **5. 可选真实模型在线评测** (`live-eval`)          | `dev-harness/live-eval-engine.ts`      | 真实模型在自然指令下调用 `role_memory` 落盘与跨会话遵循（仅显式 `--live` 启用）                                                                                 | 缺少 API Key 时诚实报错不假通过；启用时通过真实工具调用验证落盘与跨会话遵循                                                                                                                                                         |
 
 ## 常用开发命令
 
@@ -25,8 +26,11 @@
 # 运行全部 4 个验证引擎并生成 Markdown / JSON 报告（启用 --expose-gc 测量堆收敛）
 npm run dev:verify
 
-# 运行高密度 200 会话内存/句柄/SQLite 浸泡压测
+# 运行高密度 200 会话内存/句柄/SQLite/子进程浸泡压测
 npm run dev:soak
+
+# 可选：连接真实模型执行在线角色记忆与工具调用评测（需在环境变量配置 DEEPSEEK_API_KEY 或 DSH_LIVE_API_KEY）
+npm run dev:eval:live
 
 # 按需单独运行某几个引擎或输出 JSON
 node --expose-gc scripts/run.mjs dev-verify --suite=soak,role-lifecycle --sessions=100

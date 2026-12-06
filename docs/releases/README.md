@@ -2,6 +2,7 @@
 
 可下载的安装包、完整 tag 和发布时间见 [GitHub Releases](https://github.com/Palbudir/dsh-px/releases)。这些说明描述对应历史版本的用户可见变化；当前行为和后续工作以 [状态](../STATUS.md) 与 [路线图](../ROADMAP.md) 为准。
 
+- [Pack / Desktop 0.12.0-alpha.1 · 角色（Role）全栈架构统一与 Windows 原子存储/生命周期加固](0.12.0-alpha.1.md)（下载安装状态以 Releases 为准）
 - [Pack / Desktop 0.11.0-alpha.1 · DSH 0.2.2-rc.5 基座升级、社区插件同步与维护手册体系](0.11.0-alpha.1.md)（下载安装状态以 Releases 为准）
 - [Pack / Desktop 0.10.0-alpha.1 · 独立长期助理架构与统一多渠道接入](0.10.0-alpha.1.md)（下载安装状态以 Releases 为准）
 - [Pack / Desktop 0.9.0-alpha.1 · 持续人格与跨渠道协作](0.9.0-alpha.1.md)（下载安装状态以 Releases 为准）

@@ -161,6 +161,7 @@ export async function runRoleMailDelivery(
             try {
               check()
               if (
+                !exec.agent ||
                 exec.agent.session.id !== envelope.receiverSessionId ||
                 !ROLE_MAIL_TOOLS.includes(exec.name)
               ) {
@@ -191,11 +192,18 @@ export async function runRoleMailDelivery(
                 throw Error('角色通信达到请求次数限制')
               }
               const assembly = await next()
-              boundary(context.agent.ctx, context.agent)
+              if (context.agent) {
+                boundary(context.agent.ctx, context.agent)
+              }
+              const tools = Array.isArray((assembly as { tools?: Array<{ name: string }> }).tools)
+                ? (assembly as { tools: Array<{ name: string }> }).tools.filter((tool) =>
+                    ROLE_MAIL_TOOLS.includes(tool.name)
+                  )
+                : []
               return {
                 ...assembly,
                 contexts: [],
-                tools: assembly.tools.filter((tool) => ROLE_MAIL_TOOLS.includes(tool.name))
+                tools
               }
             },
             { prepend: true }
