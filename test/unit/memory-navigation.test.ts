@@ -99,7 +99,7 @@ test('advanced view delegates to the native owner, and leaving it restores the u
   }
   f.navigation.dispose()
 })
-test('missing native view reports a real limitation while persona and history remain accessible', () => {
+test('missing native view reports a real limitation while role and history remain accessible', () => {
   const f = setup()
   f.offNative()
   assert.throws(() => f.navigation.openNative(), /原生记忆管理页未启用/)

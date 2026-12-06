@@ -7,7 +7,7 @@ type CheckedChangeEvent = { target: { checked: boolean } }
 export interface SkillDirectories {
   project?: string | null
   global?: string
-  persona?: string
+  role?: string
   [key: string]: string | null | undefined
 }
 
@@ -54,8 +54,7 @@ export function skillPatchFromDetail(v: SkillDetail): Partial<SkillFormState> {
     name: v.skill.name,
     description: v.skill.description,
     enabled: v.skill.invocation?.modelInvocable === true,
-    scope:
-      v.skill.source === 'persona-private' ? 'persona' : v.skill.source === 'user-dsh' ? 'global' : 'project'
+    scope: v.skill.source === 'role-private' ? 'role' : v.skill.source === 'user-dsh' ? 'global' : 'project'
   }
 }
 
@@ -79,7 +78,7 @@ export function saveSkillNotice(discovery?: string): string {
 }
 
 const SOURCE_LABELS: Record<string, string> = {
-  'persona-private': '仅此人格',
+  'role-private': '仅此角色',
   'project-dsh': '本项目',
   'user-dsh': '本机公共',
   bundled: '随包提供'
@@ -87,7 +86,7 @@ const SOURCE_LABELS: Record<string, string> = {
 
 export function SkillsTabPanel({
   sessionId,
-  personaId,
+  roleId,
   project,
   busy,
   editing,
@@ -105,7 +104,7 @@ export function SkillsTabPanel({
   onCancelEditing
 }: {
   sessionId: string
-  personaId: string
+  roleId: string
   project: string | null
   busy: boolean
   editing: boolean
@@ -126,15 +125,15 @@ export function SkillsTabPanel({
   return (
     <>
       <ExperiencePanel
-        key={sessionId + ':' + personaId}
+        key={sessionId + ':' + roleId}
         sessionId={sessionId}
-        personaId={personaId}
+        roleId={roleId}
         project={project}
         onAdopted={onAdopted}
       />
       <p className="px-muted">
         列表与加载使用 DSH 原生
-        Skills。人格私有技能只在本人的会话中发现，同名时优先；项目技能优先于本机公共技能。只有本页创建的技能可在此编辑。
+        Skills。角色私有技能只在本人的会话中发现，同名时优先；项目技能优先于本机公共技能。只有本页创建的技能可在此编辑。
       </p>
       <button disabled={busy || editing || !hasDraft} onClick={onNewSkill}>
         新建技能
@@ -148,7 +147,7 @@ export function SkillsTabPanel({
           <p>
             项目技能目录：{directories.project ?? '未选择项目'}；全局技能目录：
             {directories.global}
-            {directories.persona && <>；人格私有目录：{directories.persona}</>}
+            {directories.role && <>；角色私有目录：{directories.role}</>}
           </p>
         </details>
       )}
@@ -191,8 +190,8 @@ export function SkillsTabPanel({
               本项目
             </option>
             <option value="global">本机公共</option>
-            <option value="persona" disabled={!directories?.persona}>
-              仅此人格
+            <option value="role" disabled={!directories?.role}>
+              仅此角色
             </option>
           </select>
           <input
@@ -227,9 +226,9 @@ export function SkillsTabPanel({
             />
             允许原生 Agent 发现和调用
           </label>
-          {scope === 'persona' && (
+          {scope === 'role' && (
             <p className="px-muted">
-              点击保存只授权写入此人格的这一个技能文件，不改变会话访问模式或模型的文件权限。
+              点击保存只授权写入此角色的这一个技能文件，不改变会话访问模式或模型的文件权限。
             </p>
           )}
           <div className="px-actions">

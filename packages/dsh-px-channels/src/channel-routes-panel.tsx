@@ -5,20 +5,20 @@ import type { ChannelAccount } from './channel-settings'
 export function ChannelRoutesPanel({
   account,
   revision,
-  personas,
+  roles,
   chats,
   onSaved
 }: {
   account: ChannelAccount
   revision: string
-  personas: Array<{ id: string; name: string }>
+  roles: Array<{ id: string; name: string }>
   chats: Array<{ conversationId: string; kind: string }>
   onSaved: () => Promise<void>
 }) {
   const [selected, setSelected] = useState(''),
     [draft, setDraft] = useState<{
       chat: string
-      persona: string
+      role: string
       revision: string
       restart: boolean
     } | null>(null),
@@ -32,7 +32,7 @@ export function ChannelRoutesPanel({
     }
   }, [])
   const route = account.routes?.find((row) => row.conversationId === selected)
-  const currentPersona = route?.personaId ?? account.personaId
+  const currentRole = route?.roleId ?? account.roleId
   const save = async () => {
     if (!draft) return
     setBusy(true)
@@ -46,7 +46,7 @@ export function ChannelRoutesPanel({
           revision: draft.revision,
           accountId: account.accountId,
           conversationId: draft.chat,
-          personaId: draft.persona || null,
+          roleId: draft.role || null,
           restart: draft.restart,
           stopPending: true
         })
@@ -65,13 +65,13 @@ export function ChannelRoutesPanel({
   }
   return (
     <details className="px-card">
-      <summary>聊天与人格</summary>
-      <p>可为每个聊天选择人格。更改后新建会话，原会话不重新绑定，私有记忆不复制；其他聊天保持原状。</p>
+      <summary>聊天与角色</summary>
+      <p>可为每个聊天选择角色。更改后新建会话，原会话不重新绑定，私有记忆不复制；其他聊天保持原状。</p>
       {error && <p role="alert">{error}</p>}
       <label>
         已识别的聊天
         <select
-          aria-label="选择人格路由的聊天"
+          aria-label="选择角色路由的聊天"
           disabled={busy || !!draft}
           value={selected}
           onChange={(e: any) => {
@@ -91,13 +91,11 @@ export function ChannelRoutesPanel({
       {selected && !draft && (
         <div>
           <p>
-            当前人格：{personas.find((p) => p.id === currentPersona)?.name ?? currentPersona}
-            {route?.personaId ? '' : '（使用账号默认）'}
+            当前角色：{roles.find((p) => p.id === currentRole)?.name ?? currentRole}
+            {route?.roleId ? '' : '（使用账号默认）'}
           </p>
           <button
-            onClick={() =>
-              setDraft({ chat: selected, persona: route?.personaId ?? '', revision, restart: false })
-            }
+            onClick={() => setDraft({ chat: selected, role: route?.roleId ?? '', revision, restart: false })}
           >
             更改或新建会话
           </button>
@@ -107,14 +105,14 @@ export function ChannelRoutesPanel({
         <fieldset disabled={busy}>
           <legend>此聊天的后续消息</legend>
           <label>
-            接收人格
+            接收角色
             <select
-              aria-label="聊天接收人格"
-              value={draft.persona}
-              onChange={(e: any) => setDraft({ ...draft, persona: e.target.value })}
+              aria-label="聊天接收角色"
+              value={draft.role}
+              onChange={(e: any) => setDraft({ ...draft, role: e.target.value })}
             >
-              <option value="">使用账号默认人格</option>
-              {personas.map((p) => (
+              <option value="">使用账号默认角色</option>
+              {roles.map((p) => (
                 <option value={p.id} key={p.id}>
                   {p.name}
                 </option>
@@ -127,7 +125,7 @@ export function ChannelRoutesPanel({
               checked={draft.restart}
               onChange={(e: any) => setDraft({ ...draft, restart: e.target.checked })}
             />
-            同一人格也新建会话
+            同一角色也新建会话
           </label>
           <p>
             先结束或停止此聊天正在执行的任务。应用后停止旧路由尚未投入的输入；结果不明的记录仍待核对，不自动重新执行。

@@ -1,5 +1,5 @@
-import { publicSession, samePublicConversation, isInternalSession, type MemoryStore } from '../persona/store'
-import { personaToolAllowed, personaChannelAllowed } from '../persona/persona-resources-schema'
+import { publicSession, samePublicConversation, isInternalSession, type MemoryStore } from '../role/store'
+import { roleToolAllowed, roleChannelAllowed } from '../role/role-resources-schema'
 
 export interface NativeHistoryAgentLike {
   session?: {
@@ -26,30 +26,30 @@ export function nativeHistoryScope(
   }
   const initial = store.bind(id, { parent: agent!.session!.header?.parentSession, locked: true })
   const caller = initial.bindings[id]
-  const owner = initial.personas.find((p) => p.id === caller.personaId)
+  const owner = initial.roles.find((p) => p.id === caller.roleId)
   if (!owner || owner.archived || caller.purpose || isInternalSession(id)) {
     throw new Error('原生历史主体不可用')
   }
   const permits = (state: typeof initial, target: string) => {
     const current = state.bindings[id]
-    const persona = state.personas.find((p) => p.id === current?.personaId)
+    const role = state.roles.find((p) => p.id === current?.roleId)
     const binding = state.bindings[target]
     return (
       !!current &&
-      !!persona &&
-      !persona.archived &&
-      current.personaId === caller.personaId &&
-      personaToolAllowed(owner.resources, tool) &&
-      personaToolAllowed(persona.resources, tool) &&
+      !!role &&
+      !role.archived &&
+      current.roleId === caller.roleId &&
+      roleToolAllowed(owner.resources, tool) &&
+      roleToolAllowed(role.resources, tool) &&
       (!current.channel ||
-        personaChannelAllowed(persona.resources, current.channel.provider, current.channel.accountId)) &&
+        roleChannelAllowed(role.resources, current.channel.provider, current.channel.accountId)) &&
       !!binding &&
       !binding.pending &&
       !binding.purpose &&
       !isInternalSession(target) &&
       (binding.locked || target === id) &&
-      binding.personaId === caller.personaId &&
-      (target === id || persona.memoryEnabled) &&
+      binding.roleId === caller.roleId &&
+      (target === id || role.memoryEnabled) &&
       (!publicSession(current) || samePublicConversation(current, binding))
     )
   }
@@ -66,21 +66,21 @@ export function nativeHistoryScope(
       return
     }
     const current = state.bindings[id]
-    const persona = state.personas.find((p) => p.id === current?.personaId)
+    const role = state.roles.find((p) => p.id === current?.roleId)
     const source = state.bindings[target]
     const grant = current?.handoff
     if (
       !current ||
       current.pending ||
       current.purpose ||
-      !persona ||
-      persona.archived ||
-      !persona.memoryEnabled ||
-      current.personaId !== caller.personaId ||
-      !personaToolAllowed(owner.resources, tool) ||
-      !personaToolAllowed(persona.resources, tool) ||
+      !role ||
+      role.archived ||
+      !role.memoryEnabled ||
+      current.roleId !== caller.roleId ||
+      !roleToolAllowed(owner.resources, tool) ||
+      !roleToolAllowed(role.resources, tool) ||
       (current.channel &&
-        !personaChannelAllowed(persona.resources, current.channel.provider, current.channel.accountId)) ||
+        !roleChannelAllowed(role.resources, current.channel.provider, current.channel.accountId)) ||
       !source ||
       source.pending ||
       source.purpose ||
@@ -149,7 +149,7 @@ export const NATIVE_HISTORY_TOOLS = new Set([
   'session_query'
 ])
 
-/** Monotonic protection while the native query seam is adapted to persona-scoped corpus/lineage filtering. */
+/** Monotonic protection while the native query seam is adapted to role-scoped corpus/lineage filtering. */
 export function nativeHistoryGuard(
   store: MemoryStore,
   exec: NativeHistoryToolExecLike,
@@ -165,13 +165,13 @@ export function nativeHistoryGuard(
   const session = exec.agent.session
   const id = session?.id
   if (!session || typeof id !== 'string') {
-    return '当前人格不能读取原生历史'
+    return '当前角色不能读取原生历史'
   }
   const state = store.bind(id, { parent: session.header?.parentSession, locked: true })
   const caller = state.bindings[id]
-  const persona = state.personas.find((p) => p.id === caller.personaId)
-  if (!persona || persona.archived || caller.purpose || isInternalSession(id)) {
-    return '当前人格不能读取原生历史'
+  const role = state.roles.find((p) => p.id === caller.roleId)
+  if (!role || role.archived || caller.purpose || isInternalSession(id)) {
+    return '当前角色不能读取原生历史'
   }
   const allowed = (target: unknown): boolean => {
     if (typeof target !== 'string' || isInternalSession(target)) {
@@ -183,28 +183,28 @@ export function nativeHistoryGuard(
       !binding.pending &&
       !binding.purpose &&
       (binding.locked || target === id) &&
-      binding.personaId === caller.personaId &&
-      (target === id || persona.memoryEnabled) &&
+      binding.roleId === caller.roleId &&
+      (target === id || role.memoryEnabled) &&
       (!publicSession(caller) || samePublicConversation(caller, binding))
     )
   }
   if (exec.name === 'session_query' || exec.name === 'session_trace') {
-    return '此原生入口尚未完成按人格过滤；请使用 persona_history 获取受限历史。'
+    return '此原生入口尚未完成按角色过滤；请使用 role_history 获取受限历史。'
   }
   const args = exec.arguments ?? {}
   if (exec.name === 'session_search') {
     if (!Array.isArray(args.session_ids) || !args.session_ids.length || !args.session_ids.every(allowed)) {
-      return '跨会话搜索必须限定到本人格已固定的会话；可先用 persona_history sessions 或 search 找到可见来源。'
+      return '跨会话搜索必须限定到本角色已固定的会话；可先用 role_history sessions 或 search 找到可见来源。'
     }
     if (
       args.parent_session_ids !== undefined &&
       (!Array.isArray(args.parent_session_ids) || !args.parent_session_ids.every(allowed))
     ) {
-      return '不能以其他人格的会话作为历史筛选来源'
+      return '不能以其他角色的会话作为历史筛选来源'
     }
     return
   }
   if (!allowed(args.session_id ?? id)) {
-    return '目标历史不属于本人格的可见会话，或尚未固定人格；未读取。明确交接的内容请使用 persona_history。'
+    return '目标历史不属于本角色的可见会话，或尚未固定角色；未读取。明确交接的内容请使用 role_history。'
   }
 }

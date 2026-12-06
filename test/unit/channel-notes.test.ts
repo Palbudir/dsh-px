@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore, type SessionChannel } from '../../packages/dsh-px-memory/src/persona/store'
+import { MemoryStore, type SessionChannel } from '../../packages/dsh-px-memory/src/role/store'
 import { KnowledgeBank } from '../../packages/dsh-px-memory/src/knowledge/knowledge'
 import { HistoryIndex } from '../../packages/dsh-px-memory/src/history/history'
 import { ChannelNotes } from '../../packages/dsh-px-memory/src/memory/channel-notes'
@@ -40,8 +40,8 @@ function fixture(t: any, provider = 'qq') {
     channel: { ...channel, conversationId: 'private:23007', access: 'owner' },
     locked: true
   })
-  const other = store.createPersona('另一个人格')
-  store.bind('other-persona', { personaId: other.id, channel, locked: true })
+  const other = store.createRole('另一个角色')
+  store.bind('other-role', { roleId: other.id, channel, locked: true })
   const qqSource = messageSource(
     { ...DEFAULT_QQ_SETTINGS, accountId: '12001' },
     'group:34007',
@@ -59,7 +59,7 @@ function fixture(t: any, provider = 'qq') {
           conversationId: 'group:34007',
           actorId: '45009',
           messageId: 'test-731',
-          personaId: store.read().bindings.old.personaId,
+          roleId: store.read().bindings.old.roleId,
           fingerprint: 'a'.repeat(64),
           ingressId: 'b'.repeat(64),
           routeRevision: 1,
@@ -187,13 +187,13 @@ test('native Mnemon conversation notes survive a fresh instance and keep only co
 })
 
 test('peer conversation observations retain advisory provenance across reopen without granting confirmation weight', async (t) => {
-  const f = fixture(t, 'persona-mail')
+  const f = fixture(t, 'role-mail')
   f.events.old[0].data.source = {
-    kind: 'plugin:dsh-px-persona-mail',
+    kind: 'plugin:dsh-px-role-mail',
     version: 1,
     mailId: 'peer-731',
-    senderPersonaId: 'sender',
-    recipientPersonaId: 'default',
+    senderRoleId: 'sender',
+    recipientRoleId: 'default',
     sourceSessionId: 'source',
     sourceSeq: 9,
     conversationId: 'a'.repeat(64)
@@ -204,7 +204,7 @@ test('peer conversation observations retain advisory provenance across reopen wi
     {
       action: 'save',
       topic: '交流偏好',
-      text: '另一个人格曾表示偏好详细说明；这只是交流依据。',
+      text: '另一个角色曾表示偏好详细说明；这只是交流依据。',
       revision: catalog.revision,
       evidence: [{ sessionId: 'old', seq: 0 }]
     },
@@ -234,7 +234,7 @@ test('peer conversation observations retain advisory provenance across reopen wi
   )
 })
 
-test('Feishu notes use native Documents and remain separate from the same IDs on QQ and another persona', async (t) => {
+test('Feishu notes use native Documents and remain separate from the same IDs on QQ and another role', async (t) => {
   const f = fixture(t, 'feishu'),
     before = await f.notes.execute('old', { action: 'catalog' }, signal())
   const saved = await f.notes.execute(
@@ -253,7 +253,7 @@ test('Feishu notes use native Documents and remain separate from the same IDs on
   assert.match(current.note.body!, /FEISHU_NOTE_731/)
   const found = await f.notes.execute('new', { action: 'search', query: 'FEISHU_NOTE_731' }, signal())
   assert.equal(found.notes.length, 1)
-  for (const target of ['other-channel', 'other-persona', 'other-group']) {
+  for (const target of ['other-channel', 'other-role', 'other-group']) {
     assert.equal((await f.notes.execute(target, { action: 'catalog' }, signal())).total, 0, target)
     await assert.rejects(f.notes.execute(target, { action: 'read', id: saved.note.id }, signal()), /不属于/)
   }
@@ -351,7 +351,7 @@ test('unrelated shared documents cannot hide conversation memories and every mat
   assert.equal(
     unaffected.notes.length,
     2,
-    'shared knowledge edits do not change the persona conversation namespace'
+    'shared knowledge edits do not change the role conversation namespace'
   )
   const ownCatalog = await f.notes.execute('old', { action: 'catalog' }, signal())
   await f.notes.execute(
@@ -375,7 +375,7 @@ test('unrelated shared documents cannot hide conversation memories and every mat
   )
 })
 
-test('group and persona boundaries survive crafted IDs and private evidence attempts', async (t) => {
+test('group and role boundaries survive crafted IDs and private evidence attempts', async (t) => {
   const f = fixture(t),
     before = await f.notes.execute('old', { action: 'catalog' }, signal())
   await assert.rejects(
@@ -403,15 +403,15 @@ test('group and persona boundaries survive crafted IDs and private evidence atte
     },
     signal()
   )
-  for (const id of ['other-group', 'other-persona']) {
+  for (const id of ['other-group', 'other-role']) {
     assert.equal((await f.notes.execute(id, { action: 'catalog' }, signal())).total, 0)
     await assert.rejects(f.notes.execute(id, { action: 'read', id: saved.note.id }, signal()), /不属于/)
   }
-  const other = { sessionId: 'other-persona', project: f.root }
+  const other = { sessionId: 'other-role', project: f.root }
   assert.equal((await f.bank.search(other, 'project', '简短')).results.length, 0)
   await assert.rejects(f.bank.read(other, 'project', saved.note.id, true), /不在当前可见范围/)
   await assert.rejects(f.notes.execute('owner', { action: 'catalog' }, signal()), /公共渠道/)
-  assert.equal(f.store.read().personas[0].instructions, '')
+  assert.equal(f.store.read().roles[0].instructions, '')
   assert.equal(f.store.read().bindings.old.channel?.access, 'public')
 })
 
@@ -504,7 +504,7 @@ test(
     )
     const current = await f.notes.execute('new', { action: 'search', query: 'rank-target' }, signal())
     assert.ok(current.notes.every((row: any) => row.id !== ids[0]))
-    const other = await f.notes.execute('other-persona', { action: 'search', query: 'rank-target' }, signal())
+    const other = await f.notes.execute('other-role', { action: 'search', query: 'rank-target' }, signal())
     assert.deepEqual(other.notes, [])
   }
 )
@@ -549,9 +549,9 @@ test('legacy generated notes migrate privately, preserve old IDs, and explicit s
     { action: 'create', title: source.title, content: sharedEnvelope + body },
     global.revision
   )
-  const other = { sessionId: 'other-persona', project: f.root }
+  const other = { sessionId: 'other-role', project: f.root }
   assert.equal((await f.bank.catalog(other, 'project')).documents.length, 0)
-  await assert.rejects(f.bank.read(other, 'project', source.id, true), /人格交流记忆/)
+  await assert.rejects(f.bank.read(other, 'project', source.id, true), /角色交流记忆/)
   assert.equal((await f.bank.read(other, 'global', shared.value.document.id)).document.current, true)
   const imported = await f.notes.execute('new', { action: 'catalog' }, signal())
   assert.equal(imported.total, 1)
@@ -586,7 +586,7 @@ test('legacy generated notes migrate privately, preserve old IDs, and explicit s
     (await f.bank.read(other, 'global', shared.value.document.id, true)).document.body!,
     /LEGACY_PRIVATE_731/
   )
-  await assert.rejects(f.bank.read(other, 'project', source.id, true), /人格交流记忆/)
+  await assert.rejects(f.bank.read(other, 'project', source.id, true), /角色交流记忆/)
   const sharedNow = await f.bank.catalog(other, 'global')
   const editedShared = await f.bank.write({ ...other, actor: 'human' }, 'global', {
     key: source.title,
@@ -600,7 +600,7 @@ test('legacy generated notes migrate privately, preserve old IDs, and explicit s
   )
 })
 
-test('canceled or disabled note operations do not write; remembered instructions never mutate persona configuration', async (t) => {
+test('canceled or disabled note operations do not write; remembered instructions never mutate role configuration', async (t) => {
   const f = fixture(t),
     before = await f.notes.execute('old', { action: 'catalog' }, signal())
   const canceled = new AbortController()

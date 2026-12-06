@@ -3,7 +3,7 @@ import { controlStyle } from '../../../shared/ui'
 import { RequestError, requestJson } from '../../../shared/client-http'
 import { DEFAULT_QQ_SETTINGS, type QqSettings } from './policy'
 import { AttentionPanel } from './attention-panel'
-import { PersonaRoutingPanel } from './persona-routing-panel'
+import { RoleRoutingPanel } from './role-routing-panel'
 import {
   QQ_ENDPOINT,
   postQq,
@@ -24,7 +24,7 @@ export function QqSettingsPanel(): unknown {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [personaName, setPersonaName] = useState('')
+  const [roleName, setRoleName] = useState('')
   const [catalog, setCatalog] = useState<QqModelCatalog | null>(null)
   const [catalogBusy, setCatalogBusy] = useState(false)
   const [catalogError, setCatalogError] = useState('')
@@ -166,19 +166,19 @@ export function QqSettingsPanel(): unknown {
     }
   }
 
-  async function createPersona(): Promise<void> {
-    setFeedbackAt('persona')
+  async function createRole(): Promise<void> {
+    setFeedbackAt('role')
     setBusy(true)
     setError('')
     try {
-      const persona = await postQq<{ id: string; name: string }>({
-        action: 'create-persona',
-        name: personaName
+      const role = await postQq<{ id: string; name: string }>({
+        action: 'create-role',
+        name: roleName
       })
       setView(await requestJson<QqSnapshot>(QQ_ENDPOINT))
-      change('personaId', persona.id)
-      setPersonaName('')
-      setMessage('人格已创建并选中，请保存 QQ 设置。人格私有记忆在“记忆与知识”中管理。')
+      change('roleId', role.id)
+      setRoleName('')
+      setMessage('角色已创建并选中，请保存 QQ 设置。角色私有记忆在“记忆与知识”中管理。')
     } catch (err) {
       setError(err instanceof Error ? err.message : '创建未完成')
     } finally {
@@ -237,7 +237,7 @@ export function QqSettingsPanel(): unknown {
     <div style={{ minWidth: 0, overflowWrap: 'anywhere', paddingBottom: 24 }}>
       <h3 style={{ marginTop: 0 }}>QQ 账号</h3>
       <p style={{ lineHeight: 1.7, opacity: 0.75 }}>
-        使用普通 QQ 账号，按固定人格交流。消息模式决定关注哪些聊天；只有授权成员能安排本机任务或访问私有资料。
+        使用普通 QQ 账号，按固定角色交流。消息模式决定关注哪些聊天；只有授权成员能安排本机任务或访问私有资料。
       </p>
       <section className="px-card" aria-label="QQ 连接状态">
         <strong>{statusHeading()}</strong>
@@ -287,14 +287,14 @@ export function QqSettingsPanel(): unknown {
         <AttentionPanel key={view.settings.accountId} value={view.attention} refresh={setView} />
       )}
       {view?.attention && view.routing && (
-        <PersonaRoutingPanel
+        <RoleRoutingPanel
           key={view.settings.accountId}
           accountId={view.settings.accountId}
           available={view.routing.available}
           revision={view.routing.state?.revision ?? 0}
           chats={view.attention.inbox.items}
           nextOffset={view.attention.inbox.nextOffset}
-          personas={view.personas}
+          roles={view.roles}
           refresh={setView}
         />
       )}
@@ -317,7 +317,7 @@ export function QqSettingsPanel(): unknown {
         secret={secret}
         dirty={dirty}
         busy={busy}
-        personaName={personaName}
+        roleName={roleName}
         catalog={catalog}
         catalogBusy={catalogBusy}
         catalogError={catalogError}
@@ -330,8 +330,8 @@ export function QqSettingsPanel(): unknown {
           setSecret(value)
           setDirty(true)
         }}
-        onPersonaNameChange={setPersonaName}
-        onCreatePersona={createPersona}
+        onRoleNameChange={setRoleName}
+        onCreateRole={createRole}
         onLoadModels={loadModels}
         onSave={save}
         onReload={reload}

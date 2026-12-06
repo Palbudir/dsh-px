@@ -4,16 +4,16 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { MemoryStore } from '../../packages/dsh-px-memory/src/persona/store'
-import { createHubSession } from '../../packages/dsh-px-memory/src/persona/persona-hub'
-import { createPersonaSession } from '../../packages/dsh-px-memory/src/persona/continuation'
+import { MemoryStore } from '../../packages/dsh-px-memory/src/role/store'
+import { createHubSession } from '../../packages/dsh-px-memory/src/role/role-hub'
+import { createRoleSession } from '../../packages/dsh-px-memory/src/role/continuation'
 import { catalogueCreatedSession } from '../../packages/dsh-px-memory/src/client/created-session-client'
 
 function fixture(t: any) {
   const dir = mkdtempSync(join(tmpdir(), 'px-owned-create-')),
     file = join(dir, 'memory.json'),
     store = new MemoryStore(file),
-    persona = store.createPersona('A'),
+    role = store.createRole('A'),
     native = new Map<string, any>()
   t.after(() => {
     assert.ok(resolve(dir).startsWith(resolve(tmpdir()) + sep))
@@ -67,7 +67,7 @@ function fixture(t: any) {
     dir,
     file,
     store,
-    persona,
+    role,
     native,
     workspace,
     host,
@@ -85,7 +85,7 @@ function fixture(t: any) {
 
 test('a cold retry repairs native attachment even when runtime assembly cleared pending; acknowledged retry is read-only', async (t) => {
   const f = fixture(t),
-    args = { requestId: randomUUID(), workspaceId: 'workspace', personaId: f.persona.id },
+    args = { requestId: randomUUID(), workspaceId: 'workspace', roleId: f.role.id },
     id = 'session-' + args.requestId
   f.failAttach = true
   await assert.rejects(createHubSession(f.host, f.store, args), /attachment failed/)
@@ -108,7 +108,7 @@ test('native ids already belonging to unbound history cannot be claimed, and unk
   const f = fixture(t),
     requestId = randomUUID(),
     id = 'session-' + requestId,
-    args = { requestId, workspaceId: 'workspace', personaId: f.persona.id }
+    args = { requestId, workspaceId: 'workspace', roleId: f.role.id }
   f.native.set(id, { meta: { cwd: f.dir }, events: [{ type: 'user/message', data: 'legacy' }] })
   const before = f.store.read()
   await assert.rejects(createHubSession(f.host, f.store, args), /已有原生会话/)
@@ -123,13 +123,13 @@ test('continuation retries after work has started return the same identity witho
   f.store.bind('source', { locked: true })
   f.native.set('source', { meta: { id: 'source', cwd: f.dir, agentPreset: 'standard' }, events: [] })
   f.workspace.sessionIds.push('source')
-  const args = { requestId: randomUUID(), personaId: f.persona.id, handoff: false }
-  const first = await createPersonaSession(f.host, f.store, 'source', args)
+  const args = { requestId: randomUUID(), roleId: f.role.id, handoff: false }
+  const first = await createRoleSession(f.host, f.store, 'source', args)
   f.native.get(first).events.push({ type: 'turn/start', data: { turn: 1 } })
   const revision = f.store.read().revision
   const [a, b] = await Promise.all([
-    createPersonaSession(f.host, f.store, 'source', args),
-    createPersonaSession(f.host, f.store, 'source', args)
+    createRoleSession(f.host, f.store, 'source', args),
+    createRoleSession(f.host, f.store, 'source', args)
   ])
   assert.equal(a, first)
   assert.equal(b, first)
@@ -141,7 +141,7 @@ test('continuation retries after work has started return the same identity witho
 
 test('completed native deletion is not silently recreated; malformed creation metadata fails closed', async (t) => {
   const f = fixture(t),
-    args = { requestId: randomUUID(), workspaceId: 'workspace', personaId: f.persona.id }
+    args = { requestId: randomUUID(), workspaceId: 'workspace', roleId: f.role.id }
   const id = await createHubSession(f.host, f.store, args)
   f.native.delete(id)
   await assert.rejects(createHubSession(f.host, f.store, args), /原会话已不存在/)
@@ -159,7 +159,7 @@ test('successful custom create responses use native client catalog bookkeeping w
   let called = 0
   await catalogueCreatedSession(
     {
-      pxPersonaTransportVersion: 1,
+      pxRoleTransportVersion: 1,
       create: async (_opts: unknown, transport: any) => {
         called++
         assert.deepEqual(await transport(), { ok: true, value: { sessionId: 'existing-created-id' } })

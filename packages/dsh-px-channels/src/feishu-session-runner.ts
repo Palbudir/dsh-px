@@ -41,8 +41,8 @@ export interface FeishuAgentHandle {
 export interface FeishuMemoryService {
   inspect(
     sessionId?: string
-  ): { binding?: { pending?: boolean; personaId: string; channel?: SessionChannel } } | undefined
-  bind(sessionId: string, personaId: string, channel: SessionChannel): void
+  ): { binding?: { pending?: boolean; roleId: string; channel?: SessionChannel } } | undefined
+  bind(sessionId: string, roleId: string, channel: SessionChannel): void
   conversationNotes(sessionId: string, args: unknown, signal: AbortSignal): Promise<unknown>
   sharedKnowledge(sessionId: string, cwd: string | undefined, args: unknown): Promise<unknown>
 }
@@ -157,7 +157,7 @@ export async function openFeishuSession(
   if (
     existing &&
     (!binding ||
-      binding.personaId !== row.recipient.personaId ||
+      binding.roleId !== row.recipient.roleId ||
       JSON.stringify(binding.channel) !== JSON.stringify(channel) ||
       feishuPathKey(existing.meta.cwd ?? '') !== feishuPathKey(cwd))
   ) {
@@ -166,7 +166,7 @@ export async function openFeishuSession(
   if (binding && !binding.pending && !existing) {
     throw new ChannelError('原生会话已不存在，需要明确新建接续会话', 409)
   }
-  memory.bind(id, row.recipient.personaId, channel)
+  memory.bind(id, row.recipient.roleId, channel)
   mkdirSync(cwd, { recursive: true })
   const route = svc<{ currentSelection(): ModelSelection | undefined }>(
     'agentDefaultModel'
@@ -207,7 +207,7 @@ export async function openFeishuSession(
     signal.throwIfAborted()
     throw new ChannelError('渠道已停止', 409)
   }
-  memory.bind(id, row.recipient.personaId, channel)
+  memory.bind(id, row.recipient.roleId, channel)
   const sessions = svc<SessionStore>('sessions')
   if (!(await sessions.flush(handle.agent.session))) {
     throw new ChannelError('原生会话未持久保存', 503)
@@ -275,7 +275,7 @@ export function buildFeishuStatus(deps: {
     pending: deps.inbox.pending(20).map((row) => ({
       id: row.id,
       conversationId: row.event.conversationId,
-      personaId: row.recipient.personaId,
+      roleId: row.recipient.roleId,
       preview: row.event.text.slice(0, 160)
     })),
     failures: [...deps.failures].map(([id, error]) => ({ id, error })),
@@ -288,7 +288,7 @@ export function buildFeishuStatus(deps: {
       cursor: row.cursor,
       preview: row.preview,
       conversationId: row.receipt.source.conversationId,
-      personaId: row.receipt.recipient.personaId,
+      roleId: row.receipt.recipient.roleId,
       retiredRoute:
         JSON.stringify(channelRoute(deps.current() ?? deps.account, row.receipt.source.conversationId)) !==
         JSON.stringify(row.receipt.recipient),

@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 
 const startMarker = '\ufdd0'
 const endMarker = '\ufdd1'

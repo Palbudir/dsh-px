@@ -4,7 +4,7 @@ import {
   experienceWindow,
   redactExperienceText
 } from '../../packages/dsh-px-memory/src/skills/experience-context'
-import { inspectMemorySession } from '../../packages/dsh-px-memory/src/persona/session-context'
+import { inspectMemorySession } from '../../packages/dsh-px-memory/src/role/session-context'
 import { experienceRunView } from '../../packages/dsh-px-memory/src/skills/experience-run-state'
 import {
   experienceModel,
@@ -59,7 +59,7 @@ test('long single-turn experience keeps its user requirement and excludes privat
     seq: 204,
     time: 204,
     type: 'tool/call',
-    data: { callId: 'private', name: 'persona_memory', arguments: '{}' }
+    data: { callId: 'private', name: 'role_memory', arguments: '{}' }
   })
   events.push({
     seq: 205,

@@ -9,7 +9,7 @@ import type {
   SkillDraft,
   SkillSuggestion
 } from 'dsh-mnemon-source-skills/contracts'
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 import { experienceRunView } from './experience-run-state'
 
 export interface ReviewSuggestionOutput {

@@ -34,13 +34,13 @@ export function resolveFeishuOrigin(
     'pxChannels'
   )
   const resources = svc<
-    { allowsChannel(personaId: string, provider: string, accountId: string): boolean } | undefined
-  >('pxPersonaResources')
+    { allowsChannel(roleId: string, provider: string, accountId: string): boolean } | undefined
+  >('pxRoleResources')
   if (
     pxChannels?.routeAvailable?.(deps.account.accountId, binding.channel!.conversationId) === false ||
-    resources?.allowsChannel(binding.personaId, 'feishu', deps.account.accountId) !== true
+    resources?.allowsChannel(binding.roleId, 'feishu', deps.account.accountId) !== true
   ) {
-    throw new ChannelError('此聊天正在更改路由或人格未获账号使用权', 403)
+    throw new ChannelError('此聊天正在更改路由或角色未获账号使用权', 403)
   }
   const events: Array<{ type: string; data: FeishuPendingMessage }> = [
     ...(agent.session.snapshotEvents() as unknown as Array<{ type: string; data: FeishuPendingMessage }>),

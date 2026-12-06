@@ -4,17 +4,14 @@ import { MemoryPanel } from './client/memory-panel'
 import { registerMemoryWorkspace, type MemoryWorkspaceHost } from './client/memory-workspace'
 import { registerMnemonKnowledgePage, type MnemonPageHost } from './client/mnemon-page'
 import { registerMnemonSkillNavigation } from './client/mnemon-skill-navigation'
-import {
-  registerPersonaNavigationClient,
-  type PersonaNavigationHost
-} from './client/persona-navigation-client'
+import { registerRoleNavigationClient, type RoleNavigationHost } from './client/role-navigation-client'
 
 export { MemoryPanel } from './client/memory-panel'
 
 export const inject: string[] = []
 
 type MemoryClientHost = Omit<
-  NativeSidebarHost & MemoryWorkspaceHost & MnemonPageHost & PersonaNavigationHost,
+  NativeSidebarHost & MemoryWorkspaceHost & MnemonPageHost & RoleNavigationHost,
   'slots' | 'effect'
 > & {
   slots: {
@@ -38,7 +35,7 @@ export function apply(ctx: MemoryClientContext): void {
   installUiStyles(ctx)
   ctx.inject(['slots', 'layout', 'sessions', 'uiWorkspace', 'sidebarRight', 'sidebarRightTabs'], (host) =>
     host.effect(() => {
-      const personaNavigation = registerPersonaNavigationClient(host)
+      const roleNavigation = registerRoleNavigationClient(host)
       const workspace = registerMemoryWorkspace(host, MemoryPanel)
       const nativePage = registerMnemonKnowledgePage(host, workspace.open)
       const skillNavigation = registerMnemonSkillNavigation(host, workspace.openSkill)
@@ -49,13 +46,13 @@ export function apply(ctx: MemoryClientContext): void {
         component: ({ scope }) => (
           <div className="px-ui" style={{ padding: 16 }}>
             <h3>记忆与知识</h3>
-            <p>人格约定、历史检索、知识与 Skills 在同一个页面管理。</p>
+            <p>角色约定、历史检索、知识与 Skills 在同一个页面管理。</p>
             <button onClick={() => workspace.open(scope.sessionId)}>打开记忆与知识</button>
           </div>
         )
       })
       return () => {
-        personaNavigation()
+        roleNavigation()
         sidebar()
         nativePage()
         skillNavigation()

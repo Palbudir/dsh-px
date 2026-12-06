@@ -13,7 +13,7 @@ import Jobs from '@deepseek-ai/dsh-jobs-local'
 import BasicCompactionEngine from '@deepseek-ai/dsh-compaction-basic'
 import { createUserMessage, createAssistantMessage } from '@deepseek-ai/dsh-llm'
 import { z } from 'zod'
-import { MemoryStore } from '../../packages/dsh-px-memory/src/persona/store'
+import { MemoryStore } from '../../packages/dsh-px-memory/src/role/store'
 import { HistoryIndex } from '../../packages/dsh-px-memory/src/history/history'
 import { KnowledgeBank } from '../../packages/dsh-px-memory/src/knowledge/knowledge'
 import { SegmentRuntime } from '../../packages/dsh-px-memory/src/segments/segment-runtime'
@@ -317,11 +317,11 @@ test(
     assert.ok(!a.session.surface.nodes.includes(a.first.seq))
     assert.equal(f.runtime.snapshot('a').cost.usage.inputTokens, 9000)
     const caller = { sessionId: 'a', project: f.root, actor: 'human' as const }
-    assert.equal((await f.bank.search(caller, 'persona-project', 'MEMORY_CANDIDATE_731')).results.length, 0)
+    assert.equal((await f.bank.search(caller, 'role-project', 'MEMORY_CANDIDATE_731')).results.length, 0)
     const adopted = await f.runtime.decideMemory('a', row.id, 0, 'accept', f.root)
     assert.equal(adopted.status, 'accepted')
     assert.deepEqual(await f.runtime.decideMemory('a', row.id, 0, 'accept', f.root), adopted)
-    const found = await f.bank.search(caller, 'persona-project', 'MEMORY_CANDIDATE_731')
+    const found = await f.bank.search(caller, 'role-project', 'MEMORY_CANDIDATE_731')
     assert.equal(found.results.length, 1)
     assert.equal(found.results[0].events[0].seq, a.first.seq)
   }
@@ -407,11 +407,11 @@ test('a lost adoption receipt reports the native save and retry cannot overwrite
     return true
   })
   const caller = { sessionId: 'receipt', project: f.root, actor: 'human' as const },
-    saved = await f.bank.catalog(caller, 'persona-project')
+    saved = await f.bank.catalog(caller, 'role-project')
   assert.equal(saved.documents.length, 1)
   assert.equal(f.runtime.store.get(row.id)?.memoryDecisions, undefined)
   await assert.rejects(f.runtime.decideMemory('receipt', row.id, 0, 'accept', f.root), /已经变化/)
-  assert.deepEqual(await f.bank.catalog(caller, 'persona-project'), saved)
+  assert.deepEqual(await f.bank.catalog(caller, 'role-project'), saved)
 })
 
 test('an uncertain native write never claims that knowledge was not saved', async (t) => {
@@ -429,7 +429,7 @@ test('an uncertain native write never claims that knowledge was not saved', asyn
   })
   f.bank.write = write
   assert.equal(
-    (await f.bank.catalog({ sessionId: 'uncertain', project: f.root, actor: 'human' }, 'persona-project'))
+    (await f.bank.catalog({ sessionId: 'uncertain', project: f.root, actor: 'human' }, 'role-project'))
       .documents.length,
     1
   )
@@ -495,10 +495,10 @@ test(
       caller = { sessionId: 'correction', project: f.root, actor: 'human' as const }
     await f.runtime.boundary(a.agent, new AbortController().signal)
     await until(() => f.pending.length === 1, 'started')
-    await f.bank.write(caller, 'persona-project', {
+    await f.bank.write(caller, 'role-project', {
       key: '稳定约定',
       body: 'USER_CORRECTION_642',
-      revision: (await f.bank.catalog(caller, 'persona-project')).revision
+      revision: (await f.bank.catalog(caller, 'role-project')).revision
     })
     const incoming = a.session.append(
       'user/message',
@@ -516,7 +516,7 @@ test(
     await assert.rejects(f.runtime.decideMemory('correction', row.id, 0, 'accept', f.root), /已经变化/)
     assert.ok(a.session.surface.nodes.includes(incoming.seq))
     assert.match(
-      (await f.bank.search(caller, 'persona-project', 'USER_CORRECTION_642')).results[0].body!,
+      (await f.bank.search(caller, 'role-project', 'USER_CORRECTION_642')).results[0].body!,
       /USER_CORRECTION/
     )
   }

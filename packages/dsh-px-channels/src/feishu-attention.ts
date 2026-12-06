@@ -7,7 +7,7 @@ import { ChannelError, channelRoute, type ChannelAccount } from './channel-setti
 type Notice = ReturnType<ChannelInbox['notices']>[number]
 type Lease = {
   chatId: string
-  personaId: string
+  roleId: string
   routeRevision: number
   until: number
   quiet: boolean
@@ -18,7 +18,7 @@ export class FeishuAttention {
   readonly observer: ChannelAttentionObserver<Notice>
   private readonly leases = new Map<string, Lease>()
   private settingsSignature: string
-  private analysisPersona?: string
+  private analysisRole?: string
   private closed = false
   constructor(
     private readonly host: any,
@@ -34,14 +34,14 @@ export class FeishuAttention {
       candidates: () => this.candidates(),
       attempted: (rows) => this.inbox.noticeAttempt(rows),
       work: (rows, signal, started) => {
-        this.analysisPersona = rows[0].recipient.personaId
+        this.analysisRole = rows[0].recipient.roleId
         const c = this.current()!
         return analyzeChannelNotices(
           this.host,
           {
             provider: 'feishu',
             label: '飞书',
-            personaId: rows[0].recipient.personaId,
+            roleId: rows[0].recipient.roleId,
             workspace: c.workspace,
             attention: c.attention
           },
@@ -72,7 +72,7 @@ export class FeishuAttention {
       if (
         !route ||
         lease.until <= Date.now() ||
-        route.personaId !== lease.personaId ||
+        route.roleId !== lease.roleId ||
         route.routeRevision !== lease.routeRevision
       )
         this.leases.delete(chat)
@@ -105,11 +105,11 @@ export class FeishuAttention {
       return []
     return this.eligible(false)
   }
-  private eligible(includeAttempted: boolean, personaId?: string): Notice[] {
+  private eligible(includeAttempted: boolean, roleId?: string): Notice[] {
     const attention = this.effective()
     let cursor = 0
     for (;;) {
-      const batch = this.inbox.notices(500, includeAttempted, { afterSeq: cursor, personaId })
+      const batch = this.inbox.notices(500, includeAttempted, { afterSeq: cursor, roleId })
       const rows = batch.filter((row) => {
         if (!this.allowed(row)) return false
         const choice = decideChannelAttention(attention, {
@@ -123,8 +123,8 @@ export class FeishuAttention {
           (attention.mode === 'normal' ? choice.reason !== 'muted' : choice.notify)
         )
       })
-      const persona = personaId ?? rows[0]?.recipient.personaId
-      if (rows.length) return rows.filter((row) => row.recipient.personaId === persona).slice(0, 8)
+      const role = roleId ?? rows[0]?.recipient.roleId
+      if (rows.length) return rows.filter((row) => row.recipient.roleId === role).slice(0, 8)
       if (batch.length < 500) return []
       cursor = batch.at(-1)!.firstSeq
     }
@@ -163,16 +163,16 @@ export class FeishuAttention {
   schedule() {
     this.observer.schedule()
   }
-  status(personaId?: string) {
+  status(roleId?: string) {
     const notices =
       !this.closed && this.active()
         ? this.inbox
-            .notices(100, true, { personaId })
-            .filter((row) => this.allowed(row) && (!personaId || row.recipient.personaId === personaId))
+            .notices(100, true, { roleId })
+            .filter((row) => this.allowed(row) && (!roleId || row.recipient.roleId === roleId))
         : []
-    const temporary = this.liveLeases().filter((row) => !personaId || row.personaId === personaId)
+    const temporary = this.liveLeases().filter((row) => !roleId || row.roleId === roleId)
     const observer: ReturnType<ChannelAttentionObserver<Notice>['snapshot']> =
-      !personaId || personaId === this.analysisPersona ? this.observer.snapshot() : { phase: 'idle' }
+      !roleId || roleId === this.analysisRole ? this.observer.snapshot() : { phase: 'idle' }
     return {
       enabled: this.current()?.attention.allowAgentChanges === true,
       mode: this.current()?.attention.mode,
@@ -181,33 +181,33 @@ export class FeishuAttention {
       notices
     }
   }
-  previews(personaId: string) {
+  previews(roleId: string) {
     if (this.closed || !this.active()) return []
-    return this.eligible(true, personaId)
+    return this.eligible(true, roleId)
   }
-  action(personaId: string, args: any) {
+  action(roleId: string, args: any) {
     if (this.closed || !this.active()) throw new ChannelError('渠道接收未运行', 409)
-    if (args.action === 'status') return this.status(personaId)
+    if (args.action === 'status') return this.status(roleId)
     if (this.current()?.attention.allowAgentChanges !== true)
-      throw new ChannelError('尚未允许人格调整通知关注，请在账号设置中开启', 403)
+      throw new ChannelError('尚未允许角色调整通知关注，请在账号设置中开启', 403)
     if (args.action === 'restore') {
-      if (this.analysisPersona === personaId) this.observer.cancel('changed')
-      for (const [id, lease] of this.leases) if (lease.personaId === personaId) this.leases.delete(id)
+      if (this.analysisRole === roleId) this.observer.cancel('changed')
+      for (const [id, lease] of this.leases) if (lease.roleId === roleId) this.leases.delete(id)
       this.dispatch()
       this.observer.schedule()
-      return this.status(personaId)
+      return this.status(roleId)
     }
     if (!['open', 'quiet'].includes(args.action)) throw new ChannelError('注意力操作无效')
     const row = this.inbox
-      .notices(500, true, { personaId, chatId: args.chatId })
-      .find((row) => row.chatId === args.chatId && row.recipient.personaId === personaId && this.allowed(row))
-    if (!row) throw new ChannelError('此聊天没有属于本人格的当前待处理消息', 403)
+      .notices(500, true, { roleId, chatId: args.chatId })
+      .find((row) => row.chatId === args.chatId && row.recipient.roleId === roleId && this.allowed(row))
+    if (!row) throw new ChannelError('此聊天没有属于本角色的当前待处理消息', 403)
     if (args.action === 'quiet' && row.kind !== 'group') throw new ChannelError('只能临时关闭普通群提醒')
-    if (this.analysisPersona === personaId) this.observer.cancel('changed')
+    if (this.analysisRole === roleId) this.observer.cancel('changed')
     this.adjust(row, args.action === 'quiet', args.minutes ?? 10, args.reason)
     this.dispatch()
     this.observer.schedule()
-    return this.status(personaId)
+    return this.status(roleId)
   }
   retry() {
     this.inbox.retryNotices()

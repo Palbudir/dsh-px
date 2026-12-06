@@ -6,8 +6,8 @@ import {
   type MemoryStore,
   type MemoryEntry,
   type MemoryProvenance,
-  type Persona
-} from '../persona/store'
+  type Role
+} from '../role/store'
 import {
   MemoryFeedback,
   feedbackHash,
@@ -63,24 +63,24 @@ export class HotMemory {
   private identity(caller: HotMemoryCaller) {
     const state = this.store.read()
     const binding = state.bindings[caller.sessionId]
-    const persona = state.personas.find((p) => p.id === binding?.personaId)
+    const role = state.roles.find((p) => p.id === binding?.roleId)
     if (
       !binding ||
       binding.pending ||
       binding.purpose ||
       isInternalSession(caller.sessionId) ||
       publicSession(binding) ||
-      !persona
+      !role
     ) {
-      throw new MemoryError('此会话不能访问人格私有约定', 403)
+      throw new MemoryError('此会话不能访问角色私有约定', 403)
     }
-    return { state, persona }
+    return { state, role }
   }
 
-  private target(personaId: string, entry: MemoryEntry): string {
+  private target(roleId: string, entry: MemoryEntry): string {
     return feedbackHash([
       'hot-memory',
-      personaId,
+      roleId,
       entry.id,
       entry.entryRevision ?? 1,
       entry.text,
@@ -89,19 +89,19 @@ export class HotMemory {
     ])
   }
 
-  project(persona: Persona, actor: 'human' | 'model', currentOnly = false): Persona {
-    const live = this.store.read().personas.find((p) => p.id === persona.id)
-    if (currentOnly && (!live || !live.memoryEnabled || live.archived || !persona.memoryEnabled)) {
-      return { ...persona, memoryEnabled: false, memories: [] }
+  project(role: Role, actor: 'human' | 'model', currentOnly = false): Role {
+    const live = this.store.read().roles.find((p) => p.id === role.id)
+    if (currentOnly && (!live || !live.memoryEnabled || live.archived || !role.memoryEnabled)) {
+      return { ...role, memoryEnabled: false, memories: [] }
     }
-    const memories = persona.memories
+    const memories = role.memories
       .filter(
         (entry) =>
           !currentOnly ||
-          live?.memories.some((now) => this.target(persona.id, now) === this.target(persona.id, entry))
+          live?.memories.some((now) => this.target(role.id, now) === this.target(role.id, entry))
       )
       .map((entry) => {
-        const feedback = this.feedback.view(this.target(persona.id, entry))
+        const feedback = this.feedback.view(this.target(role.id, entry))
         return {
           ...entry,
           entryRevision: entry.entryRevision ?? 1,
@@ -117,16 +117,16 @@ export class HotMemory {
         b.updatedAt.localeCompare(a.updatedAt) ||
         a.id.localeCompare(b.id)
     )
-    return { ...persona, memories }
+    return { ...role, memories }
   }
 
   private entry(caller: HotMemoryCaller, id: string) {
-    const { state, persona } = this.identity(caller)
-    const entry = persona.memories.find((row) => row.id === validId(id))
+    const { state, role } = this.identity(caller)
+    const entry = role.memories.find((row) => row.id === validId(id))
     if (!entry || (entry.project !== null && entry.project !== caller.project)) {
-      throw new MemoryError('条目不属于当前人格与项目的可见约定', 403)
+      throw new MemoryError('条目不属于当前角色与项目的可见约定', 403)
     }
-    return { state, persona, entry, target: this.target(persona.id, entry) }
+    return { state, role, entry, target: this.target(role.id, entry) }
   }
 
   async judge(
@@ -135,8 +135,8 @@ export class HotMemory {
     signal?: AbortSignal
   ) {
     const before = this.entry(caller, input.id)
-    if (before.persona.archived || (caller.actor === 'model' && !before.persona.memoryEnabled)) {
-      throw new MemoryError('此人格的记忆已关闭或归档', 409)
+    if (before.role.archived || (caller.actor === 'model' && !before.role.memoryEnabled)) {
+      throw new MemoryError('此角色的记忆已关闭或归档', 409)
     }
     if (input.entryRevision !== (before.entry.entryRevision ?? 1)) {
       throw new MemoryError('约定已被修改，请重新读取后反馈', 409)
@@ -150,9 +150,9 @@ export class HotMemory {
     const now = this.entry(caller, input.id)
     if (
       before.target !== now.target ||
-      before.persona.id !== now.persona.id ||
-      now.persona.archived ||
-      (caller.actor === 'model' && !now.persona.memoryEnabled)
+      before.role.id !== now.role.id ||
+      now.role.archived ||
+      (caller.actor === 'model' && !now.role.memoryEnabled)
     ) {
       throw new MemoryError('约定或权限已变化，未采纳迟到反馈', 409)
     }
@@ -203,8 +203,8 @@ export class HotMemory {
     }
     signal?.throwIfAborted()
     const now = this.identity(caller)
-    if (now.persona.id !== before.persona.id) {
-      throw new MemoryError('保存期间人格已变化，未写入', 409)
+    if (now.role.id !== before.role.id) {
+      throw new MemoryError('保存期间角色已变化，未写入', 409)
     }
     const payload = {
       ...(input && typeof input === 'object' ? (input as Record<string, unknown>) : {}),

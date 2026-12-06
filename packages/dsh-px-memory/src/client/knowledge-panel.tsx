@@ -31,16 +31,16 @@ function errorMessage(error: unknown): string {
 
 export function KnowledgePanel({
   sessionId,
-  personaId,
+  roleId,
   project,
   skillRequest
 }: {
   sessionId: string
-  personaId: string
+  roleId: string
   project: string | null
   skillRequest?: SkillPageRequest
 }): unknown {
-  const draft = useMemo(() => acquireKnowledgeDraft(sessionId, personaId, project), [sessionId, personaId])
+  const draft = useMemo(() => acquireKnowledgeDraft(sessionId, roleId, project), [sessionId, roleId])
   const saved = draft?.getSnapshot() ?? createInitialKnowledgeDraft(project)
   const [scope, setScope] = useState(saved.scope)
   const [catalog, setCatalog] = useState<KnowledgeCatalog | null>(null)
@@ -379,7 +379,7 @@ export function KnowledgePanel({
       ) : (
         <SkillsTabPanel
           sessionId={sessionId}
-          personaId={personaId}
+          roleId={roleId}
           project={project}
           busy={busy}
           editing={editing}

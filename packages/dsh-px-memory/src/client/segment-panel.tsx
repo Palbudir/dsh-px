@@ -244,10 +244,10 @@ export function SegmentPanel({ url, visible }: { url: string; visible: boolean }
                 <p>
                   从本段整理的记忆建议：
                   {row.memoryTarget?.conversation
-                    ? '保存到此人格的本聊天记忆'
-                    : row.memoryTarget?.scope === 'persona-project'
-                      ? '保存到“此人格在本项目”的知识'
-                      : '保存到此人格的通用知识'}
+                    ? '保存到此角色的本聊天记忆'
+                    : row.memoryTarget?.scope === 'role-project'
+                      ? '保存到“此角色在本项目”的知识'
+                      : '保存到此角色的通用知识'}
                   。同主题会更新现行正文。
                 </p>
               )}

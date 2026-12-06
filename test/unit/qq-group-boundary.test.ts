@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore } from '../../packages/dsh-px-memory/src/persona/store'
+import { MemoryStore } from '../../packages/dsh-px-memory/src/role/store'
 import { KnowledgeBank } from '../../packages/dsh-px-memory/src/knowledge/knowledge'
 import { QqSessionPolicy } from '../../packages/dsh-px-channels/src/qq/session-policy'
 import { DEFAULT_QQ_SETTINGS, channelFor } from '../../packages/dsh-px-channels/src/qq/policy'
 import { installGroupTaskAudience } from '../../packages/dsh-px-channels/src/qq/group-tasks'
 import { QqGroupTasks } from '../../packages/dsh-px-channels/src/qq/group-tasks'
 import { registerSharedQqKnowledge } from '../../packages/dsh-px-channels/src/qq/public-agent'
-import { createPersonaSession } from '../../packages/dsh-px-memory/src/persona/continuation'
+import { createRoleSession } from '../../packages/dsh-px-memory/src/role/continuation'
 import { randomUUID } from 'node:crypto'
 import { publicInputBoundary } from '../../packages/dsh-px-channels/src/qq/public-input'
 
@@ -21,23 +21,23 @@ test('group task authorization is separate from private memory and stays bound a
     rmSync(dir, { recursive: true, force: true })
   })
   const store = new MemoryStore(join(dir, 'memory.json'))
-  const persona = store.createPersona('private identity')
-  store.bind('owner', { personaId: persona.id })
-  store.action(store.read().revision, { type: 'save', scope: 'persona', text: 'PRIVATE_093' }, 'owner', dir)
+  const role = store.createRole('private identity')
+  store.bind('owner', { roleId: role.id })
+  store.action(store.read().revision, { type: 'save', scope: 'role', text: 'PRIVATE_093' }, 'owner', dir)
   const settings = {
     ...DEFAULT_QQ_SETTINGS,
     accountId: '12001',
     authorizedUsers: ['23007'],
     workspace: dir,
-    personaId: persona.id
+    roleId: role.id
   }
   const channel = {
     ...channelFor(settings, 'group:34007'),
     task: { requesterId: '23007', rootSessionId: 'task-root' }
   }
-  store.bind('task-root', { personaId: persona.id, channel, locked: true })
+  store.bind('task-root', { roleId: role.id, channel, locked: true })
   store.bind('task-child', { parent: 'task-root' })
-  store.bind('guest', { personaId: persona.id, channel: channelFor(settings, 'group:34007') })
+  store.bind('guest', { roleId: role.id, channel: channelFor(settings, 'group:34007') })
   const bank = new KnowledgeBank(join(dir, 'knowledge'), store)
   const memory = { version: 1, inspect: (id: string) => ({ binding: store.read().bindings[id] }) }
   const policy = new QqSessionPolicy(
@@ -54,13 +54,13 @@ test('group task authorization is separate from private memory and stays bound a
     assert.equal(policy.isManagedWorkspace(join(dir, 'arbitrary-project')), false)
     assert.equal(policy.canRunGroupTask('task-root'), true)
     assert.equal(policy.canRunGroupTask('task-child'), true)
-    assert.equal(JSON.stringify(store.persona(store.read(), 'task-child')).includes('PRIVATE_093'), false)
+    assert.equal(JSON.stringify(store.role(store.read(), 'task-child')).includes('PRIVATE_093'), false)
     const caller = { sessionId: 'task-child', project: join(dir, 'different-private-project') }
     assert.equal(
       bank.namespace(caller, 'project').project,
       process.platform === 'win32' ? resolve(channel.workspace!).toLowerCase() : resolve(channel.workspace!)
     )
-    assert.throws(() => bank.namespace(caller, 'persona'), /私有/)
+    assert.throws(() => bank.namespace(caller, 'role'), /私有/)
     const exec = { agent: { session: { id: 'task-child' } }, signal: new AbortController().signal }
     await policy.runTool(exec, async () => {
       policy.beforeConnectionCall('send_msg', { group_id: 34007 })
@@ -105,7 +105,7 @@ test('group prompt keeps native tools but removes unrelated channel and scheduli
       publicInstructions: 'Public',
       task: { requesterId: '23007', rootSessionId: 'root' }
     },
-    'Persona'
+    'Role'
   )
   assert.equal(section.complete, true)
   assert.equal(section.interpolate, false)
@@ -186,7 +186,7 @@ test('stopping a group during cold resume cancels admission even when the factor
     ...DEFAULT_QQ_SETTINGS,
     accountId: '12001',
     authorizedUsers: ['23007'],
-    personaId: 'default',
+    roleId: 'default',
     workspace: tmpdir()
   }
   const channel = {
@@ -212,7 +212,7 @@ test('stopping a group during cold resume cancels admission even when the factor
   }
   const memory = {
     channelBindings: () => [{ sessionId: 'old', channel, createdAt: '2026-10-26' }],
-    inspect: () => ({ binding: { personaId: settings.personaId, channel } })
+    inspect: () => ({ binding: { roleId: settings.roleId, channel } })
   }
   const services: any = {
     pxMemoryChannels: memory,
@@ -255,7 +255,7 @@ test('stopping a group pauses its native goals before cancellation and leaves ot
     ...DEFAULT_QQ_SETTINGS,
     accountId: '12001',
     authorizedUsers: ['23007'],
-    personaId: 'default',
+    roleId: 'default',
     workspace: tmpdir()
   }
   const calls: string[] = [],
@@ -348,7 +348,7 @@ for (const newUserInput of [false, true]) {
         ...DEFAULT_QQ_SETTINGS,
         accountId: '12001',
         authorizedUsers: ['23007'],
-        personaId: 'default',
+        roleId: 'default',
         workspace: tmpdir()
       },
       hooks = new Map<string, any>(),
@@ -458,14 +458,14 @@ test('explicit group continuation becomes a new channel task root and delivers t
     ...DEFAULT_QQ_SETTINGS,
     accountId: '12001',
     authorizedUsers: ['23007'],
-    personaId: 'default',
+    roleId: 'default',
     workspace: dir
   }
   const channel = {
     ...channelFor(settings, 'group:34007'),
     task: { requesterId: '23007', rootSessionId: 'source' }
   }
-  store.bind('source', { personaId: 'default', channel })
+  store.bind('source', { roleId: 'default', channel })
   const events = [
     { seq: 0, time: 1, type: 'turn/start', data: { turn: 1 } },
     {
@@ -493,9 +493,9 @@ test('explicit group continuation becomes a new channel task root and delivers t
       }
     }
   }
-  const id = await createPersonaSession(host, store, 'source', {
+  const id = await createRoleSession(host, store, 'source', {
     requestId: randomUUID(),
-    personaId: 'default',
+    roleId: 'default',
     handoff: true
   })
   assert.equal(store.read().bindings[id].channel!.task!.rootSessionId, id)
@@ -546,7 +546,7 @@ test('explicit group continuation becomes a new channel task root and delivers t
   await tasks.dispose()
 })
 
-test('group shared knowledge uses the bound namespace without enabling private persona memory', async () => {
+test('group shared knowledge uses the bound namespace without enabling private role memory', async () => {
   let tool: any, called: any
   const memory = {
     version: 1,

@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 
 export type FeedbackKind = 'confirmed' | 'useful' | 'not-applicable' | 'disputed'
 

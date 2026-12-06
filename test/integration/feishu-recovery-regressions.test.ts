@@ -26,7 +26,7 @@ function setup(t: any) {
     accountId: 'bot',
     fingerprint: 'a'.repeat(64),
     enabled: true,
-    personaId: 'default',
+    roleId: 'default',
     workspace: directory,
     routeRevision: 1,
     authorizedUsers: ['owner'],
@@ -35,7 +35,7 @@ function setup(t: any) {
   }
   const host: any = {
     agents: { get: () => undefined },
-    pxPersonaResources: { allowsChannel: () => true },
+    pxRoleResources: { allowsChannel: () => true },
     pxMemoryChannels: { channelBindings: () => [], inspect: () => ({}) }
   }
   const tasks = new FeishuTasks(
@@ -63,7 +63,7 @@ function setup(t: any) {
         text: 'test request',
         reply: { messageId: id, conversationId: 'chat', actorId: 'owner' }
       },
-      { personaId: 'default', routeRevision: 1, executionSessionId: 'task-' + id }
+      { roleId: 'default', routeRevision: 1, executionSessionId: 'task-' + id }
     )
   t.after(async () => {
     for (const dispose of beforeClose) await dispose()
@@ -101,7 +101,7 @@ test('explicit task retry recovers a pre-admission failure without retrying unce
   assert.equal(attempts, 1)
   const ambiguous = f.add('ambiguous'),
     claim = {
-      personaId: 'default',
+      roleId: 'default',
       routeRevision: 1,
       executionSessionId: 'task-ambiguous',
       sessionId: 'task-ambiguous',
@@ -122,7 +122,7 @@ test('explicit task retry recovers a pre-admission failure without retrying unce
 test('disconnected task replies stay queued and resume once, while ambiguous sends remain protected', async (t) => {
   const f = setup(t),
     row = f.add('delivery'),
-    recipient = { personaId: 'default', routeRevision: 1, executionSessionId: 'task-delivery' },
+    recipient = { roleId: 'default', routeRevision: 1, executionSessionId: 'task-delivery' },
     claim = { ...recipient, sessionId: 'task-delivery', requestId: 'request', epoch: 'epoch' }
   f.tasks.inbox.claim(row.id, claim)
   f.tasks.inbox.admit(row.id, claim, 'native-message')
@@ -190,7 +190,7 @@ test('a transient delivery failure cannot let later pages of the same task overt
     sent: string[] = []
   for (const name of ['long', 'other']) {
     const row = f.add(name),
-      recipient = { personaId: 'default', routeRevision: 1, executionSessionId: 'task-' + name },
+      recipient = { roleId: 'default', routeRevision: 1, executionSessionId: 'task-' + name },
       claim = { ...recipient, sessionId: 'task-' + name, requestId: 'request-' + name, epoch: 'epoch' }
     f.tasks.inbox.claim(row.id, claim)
     f.tasks.inbox.admit(row.id, claim, 'native-' + name)

@@ -8,12 +8,12 @@
 flowchart TD
     subgraph L1["第 1 层：交互接入与多渠道协作层（可选外围）"]
         UI["DSH 原生 Desktop / Web 入口"]
-        CH["dsh-px-channels（飞书适配 · QQ 适配 · 统一核心 · 人格信箱）"]
+        CH["dsh-px-channels（飞书适配 · QQ 适配 · 统一核心 · 角色信箱）"]
         COMM_IM["社区派生：@xmanrui/dsh-im · dsh-onebot-qq"]
     end
 
-    subgraph L2["第 2 层：人格与长期记忆中枢层"]
-        MEM["dsh-px-memory（persona / memory / knowledge / skills / history / segments / host / client）"]
+    subgraph L2["第 2 层：角色与长期记忆中枢层"]
+        MEM["dsh-px-memory（role / memory / knowledge / skills / history / segments / host / client）"]
         COMM_MN["社区原包：dsh-mnemon"]
     end
 
@@ -55,24 +55,24 @@ flowchart TD
 
 1. **禁止跨包直接穿透引用**：任何 `packages/<A>/src/**` 不得直接 `import` 另一插件 `packages/<B>/src/**` 或根 `src/**`；跨插件契约必须上收至 `packages/shared/`（通过 Cordis 服务或共享契约协作）。
 2. **`packages/shared/` 纯净约束**：禁止在 `packages/shared/` 中放置仅被单个包使用的业务模块；共享层仅承载跨两包及以上的工具、UI 原语、策略与 [host-contracts.ts](../../packages/shared/host-contracts.ts)。
-3. **基础包不可被外围渠道污染**：`dsh-px-core`（`workbench`、`updater`、`workspace`）装入 Desktop `installation` 层，保持轻量稳定；多渠道协作（飞书、QQ、人格通信）完全独立于可选 profile 包 `dsh-px-channels`。
+3. **基础包不可被外围渠道污染**：`dsh-px-core`（`workbench`、`updater`、`workspace`）装入 Desktop `installation` 层，保持轻量稳定；多渠道协作（飞书、QQ、角色通信）完全独立于可选 profile 包 `dsh-px-channels`。
 4. **单文件体量与类型约束**：源码文件保持 `<= 450` 行、禁止压缩写法（无大括号多语句与逗号链）、持续收敛 `any` 数量；构建产物 `packages/*/lib/` 不入库，按需生成。
 
 ## 3. 磁盘存储与配置归属
 
-| 数据类别                    | 实际位置                                                                                     | 所有者                                       | 升级 / 卸载策略                              |
-| :-------------------------- | :------------------------------------------------------------------------------------------- | :------------------------------------------- | :------------------------------------------- |
-| 会话正文、凭据、模型配置    | `DSH_HOME`（默认 `%USERPROFILE%\.dsh-px`）                                                   | DSH 原生                                     | 卸载与更新永久保留，PX 不改写正文            |
-| 插件激活与原生设置补丁      | `DSH_HOME/cordis.patch.yml`                                                                  | DSH + `src/main/native-composition-patch.ts` | 升级仅做幂等迁移，保留用户禁用项与自定义配置 |
-| 受管组合包状态与回滚备份    | `DSH_HOME/.dsh-px/composition-state.json`                                                    | `src/main/native-composition.ts`             | 原子写入；安装失败自动回退上一组合           |
-| 人格、热记忆、导航与经历    | `DSH_HOME/storages/dsh-px-memory/`                                                           | `dsh-px-memory`                              | 按人格独立维护，不随工作区切换丢失           |
-| PX 四范围知识库             | `DSH_HOME/storages/dsh-px-knowledge-scopes/`                                                 | `dsh-px-memory`（复用 Documents 引擎）       | 与原 Mnemon 存储隔离共存                     |
-| 渠道绑定、去重与人格信箱    | `DSH_HOME/storages/dsh-px-channels/`、`storages/dsh-px-qq/`、`storages/dsh-px-persona-mail/` | `dsh-px-channels`                            | 0.9 → 0.10 → 0.11 原地继承，不丢历史映射     |
-| 批注、定时任务与工作区索引  | `DSH_HOME/storages/dsh-px-workspace/`                                                        | `dsh-px-workspace`                           | 损坏时保留原件，恢复后的定时任务默认暂停     |
-| Electron 窗口状态与更新缓存 | `%APPDATA%\dsh-px-desktop`                                                                   | 官方 Desktop 外壳                            | 与 `DSH_HOME` 分离，卸载只清理外壳缓存       |
+| 数据类别                    | 实际位置                                                                                  | 所有者                                       | 升级 / 卸载策略                              |
+| :-------------------------- | :---------------------------------------------------------------------------------------- | :------------------------------------------- | :------------------------------------------- |
+| 会话正文、凭据、模型配置    | `DSH_HOME`（默认 `%USERPROFILE%\.dsh-px`）                                                | DSH 原生                                     | 卸载与更新永久保留，PX 不改写正文            |
+| 插件激活与原生设置补丁      | `DSH_HOME/cordis.patch.yml`                                                               | DSH + `src/main/native-composition-patch.ts` | 升级仅做幂等迁移，保留用户禁用项与自定义配置 |
+| 受管组合包状态与回滚备份    | `DSH_HOME/.dsh-px/composition-state.json`                                                 | `src/main/native-composition.ts`             | 原子写入；安装失败自动回退上一组合           |
+| 角色、热记忆、导航与经历    | `DSH_HOME/storages/dsh-px-memory/`                                                        | `dsh-px-memory`                              | 按角色独立维护，不随工作区切换丢失           |
+| PX 四范围知识库             | `DSH_HOME/storages/dsh-px-knowledge-scopes/`                                              | `dsh-px-memory`（复用 Documents 引擎）       | 与原 Mnemon 存储隔离共存                     |
+| 渠道绑定、去重与角色信箱    | `DSH_HOME/storages/dsh-px-channels/`、`storages/dsh-px-qq/`、`storages/dsh-px-role-mail/` | `dsh-px-channels`                            | 0.9 → 0.10 → 0.11 原地继承，不丢历史映射     |
+| 批注、定时任务与工作区索引  | `DSH_HOME/storages/dsh-px-workspace/`                                                     | `dsh-px-workspace`                           | 损坏时保留原件，恢复后的定时任务默认暂停     |
+| Electron 窗口状态与更新缓存 | `%APPDATA%\dsh-px-desktop`                                                                | 官方 Desktop 外壳                            | 与 `DSH_HOME` 分离，卸载只清理外壳缓存       |
 
 ## 4. 受众隔离与安全边界
 
-- **四类交互受众**：`本机私密会话`（完整用户权限）、`外部公开群聊`（使用受限公共预设 `px-channel-public`，禁止越权读写本机私有资料）、`明确授权成员`（可触发原群任务与私聊审批/提问回传）、`受控人格信箱`（仅允许显式授权的人格关系间有界交流，隔离双方私有会话与记忆）。
+- **四类交互受众**：`本机私密会话`（完整用户权限）、`外部公开群聊`（使用受限公共预设 `px-channel-public`，禁止越权读写本机私有资料）、`明确授权成员`（可触发原群任务与私聊审批/提问回传）、`受控角色信箱`（仅允许显式授权的角色关系间有界交流，隔离双方私有会话与记忆）。
 - **电脑操作独立开关**：`dsh-px-computer` 默认按会话关闭桌面与浏览器控制；外部渠道消息绝不会自动打开电脑或浏览器权限；终端、凭据与系统安全窗口始终禁止操作。
 - **环境抽象预留**：[environment-provider.ts](../../packages/dsh-px-computer/src/environment-provider.ts) 将执行环境抽象为 `DesktopEnvironmentProvider`，当前内置 `HostWindowsEnvironmentProvider`（`host-windows`），为后续接入独立虚拟机客户机（`vm-guest`，不争抢宿主机键鼠焦点）预留标准契约。

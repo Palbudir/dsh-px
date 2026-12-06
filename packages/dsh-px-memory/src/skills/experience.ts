@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { MemoryJsonValue, MemorySourceRuntime } from 'dsh-mnemon/contracts'
-import { MemoryError, projectKey, type MemoryStore } from '../persona/store'
+import { MemoryError, projectKey, type MemoryStore } from '../role/store'
 
 export interface ExperienceCaller {
   sessionId: string
   project: string
   actor: 'human' | 'model'
   /** A background task pins its source identity when admitted. */
-  personaId?: string
+  roleId?: string
   /** Internal analysis cancellation; human requests do not supply this field. */
   signal?: AbortSignal
 }
@@ -70,7 +70,7 @@ interface AdoptInput {
   root: string
 }
 
-/** Native Skills owns candidates, revisions and files. PX chooses a private persona/project namespace. */
+/** Native Skills owns candidates, revisions and files. PX chooses a private role/project namespace. */
 export class ExperienceBank {
   private disposed = false
   private entries = new Map<string, Entry>()
@@ -85,15 +85,15 @@ export class ExperienceBank {
   identity(caller: ExperienceCaller) {
     const state = this.identities.read()
     const binding = state.bindings[caller.sessionId]
-    const persona = state.personas.find((p) => p.id === binding?.personaId)
+    const role = state.roles.find((p) => p.id === binding?.roleId)
     const project = projectKey(caller.project)
-    if (!binding || binding.pending || !persona || !project) {
-      throw new MemoryError('请先选择会话人格与项目', 409)
+    if (!binding || binding.pending || !role || !project) {
+      throw new MemoryError('请先选择会话角色与项目', 409)
     }
-    if (caller.personaId && caller.personaId !== persona.id) {
-      throw new MemoryError('来源人格已变化，未保存旧任务的建议', 409)
+    if (caller.roleId && caller.roleId !== role.id) {
+      throw new MemoryError('来源角色已变化，未保存旧任务的建议', 409)
     }
-    return { personaId: persona.id, project, enabled: persona.memoryEnabled && !persona.archived }
+    return { roleId: role.id, project, enabled: role.memoryEnabled && !role.archived }
   }
   private async withRuntime<T>(
     caller: ExperienceCaller,
@@ -105,14 +105,14 @@ export class ExperienceBank {
     caller.signal?.throwIfAborted()
     const identity = this.identity(caller)
     const key = createHash('sha256')
-      .update(JSON.stringify([identity.personaId, identity.project]))
+      .update(JSON.stringify([identity.roleId, identity.project]))
       .digest('hex')
     const previous = this.tails.get(key) ?? Promise.resolve()
     const next = previous
       .catch(() => {})
       .then(async () => {
         caller.signal?.throwIfAborted()
-        this.identity({ ...caller, personaId: identity.personaId })
+        this.identity({ ...caller, roleId: identity.roleId })
         let entry = this.entries.get(key)
         if (!entry) {
           const module = await (this.factory ??= import('dsh-mnemon-source-skills').catch((error) => {
@@ -182,14 +182,14 @@ export class ExperienceBank {
       throw new MemoryError('经验修改操作无效')
     }
     if (!this.identity(caller).enabled && operation !== 'run-finish') {
-      throw new MemoryError('此人格的记忆已关闭或已归档', 409)
+      throw new MemoryError('此角色的记忆已关闭或已归档', 409)
     }
     return this.manage(caller, operation, input, revision)
   }
   /** A completed review appends evidence; unrelated edits must not discard its model result. */
   async appendReview(caller: ExperienceCaller, input: unknown): Promise<ExperienceManageResult> {
     if (!this.identity(caller).enabled) {
-      throw new MemoryError('此人格的记忆已关闭或已归档', 409)
+      throw new MemoryError('此角色的记忆已关闭或已归档', 409)
     }
     return this.manage(caller, 'review-record', input, undefined, true)
   }
@@ -203,7 +203,7 @@ export class ExperienceBank {
       throw new MemoryError('采纳 Skill 需要你明确选择共享范围', 403)
     }
     if (!this.identity(caller).enabled) {
-      throw new MemoryError('此人格的记忆已关闭或已归档', 409)
+      throw new MemoryError('此角色的记忆已关闭或已归档', 409)
     }
     return this.manage(
       caller,
@@ -245,7 +245,7 @@ export class ExperienceBank {
       }
       caller.signal?.throwIfAborted()
       if (mutation && !this.identity(caller).enabled && operation !== 'run-finish') {
-        throw new MemoryError('此人格的记忆已关闭或已归档', 409)
+        throw new MemoryError('此角色的记忆已关闭或已归档', 409)
       }
       if (operation === 'draft-adopt') {
         const adoptInput = input as AdoptInput

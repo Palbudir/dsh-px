@@ -6,7 +6,7 @@ export interface QqSettings {
   enabled: boolean
   accountId: string
   authorizedUsers: string[]
-  personaId: string
+  roleId: string
   workspace: string
   publicIntroduction: string
   endpoint: string
@@ -19,7 +19,7 @@ export const DEFAULT_QQ_SETTINGS: QqSettings = {
   enabled: false,
   accountId: '',
   authorizedUsers: [],
-  personaId: '',
+  roleId: '',
   workspace: '',
   publicIntroduction: '',
   endpoint: 'ws://127.0.0.1:64327',

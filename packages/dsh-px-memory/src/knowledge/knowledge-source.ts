@@ -6,7 +6,7 @@ import {
   type KnowledgeCaller,
   type KnowledgeCatalogResult
 } from './knowledge'
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 import {
   KNOWLEDGE_INPUT,
   KNOWLEDGE_SOURCE_MANIFEST,
@@ -108,7 +108,7 @@ export function pxKnowledgeSource(
                     id: context.sourceInstanceKey + '/routing',
                     sourceInstanceKey: context.sourceInstanceKey,
                     mode: 'routed',
-                    text: 'PX 知识按人格与项目隔离。先搜索现行知识，需要时读取原文；原始会话记录和工作账本是历史证据。共享或文件来源失效时重新核对，不采用过时内容。',
+                    text: 'PX 知识按角色与项目隔离。先搜索现行知识，需要时读取原文；原始会话记录和工作账本是历史证据。共享或文件来源失效时重新核对，不采用过时内容。',
                     revision: current
                   }
                 ]
@@ -139,7 +139,7 @@ export function pxKnowledgeSource(
           const viewCaller = knowledgeCaller(request.view.scope)
           const caller = resolveCaller(viewCaller)
           if (!canParticipate(caller)) {
-            throw new MemoryError('当前人格的记忆已关闭')
+            throw new MemoryError('当前角色的记忆已关闭')
           }
           if (typeof input.action !== 'string' || !['catalog', 'search', 'read'].includes(input.action)) {
             throw new MemoryError('只读查询不能修改知识')
@@ -182,7 +182,7 @@ export function pxKnowledgeSource(
           }
           const caller = resolveCaller(knowledgeCaller(request.view.scope))
           if (!canParticipate(caller)) {
-            throw new MemoryError('当前人格的记忆已关闭')
+            throw new MemoryError('当前角色的记忆已关闭')
           }
           if (
             typeof input.action !== 'string' ||

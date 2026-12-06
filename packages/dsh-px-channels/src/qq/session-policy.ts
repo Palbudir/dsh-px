@@ -10,12 +10,12 @@ import { QqGroupTasks } from './group-tasks'
 import type { GroupTaskPorts } from './group-task-audience'
 import { QqConversation } from './conversation'
 import { parseAttention, type QqAttentionSettings } from './attention'
-import { QqPersonaAttention } from './persona-attention'
+import { QqRoleAttention } from './role-attention'
 import { QqAttentionInbox } from './attention-inbox'
 import { QqAttentionDispatch } from './attention-dispatch'
 import { QqAttentionObserver } from './attention-observer'
-import { QqPersonaRoutes } from './persona-routes'
-import { QqPersonaRouting } from './persona-routing'
+import { QqRoleRoutes } from './role-routes'
+import { QqRoleRouting } from './role-routing'
 import {
   getHostService,
   type BridgePort,
@@ -50,9 +50,9 @@ export class QqSessionPolicy {
     inbox?: QqAttentionInbox
   ) {
     const defaultAttention = parseAttention(settings.attention)
-    const attention = new QqPersonaAttention(
+    const attention = new QqRoleAttention(
       inbox?.preferences(defaultAttention).settings ?? defaultAttention,
-      settings.personaId
+      settings.roleId
     )
     const rt: QqPolicyRuntime = {
       host: (host ?? {}) as QqHostContext,
@@ -74,7 +74,7 @@ export class QqSessionPolicy {
         () => {
           rt.deliveryProblem = true
         },
-        (chatId) => this.personaForChat(chatId)
+        (chatId) => this.roleForChat(chatId)
       ),
       conversationTools: new QqConversation((action, params, signal) =>
         delegationSupport.callQqConversation(rt, action, params, signal)
@@ -98,7 +98,7 @@ export class QqSessionPolicy {
       memory: () => {
         const service = getHostService<QqMemoryService>(rt.host, 'pxMemoryChannels')
         if (service?.version !== 1) {
-          throw new QqError('当前 Pack 缺少配套的 QQ 人格与权限接口', 503)
+          throw new QqError('当前 Pack 缺少配套的 QQ 角色与权限接口', 503)
         }
         return service
       },
@@ -122,12 +122,12 @@ export class QqSessionPolicy {
         epoch: rt.admissionEpoch,
         chatEpoch: rt.chatAdmissionEpoch.get(chatId) ?? 0
       }),
-      personaForChat: (chatId) => this.personaForChat(chatId),
-      personaAccountAllowed: (personaId) => {
+      roleForChat: (chatId) => this.roleForChat(chatId),
+      roleAccountAllowed: (roleId) => {
         const resources = getHostService<{
-          allowsChannel(personaId: string, provider: string, accountId: string): boolean
-        }>(rt.host, 'pxPersonaResources')
-        return !resources || resources.allowsChannel(personaId, 'qq', settings.accountId) === true
+          allowsChannel(roleId: string, provider: string, accountId: string): boolean
+        }>(rt.host, 'pxRoleResources')
+        return !resources || resources.allowsChannel(roleId, 'qq', settings.accountId) === true
       },
       routedSessionAllowed: (sessionId, chatId) =>
         routingSupport.isRoutedSessionAllowed(rt, sessionId, chatId),
@@ -160,17 +160,17 @@ export class QqSessionPolicy {
     }
     this.rt = rt
     if (inbox) {
-      rt.routes = new QqPersonaRoutes({
-        read: () => inbox.personaRoutes(),
-        write: (revision, next) => inbox.savePersonaRoutes(revision, next)
+      rt.routes = new QqRoleRoutes({
+        read: () => inbox.roleRoutes(),
+        write: (revision, next) => inbox.saveRoleRoutes(revision, next)
       })
       if (
         Object.keys(rt.routes.snapshot().chats).length &&
         rt.memory().capabilities?.conversationMemoryIsolation !== 1
       ) {
-        throw new QqError('已有多人格 QQ 路由，但记忆组件缺少交流隔离能力；请启用配套新版 Pack', 409)
+        throw new QqError('已有多角色 QQ 路由，但记忆组件缺少交流隔离能力；请启用配套新版 Pack', 409)
       }
-      rt.routing = new QqPersonaRouting(rt.routes, routingSupport.createQqRoutingPorts(rt, inbox))
+      rt.routing = new QqRoleRouting(rt.routes, routingSupport.createQqRoutingPorts(rt, inbox))
       // Preview attempts are not read receipts. A new activation can reconsider still-unprocessed notices.
       inbox.retryNotifications()
       rt.dispatch = new QqAttentionDispatch(
@@ -187,7 +187,7 @@ export class QqSessionPolicy {
       Object.keys(this.rt.routes?.snapshot().chats ?? {}).length &&
       (!bridge.routeState || !bridge.retireDelivery)
     ) {
-      throw new QqError('已有多人格路由，需要配套的 QQ 传输与交付接口；未降级为旧发送方式', 409)
+      throw new QqError('已有多角色路由，需要配套的 QQ 传输与交付接口；未降级为旧发送方式', 409)
     }
     this.rt.bridge = bridge
   }
@@ -207,11 +207,11 @@ export class QqSessionPolicy {
   routingSnapshot() {
     return routingSupport.buildRoutingSnapshot(this.rt)
   }
-  changePersonaRoute(input: unknown): Promise<void> {
-    return routingSupport.executePersonaRouteChange(this.rt, input)
+  changeRoleRoute(input: unknown): Promise<void> {
+    return routingSupport.executeRoleRouteChange(this.rt, input)
   }
-  personaRouteStatus(chatId: string) {
-    return routingSupport.readPersonaRouteStatus(this.rt, chatId)
+  roleRouteStatus(chatId: string) {
+    return routingSupport.readRoleRouteStatus(this.rt, chatId)
   }
   withDelivery<T>(chatId: string, sessionId: string | undefined, work: () => Promise<T>): Promise<T> {
     return admissionSupport.withQqDelivery(this.rt, chatId, sessionId, work)
@@ -375,13 +375,13 @@ export class QqSessionPolicy {
   installScope(ctx: unknown, sessionId: string, chatId: string): boolean {
     return delegationSupport.installQqSessionScope(this.rt, ctx, sessionId, chatId)
   }
-  personaForChat(chatId: string): string {
+  roleForChat(chatId: string): string {
     const route = this.rt.routes?.route(chatId)
     if (route) {
-      return route.personaId
+      return route.roleId
     }
     const id = this.rt.bridge?.chat?.(chatId)?.sessionId
-    return (id && this.rt.memory().inspect(id).binding?.personaId) || this.settings.personaId
+    return (id && this.rt.memory().inspect(id).binding?.roleId) || this.settings.roleId
   }
   canDelegate(
     rawExec: unknown,

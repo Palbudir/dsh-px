@@ -1,17 +1,17 @@
 import type { AsyncLocalStorage } from 'node:async_hooks'
-import type { PersonaExpression } from '../../../shared/persona-expression'
+import type { RoleExpression } from '../../../shared/role-expression'
 import type { SessionChannel } from '../../../shared/subject-context'
 import type { QqSettings } from './policy'
 import type { QqReceipts, AdmissionMetadata } from './receipts'
 import type { QqInteractions } from './interactions'
 import type { QqGroupTasks } from './group-tasks'
 import type { QqConversation } from './conversation'
-import type { QqPersonaAttention } from './persona-attention'
+import type { QqRoleAttention } from './role-attention'
 import type { QqAttentionInbox, InboxMessage } from './attention-inbox'
 import type { QqAttentionDispatch } from './attention-dispatch'
 import type { QqAttentionObserver } from './attention-observer'
-import type { QqPersonaRoutes } from './persona-routes'
-import type { QqPersonaRouting } from './persona-routing'
+import type { QqRoleRoutes } from './role-routes'
+import type { QqRoleRouting } from './role-routing'
 import type { NativeModelSelectionRef } from '../core/native-model-selection'
 
 export interface Caller {
@@ -101,14 +101,14 @@ export interface BridgePort {
   attachWorkspace?(sessionId: string, cwd: string): Promise<void>
 }
 
-export interface QqPersonaSummary {
+export interface QqRoleSummary {
   id: string
   name: string
-  expression?: PersonaExpression
+  expression?: RoleExpression
 }
 
 export interface QqMemoryBinding {
-  personaId: string
+  roleId: string
   channel?: SessionChannel
   purpose?: string
   pending?: boolean
@@ -116,24 +116,24 @@ export interface QqMemoryBinding {
 
 export interface QqChannelBindingRow {
   sessionId: string
-  personaId?: string
+  roleId?: string
   channel: SessionChannel
 }
 
 export interface QqMemoryService {
   version: number
   capabilities?: { conversationMemoryIsolation?: number }
-  personas(): QqPersonaSummary[]
-  inspect(sessionId: string | undefined): { binding?: QqMemoryBinding; persona?: QqPersonaSummary }
-  bind(sessionId: string, personaId: string, channel?: SessionChannel): void
+  roles(): QqRoleSummary[]
+  inspect(sessionId: string | undefined): { binding?: QqMemoryBinding; role?: QqRoleSummary }
+  bind(sessionId: string, roleId: string, channel?: SessionChannel): void
   inherit?(sessionId: string, parentSession?: string): void
   channelBindings(accountId: string): QqChannelBindingRow[]
   conversationNotes?(sessionId: string, args: unknown, signal: AbortSignal): Promise<unknown>
   continue(
     sessionId: string,
-    options: { requestId: string; personaId: string; handoff: boolean }
+    options: { requestId: string; roleId: string; handoff: boolean }
   ): Promise<string>
-  createPersona?(name: unknown): unknown
+  createRole?(name: unknown): unknown
 }
 
 export interface QqToolExec {
@@ -186,11 +186,11 @@ export interface QqPolicyRuntime {
   readonly settings: QqSettings
   readonly receipts: QqReceipts
   readonly inbox?: QqAttentionInbox
-  routes?: QqPersonaRoutes
-  routing?: QqPersonaRouting
+  routes?: QqRoleRoutes
+  routing?: QqRoleRouting
   dispatch?: QqAttentionDispatch
   observer?: QqAttentionObserver
-  attention: QqPersonaAttention
+  attention: QqRoleAttention
   interactions: QqInteractions
   groupTasks: QqGroupTasks
   conversationTools: QqConversation
@@ -218,8 +218,8 @@ export interface QqPolicyRuntime {
   assertActive(): void
   assertInputCurrent(caller: Pick<Caller, 'chatId' | 'epoch' | 'chatEpoch'>): void
   inputEpoch(chatId: string): { epoch: number; chatEpoch: number }
-  personaForChat(chatId: string): string
-  personaAccountAllowed(personaId: string): boolean
+  roleForChat(chatId: string): string
+  roleAccountAllowed(roleId: string): boolean
   routedSessionAllowed(sessionId: string, chatId: string): boolean
   isOwnerSession(sessionId: string | undefined): boolean
   canRunGroupTask(sessionId: string | undefined): boolean

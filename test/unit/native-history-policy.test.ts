@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore, MemoryError } from '../../packages/dsh-px-memory/src/persona/store'
+import { MemoryStore, MemoryError } from '../../packages/dsh-px-memory/src/role/store'
 import { readNativeHandoff } from '../../packages/dsh-px-memory/src/history/native-handoff-read'
 import {
   searchNativeHandoff,
@@ -15,17 +15,17 @@ import {
   nativeHistoryScope
 } from '../../packages/dsh-px-memory/src/history/native-history-policy'
 
-test('native raw event tools cannot bypass persona, conversation and history-off boundaries', async (t) => {
+test('native raw event tools cannot bypass role, conversation and history-off boundaries', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'px-native-history-')),
     store = new MemoryStore(join(root, 'memory.json'))
   t.after(() => {
     assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep))
     rmSync(root, { recursive: true, force: true })
   })
-  const b = store.createPersona('B')
+  const b = store.createRole('B')
   store.bind('a', { locked: true })
   store.bind('a-old', { locked: true })
-  store.bind('b', { personaId: b.id, locked: true })
+  store.bind('b', { roleId: b.id, locked: true })
   store.bind('blank')
   const agent = { session: { id: 'a', header: { id: 'a' } } },
     guard = (name: string, args: any) => nativeHistoryGuard(store, { agent, name, arguments: args })
@@ -79,7 +79,7 @@ test('native raw event tools cannot bypass persona, conversation and history-off
 test('handoff grants stay sequence-bounded and cannot widen native whole-session queries', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'px-history-grant-')),
     store = new MemoryStore(join(root, 'memory.json')),
-    other = store.createPersona('Source'),
+    other = store.createRole('Source'),
     handoff = {
       sessionId: 'source',
       throughSeq: 23,
@@ -90,7 +90,7 @@ test('handoff grants stay sequence-bounded and cannot widen native whole-session
     assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep))
     rmSync(root, { recursive: true, force: true })
   })
-  store.bind('source', { personaId: other.id, locked: true })
+  store.bind('source', { roleId: other.id, locked: true })
   store.bind('receiver', { locked: true, handoff })
   const agent = { session: { id: 'receiver', header: { id: 'receiver' } } },
     scope = nativeHistoryScope(store, agent, 'session_event_read')
@@ -117,13 +117,13 @@ test('handoff grants stay sequence-bounded and cannot widen native whole-session
 test('native handoff reads export visible evidence, clamp neighbors and recheck grants after awaits', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'px-history-visible-')),
     store = new MemoryStore(join(root, 'memory.json')),
-    other = store.createPersona('Source'),
+    other = store.createRole('Source'),
     grant = { sessionId: 'source', throughSeq: 23, summary: 'Work', createdAt: new Date().toISOString() }
   t.after(() => {
     assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep))
     rmSync(root, { recursive: true, force: true })
   })
-  store.bind('source', { personaId: other.id, locked: true })
+  store.bind('source', { roleId: other.id, locked: true })
   store.bind('receiver', { locked: true, handoff: grant })
   const scope = nativeHistoryScope(
       store,
@@ -184,12 +184,12 @@ test('native handoff reads export visible evidence, clamp neighbors and recheck 
 test('handoff search constrains native pages and never returns private match snippets or titles', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'px-handoff-search-')),
     store = new MemoryStore(join(root, 'memory.json')),
-    other = store.createPersona('Source')
+    other = store.createRole('Source')
   t.after(() => {
     assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep))
     rmSync(root, { recursive: true, force: true })
   })
-  store.bind('source', { personaId: other.id, locked: true })
+  store.bind('source', { roleId: other.id, locked: true })
   store.bind('receiver', {
     locked: true,
     handoff: {
@@ -279,7 +279,7 @@ test('handoff search constrains native pages and never returns private match sni
       new AbortController().signal
     )
   )
-  assert.equal(combined.samePersonaResults, 'OWN_NATIVE_RESULTS')
+  assert.equal(combined.sameRoleResults, 'OWN_NATIVE_RESULTS')
   assert.deepEqual(
     combined.handoffMatches[0].items.map((item: any) => item.seq),
     [22]
@@ -339,12 +339,12 @@ test('handoff search constrains native pages and never returns private match sni
 test('handoff traces filter private and later edges and do not expose source session lineage', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'px-handoff-trace-')),
     store = new MemoryStore(join(root, 'memory.json')),
-    other = store.createPersona('Source')
+    other = store.createRole('Source')
   t.after(() => {
     assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep))
     rmSync(root, { recursive: true, force: true })
   })
-  store.bind('source', { personaId: other.id, locked: true })
+  store.bind('source', { roleId: other.id, locked: true })
   store.bind('receiver', {
     locked: true,
     handoff: {

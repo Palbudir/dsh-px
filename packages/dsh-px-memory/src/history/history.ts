@@ -7,7 +7,7 @@ import {
   publicSession,
   samePublicConversation,
   type MemoryStore
-} from '../persona/store'
+} from '../role/store'
 import {
   asRecord,
   authorityForKind,
@@ -79,7 +79,7 @@ export class HistoryIndex {
     const s = this.store.authorizationSnapshot()
     const b = s.bindings[sessionId]
     if (!b) {
-      throw new MemoryError('会话尚未绑定人格', 409)
+      throw new MemoryError('会话尚未绑定角色', 409)
     }
     if (b.purpose || isInternalSession(sessionId)) {
       return Object.create(null) as Record<string, number>
@@ -88,7 +88,7 @@ export class HistoryIndex {
       Object.entries(s.bindings)
         .filter(
           ([id, v]) =>
-            v.personaId === b.personaId &&
+            v.roleId === b.roleId &&
             (!publicSession(b) || samePublicConversation(b, v)) &&
             !v.pending &&
             !v.purpose &&

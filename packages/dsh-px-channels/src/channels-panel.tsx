@@ -3,7 +3,7 @@ import { requestJson } from '../../shared/client-http'
 import type { createCapabilities } from '../../shared/client-capabilities'
 import { defaultChannelAttention } from './core/channel-attention'
 import type { ChannelConfiguration } from './channel-settings'
-import { PersonaMailPanel } from './persona-mail-panel'
+import { RoleMailPanel } from './role-mail-panel'
 import { QqSettingsPanel } from './qq/qq-panel'
 import { FeishuAccountEditor, type FeishuEdit } from './feishu-account-editor'
 import {
@@ -28,7 +28,7 @@ interface ChannelsView {
   configuration: ChannelConfiguration
   available: boolean
   componentEnabled: boolean
-  personas: Array<{ id: string; name: string }>
+  roles: Array<{ id: string; name: string }>
   accounts: Array<{ botId: string; channel: string }>
   runtimes: FeishuRuntime[]
   activities: FeishuActivity[]
@@ -49,7 +49,7 @@ interface AccountDescription {
 const CHANNEL_TABS: ReadonlyArray<{ id: ChannelTab; label: string }> = [
   { id: 'feishu', label: '飞书渠道' },
   { id: 'qq', label: 'QQ 账号' },
-  { id: 'mail', label: '人格通信' }
+  { id: 'mail', label: '角色通信' }
 ]
 
 function postChannels<T>(body: unknown): Promise<T> {
@@ -156,7 +156,7 @@ export function ChannelsPanel({ navigation }: { navigation: Navigation }): unkno
   }
 
   function beginNewFeishuAccount(): void {
-    if (!view || !description || !view.personas.length) {
+    if (!view || !description || !view.roles.length) {
       return
     }
     setEdit({
@@ -167,7 +167,7 @@ export function ChannelsPanel({ navigation }: { navigation: Navigation }): unkno
         accountId: description.accountId,
         fingerprint: description.fingerprint,
         enabled: false,
-        personaId: view.personas[0].id,
+        roleId: view.roles[0].id,
         workspace: '',
         routeRevision: 1,
         authorizedUsers: [],
@@ -180,7 +180,7 @@ export function ChannelsPanel({ navigation }: { navigation: Navigation }): unkno
   return (
     <div className="px-ui" style={{ padding: 20, maxWidth: 1100, margin: 'auto' }}>
       <h2>渠道与协作</h2>
-      <p>连接外部渠道账号、配置负责接收的人格，并管理人格间通信与消息核对。</p>
+      <p>连接外部渠道账号、配置负责接收的角色，并管理角色间通信与消息核对。</p>
       <div role="tablist" aria-label="渠道分类" className="px-actions" style={{ marginBottom: 16 }}>
         {CHANNEL_TABS.map((item) => (
           <button
@@ -197,12 +197,12 @@ export function ChannelsPanel({ navigation }: { navigation: Navigation }): unkno
       </div>
 
       {tab === 'qq' && <QqSettingsPanel />}
-      {tab === 'mail' && <PersonaMailPanel />}
+      {tab === 'mail' && <RoleMailPanel />}
 
       {tab === 'feishu' && (
         <div>
           <p className="px-muted">
-            连接飞书账号、选择接收人格，并核对消息与回复。账号凭据仍在原生插件中管理。
+            连接飞书账号、选择接收角色，并核对消息与回复。账号凭据仍在原生插件中管理。
           </p>
           <div className="px-actions">
             <button disabled={busy} onClick={() => void run(() => refresh())}>
@@ -219,7 +219,7 @@ export function ChannelsPanel({ navigation }: { navigation: Navigation }): unkno
           ) : (
             <>
               {!view.available && (
-                <p role="status">原生渠道服务尚未就绪。已保存的配置保留；请检查 IM 与人格插件是否已启用。</p>
+                <p role="status">原生渠道服务尚未就绪。已保存的配置保留；请检查 IM 与角色插件是否已启用。</p>
               )}
               {!view.componentEnabled && (
                 <p role="status">渠道配置项已在内置插件中停用，已保存的账号设置仍然保留。</p>
@@ -284,7 +284,7 @@ export function ChannelsPanel({ navigation }: { navigation: Navigation }): unkno
                         {description.supported ? '支持 PX 接收与恢复' : '需要配套 IM 接收适配'}
                       </p>
                       <button
-                        disabled={busy || !description.supported || !view.personas.length || !!edit}
+                        disabled={busy || !description.supported || !view.roles.length || !!edit}
                         onClick={beginNewFeishuAccount}
                       >
                         配置此账号
@@ -296,7 +296,7 @@ export function ChannelsPanel({ navigation }: { navigation: Navigation }): unkno
                 <FeishuAccountEditor
                   key={edit.account.accountId + edit.revision}
                   edit={edit}
-                  personas={view.personas}
+                  roles={view.roles}
                   available={view.available && view.componentEnabled}
                   observedMembers={
                     view.runtimes.find((r) => r.accountId === edit.account.accountId)?.observedMembers ?? []
@@ -320,7 +320,7 @@ export function ChannelsPanel({ navigation }: { navigation: Navigation }): unkno
                     revision={view.revision}
                     available={view.available}
                     componentEnabled={view.componentEnabled}
-                    personas={view.personas}
+                    roles={view.roles}
                     knownChats={known}
                     runtime={runtime}
                     activity={activity}

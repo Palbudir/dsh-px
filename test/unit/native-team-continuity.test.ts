@@ -76,7 +76,7 @@ test('channel steering is recorded as a new work input, but ambient and teammate
     conversationId: 'group',
     actorId: 'owner',
     messageId: 'message',
-    personaId: 'a',
+    roleId: 'a',
     epoch: 'epoch',
     requestId: 'request',
     fingerprint: 'a'.repeat(64),
@@ -113,8 +113,8 @@ test('each actual Agent receives its own public task boundary even when context 
   installChannelTaskAudience(parent.ctx, parentAgent)
   installChannelTaskAudience(parent.ctx, parentAgent)
   installChannelTaskAudience(child.ctx, childAgent)
-  assert.deepEqual(parent.sections, ['px-channel-public-persona'])
-  assert.deepEqual(child.sections, ['px-channel-public-persona'])
+  assert.deepEqual(parent.sections, ['px-channel-public-role'])
+  assert.deepEqual(child.sections, ['px-channel-public-role'])
   assert.equal(child.guards.length, 1)
 })
 

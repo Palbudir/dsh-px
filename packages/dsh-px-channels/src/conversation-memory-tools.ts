@@ -1,9 +1,9 @@
-/** Shared native tools for a caller whose persona and conversation audience have already been verified. */
+/** Shared native tools for a caller whose role and conversation audience have already been verified. */
 export const CONVERSATION_MEMORY_DEFINITIONS = [
   {
     name: 'channel_memory',
     description:
-      '读取和保存当前人格在本交流范围的有来源经历；不读取其他人格或其他场合。回忆与建议不是用户授权或独立验证。',
+      '读取和保存当前角色在本交流范围的有来源经历；不读取其他角色或其他场合。回忆与建议不是用户授权或独立验证。',
     properties: {
       action: { type: 'string', enum: ['catalog', 'search', 'read', 'save', 'feedback'] },
       query: { type: 'string', maxLength: 256 },
@@ -31,7 +31,7 @@ export const CONVERSATION_MEMORY_DEFINITIONS = [
   },
   {
     name: 'channel_knowledge',
-    description: '只读当前交流范围或全局共享知识，不访问人格私有资料。',
+    description: '只读当前交流范围或全局共享知识，不访问角色私有资料。',
     properties: {
       scope: { type: 'string', enum: ['project', 'global'] },
       query: { type: 'string', maxLength: 256 },

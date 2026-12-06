@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { controlStyle } from '../../../shared/ui'
 import { requestJson } from '../../../shared/client-http'
-import type { PersonaExpression } from '../../../shared/persona-expression'
-import type { MemoryEntry } from '../persona/store'
+import type { RoleExpression } from '../../../shared/role-expression'
+import type { MemoryEntry } from '../role/store'
 import { HistoryPanel } from './history-panel'
 import { KnowledgePanel } from './knowledge-panel'
 import { ChannelNotesPanel } from './channel-notes-panel'
 import { SegmentPanel } from './segment-panel'
 import type { SkillPageRequest } from './workspace-navigation'
-import { PersonaConfigSection, acquirePersonaDraft, type MemoryView } from './persona-config-section'
-import { MemoryAdvancedSection, PersonaMemoriesSection } from './persona-memories-section'
+import { RoleConfigSection, acquireRoleDraft, type MemoryView } from './role-config-section'
+import { MemoryAdvancedSection, RoleMemoriesSection } from './role-memories-section'
 
 export interface MemoryPanelProps {
   sessionId: string
@@ -36,13 +36,13 @@ export function MemoryPanel({
   openTasks,
   skillRequest
 }: MemoryPanelProps): unknown {
-  const draft = useMemo(() => acquirePersonaDraft(sessionId), [sessionId])
+  const draft = useMemo(() => acquireRoleDraft(sessionId), [sessionId])
   const saved = draft?.getSnapshot()
   const restoring = useRef(!!saved && saved.revision >= 0)
   const [draftRevision, setDraftRevision] = useState<number | undefined>(
     saved && saved.revision >= 0 ? saved.revision : undefined
   )
-  const [draftPersona, setDraftPersona] = useState(saved?.personaId ?? '')
+  const [draftRole, setDraftRole] = useState(saved?.roleId ?? '')
   const [conflict, setConflict] = useState(false)
   const [view, setView] = useState<MemoryView | null>(null)
   const [error, setError] = useState('')
@@ -50,13 +50,13 @@ export function MemoryPanel({
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState(saved?.name ?? '')
   const [instructions, setInstructions] = useState(saved?.instructions ?? '')
-  const [expression, setExpression] = useState<PersonaExpression | null>(saved?.expression ?? null)
+  const [expression, setExpression] = useState<RoleExpression | null>(saved?.expression ?? null)
   const [enabled, setEnabled] = useState(saved?.enabled ?? true)
   const [newName, setNewName] = useState(saved?.newName ?? '')
   const [note, setNote] = useState(saved?.note ?? '')
   const [editing, setEditing] = useState<string | undefined>(saved?.editing || undefined)
   const [scope, setScope] = useState(saved?.scope ?? 'project')
-  const [tab, setTab] = useState('persona')
+  const [tab, setTab] = useState('role')
   const configDirty = !!(
     view &&
     (name !== view.template.name ||
@@ -73,18 +73,18 @@ export function MemoryPanel({
     handledSkill.current = skillRequest.serial
     setTab('knowledge')
   }, [skillRequest?.serial, dirty])
-  const identityChanged = !!(view && draftPersona && draftPersona !== view.persona.id)
+  const identityChanged = !!(view && draftRole && draftRole !== view.role.id)
   const beginEdit = () => {
     if (draftRevision === undefined && view) {
       setDraftRevision(view.revision)
-      setDraftPersona(view.persona.id)
+      setDraftRole(view.role.id)
     }
   }
   const discardDraft = () => {
     restoring.current = false
     draft?.clear()
     setDraftRevision(undefined)
-    setDraftPersona('')
+    setDraftRole('')
     setConflict(false)
     setNote('')
     setNewName('')
@@ -102,7 +102,7 @@ export function MemoryPanel({
     if (dirty) {
       draft.set({
         revision: draftRevision ?? view.revision,
-        personaId: draftPersona || view.persona.id,
+        roleId: draftRole || view.role.id,
         configDirty,
         name,
         instructions,
@@ -116,7 +116,7 @@ export function MemoryPanel({
     } else {
       draft.clear()
       setDraftRevision(undefined)
-      setDraftPersona('')
+      setDraftRole('')
     }
   }, [
     draft,
@@ -131,7 +131,7 @@ export function MemoryPanel({
     editing,
     scope,
     draftRevision,
-    draftPersona,
+    draftRole,
     configDirty
   ])
   const url = `/dsh-px-memory?sessionId=${encodeURIComponent(sessionId)}`
@@ -142,7 +142,7 @@ export function MemoryPanel({
     setExpression(data.template.expression ?? null)
     setEnabled(data.template.memoryEnabled)
     if (!data.project) {
-      setScope('persona')
+      setScope('role')
     }
   }
   useEffect(() => {
@@ -165,9 +165,9 @@ export function MemoryPanel({
               setExpression(data.template.expression ?? null)
               setEnabled(data.template.memoryEnabled)
             }
-            if (saved?.personaId !== data.persona.id) {
+            if (saved?.roleId !== data.role.id) {
               setConflict(true)
-              setError('此会话的人格已改变。旧人格草稿未提交，请放弃草稿后查看当前人格。')
+              setError('此会话的角色已改变。旧角色草稿未提交，请放弃草稿后查看当前角色。')
             } else if (saved?.revision !== data.revision) {
               setConflict(true)
               setError('这份草稿的原版本已变化，不能直接覆盖。请先保留需要的文字，再放弃草稿并读取最新内容。')
@@ -194,7 +194,7 @@ export function MemoryPanel({
   const act = async (action?: object): Promise<boolean> => {
     if (action && identityChanged) {
       setConflict(true)
-      setError('人格已改变，旧草稿未提交。请放弃草稿后重新读取。')
+      setError('角色已改变，旧草稿未提交。请放弃草稿后重新读取。')
       return false
     }
     setBusy(true)
@@ -210,8 +210,8 @@ export function MemoryPanel({
             }
           : {}
       )
-      if (!action && dirty && data.persona.id !== view?.persona.id) {
-        setError('另一个窗口切换了人格；请取消当前编辑后刷新，草稿未被覆盖。')
+      if (!action && dirty && data.role.id !== view?.role.id) {
+        setError('另一个窗口切换了角色；请取消当前编辑后刷新，草稿未被覆盖。')
         return false
       }
       if (
@@ -223,7 +223,7 @@ export function MemoryPanel({
         accept(data)
       }
       setDraftRevision(undefined)
-      setDraftPersona('')
+      setDraftRole('')
       setConflict(false)
       return true
     } catch (e: unknown) {
@@ -240,7 +240,7 @@ export function MemoryPanel({
     beginEdit()
     setEditing(entry.id)
     setNote(entry.text)
-    setScope(entry.project ? 'project' : 'persona')
+    setScope(entry.project ? 'project' : 'role')
   }
   return (
     <div
@@ -256,14 +256,14 @@ export function MemoryPanel({
         </div>
         {view && (
           <p className="px-muted">
-            当前人格：<strong>{view.persona.name}</strong> · 项目：
+            当前角色：<strong>{view.role.name}</strong> · 项目：
             {view.project ? view.project.split(/[\\/]/).filter(Boolean).pop() : '未关联项目'}
-            {view.binding.locked ? ' · 会话人格已固定' : ''}
+            {view.binding.locked ? ' · 会话角色已固定' : ''}
           </p>
         )}
         <div className="px-actions" role="group" aria-label="记忆页面">
           {[
-            ['persona', view?.binding.channel?.access === 'public' ? '人格配置' : '人格记忆'],
+            ['role', view?.binding.channel?.access === 'public' ? '角色配置' : '角色记忆'],
             ...(view?.binding.channel?.access === 'public' ? [['conversation-memory', '本聊天记忆']] : []),
             ['history', '经历与历史'],
             ['knowledge', '知识与 Skills']
@@ -284,7 +284,7 @@ export function MemoryPanel({
           </p>
         )}
         {!draft && <p role="alert">当前窗口草稿已满。本页新编辑暂不能跨页保留，请先保存其他草稿。</p>}
-        {tab === 'persona' && (
+        {tab === 'role' && (
           <button style={controlStyle} disabled={busy || dirty} onClick={() => void act()}>
             刷新记录
           </button>
@@ -292,7 +292,7 @@ export function MemoryPanel({
         {error && <p role="alert">{error} </p>}
         {loadError && <p role="alert">{loadError}</p>}
         {dirty && skillRequest && handledSkill.current !== skillRequest.serial && (
-          <p role="status">先保存或取消当前人格编辑，再打开技能 {skillRequest.name}。草稿仍保留。</p>
+          <p role="status">先保存或取消当前角色编辑，再打开技能 {skillRequest.name}。草稿仍保留。</p>
         )}
         {conflict && (
           <button disabled={busy} onClick={discardDraft}>
@@ -303,12 +303,12 @@ export function MemoryPanel({
         {view && !identityChanged && (
           <>
             {tab === 'conversation-memory' && (
-              <ChannelNotesPanel key={sessionId + ':' + view.persona.id} url={url} />
+              <ChannelNotesPanel key={sessionId + ':' + view.role.id} url={url} />
             )}
             <div hidden={tab !== 'history'}>
               <SegmentPanel key={sessionId + ':segments'} url={url} visible={visible && tab === 'history'} />
               <HistoryPanel
-                key={view.persona.id}
+                key={view.role.id}
                 url={url}
                 visible={visible && tab === 'history'}
                 openSession={openSession}
@@ -316,9 +316,9 @@ export function MemoryPanel({
             </div>
             {tab === 'knowledge' && (
               <KnowledgePanel
-                key={sessionId + view.persona.id}
+                key={sessionId + view.role.id}
                 sessionId={sessionId}
-                personaId={view.persona.id}
+                roleId={view.role.id}
                 project={view.project}
                 skillRequest={skillRequest}
               />
@@ -331,8 +331,8 @@ export function MemoryPanel({
               openTasks={openTasks}
               onError={setError}
             />
-            <section hidden={tab !== 'persona'}>
-              <PersonaConfigSection
+            <section hidden={tab !== 'role'}>
+              <RoleConfigSection
                 sessionId={sessionId}
                 url={url}
                 visible={visible}
@@ -379,7 +379,7 @@ export function MemoryPanel({
                 openSession={openSession}
                 prepareCreatedSession={prepareCreatedSession}
               />
-              <PersonaMemoriesSection
+              <RoleMemoriesSection
                 url={url}
                 view={view}
                 busy={busy}

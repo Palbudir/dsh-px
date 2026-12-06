@@ -104,7 +104,7 @@ export function QqUsageGuide({ sessionModelSelection }: { sessionModelSelection?
     <details className="px-card">
       <summary>使用方法与范围</summary>
       <ol style={{ paddingLeft: 22, lineHeight: 1.9 }}>
-        <li>准备并登录专用 QQ 桥，填写上面的账号、授权成员、独立工作区和人格。</li>
+        <li>准备并登录专用 QQ 桥，填写上面的账号、授权成员、独立工作区和角色。</li>
         <li>保存连接配置，点击“检查已保存的连接”，核对成功后开启接入并保存。</li>
         <li>点击“发测试消息给负责人”，再从你的 QQ 私聊回复一条消息，验证模型回答。</li>
         <li>
@@ -113,7 +113,7 @@ export function QqUsageGuide({ sessionModelSelection }: { sessionModelSelection?
         </li>
       </ol>
       <p>
-        私聊和每个群分别保存上下文。公共聊天只用公开介绍和共享知识，不能访问人格私有记忆或其他聊天。负责人私聊可使用原生任务和工具权限。
+        私聊和每个群分别保存上下文。公共聊天只用公开介绍和共享知识，不能访问角色私有记忆或其他聊天。负责人私聊可使用原生任务和工具权限。
       </p>
       <p>
         负责人命令：<code>/help</code>、<code>/new</code>、<code>/stop</code>、<code>/status</code>

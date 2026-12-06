@@ -169,7 +169,7 @@ export function installContextPolicy(ctx: any): void {
       return {
         ...assembly,
         contexts: assembly.contexts.map((entry: any) => {
-          if (entry.name === 'dsh-px-persona-memory' && get(ctx, 'pxMemoryContext'))
+          if (entry.name === 'dsh-px-role-memory' && get(ctx, 'pxMemoryContext'))
             return { ...entry, text: get(ctx, 'pxMemoryContext').render(agent, b) }
           // Keep identity, authorization and executable tool contracts intact. Only optional copied history shrinks.
           if (entry.name !== 'dsh-px-work-ledger' || entry.text.length <= b.ledgerChars) return entry

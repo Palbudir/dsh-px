@@ -24,7 +24,7 @@ export interface ChannelInboxEvent extends ChannelInboxOwner {
 export type IngressPhase = 'received' | 'dispatching' | 'admitted' | 'uncertain' | 'cancelled' | 'control'
 
 export interface ChannelRecipient {
-  personaId: string
+  roleId: string
   routeRevision: number
   /** Trusted coordinator-selected task root; never copied from incoming message prose. */
   executionSessionId?: string
@@ -60,24 +60,24 @@ export const inboxHash = (value: unknown): string =>
 export function recipientJson(value: ChannelRecipient): string {
   if (
     !value ||
-    !isValidChannelId(value.personaId) ||
+    !isValidChannelId(value.roleId) ||
     !Number.isSafeInteger(value.routeRevision) ||
     value.routeRevision < 0
   ) {
-    throw Error('收件目标人格或路由版本无效')
+    throw Error('收件目标角色或路由版本无效')
   }
   if (value.executionSessionId !== undefined && !isValidChannelId(value.executionSessionId)) {
     throw Error('任务接收会话无效')
   }
   return JSON.stringify({
-    personaId: value.personaId,
+    roleId: value.roleId,
     routeRevision: value.routeRevision,
     ...(value.executionSessionId ? { executionSessionId: value.executionSessionId } : {})
   })
 }
 
 export function claimJson(claim: IngressClaim): string {
-  if (![claim.epoch, claim.personaId, claim.sessionId, claim.requestId].every(isValidChannelId)) {
+  if (![claim.epoch, claim.roleId, claim.sessionId, claim.requestId].every(isValidChannelId)) {
     throw Error('收件投递归属无效')
   }
   recipientJson(claim)
@@ -89,7 +89,7 @@ export function claimJson(claim: IngressClaim): string {
   }
   return JSON.stringify({
     epoch: claim.epoch,
-    personaId: claim.personaId,
+    roleId: claim.roleId,
     routeRevision: claim.routeRevision,
     sessionId: claim.sessionId,
     requestId: claim.requestId,

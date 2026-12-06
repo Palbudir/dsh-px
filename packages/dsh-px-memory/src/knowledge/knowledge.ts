@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { MemoryJsonValue, MemorySourceRuntime } from 'dsh-mnemon/contracts'
 import { DocumentSearchPager } from './document-search'
-import { MemoryError, type MemoryStore } from '../persona/store'
+import { MemoryError, type MemoryStore } from '../role/store'
 import { MemoryFeedback, rankMemoryMatch } from '../memory/memory-feedback'
 import { KNOWLEDGE_SCOPES, SCOPE_LABELS } from './knowledge-types'
 import type * as K from './knowledge-types'
@@ -341,7 +341,7 @@ export class KnowledgeBank {
     const blockedLegacy =
       !ns.conversation && legacyConversationTitle(key) && !origin && !oldMetadata?.sharedBy
     if (blockedLegacy) {
-      throw new MemoryError('此主题属于人格交流记忆，请通过对应聊天的记忆入口修改', 403)
+      throw new MemoryError('此主题属于角色交流记忆，请通过对应聊天的记忆入口修改', 403)
     }
     const fallbackSources = old ? unwrapEnvelope(await this.rawDoc(ns, old.id)).metadata.sources : []
     const mutation = await prepareKnowledgeMutation({

@@ -179,22 +179,22 @@ export class FeishuChannel {
       'pxChannels'
     )
     const resources = svc<
-      { allowsChannel(personaId: string, provider: string, accountId: string): boolean } | undefined
-    >('pxPersonaResources')
+      { allowsChannel(roleId: string, provider: string, accountId: string): boolean } | undefined
+    >('pxRoleResources')
     return (
       !this.stop.signal.aborted &&
       current?.enabled === true &&
       sameChannelAccount(current, this.account) &&
       (!row ||
-        (row.recipient.personaId === route!.personaId &&
+        (row.recipient.roleId === route!.roleId &&
           row.recipient.routeRevision === route!.routeRevision &&
           pxChannels?.routeAvailable?.(current.accountId, row.event.conversationId) !== false &&
-          resources?.allowsChannel(route!.personaId, 'feishu', current.accountId) === true))
+          resources?.allowsChannel(route!.roleId, 'feishu', current.accountId) === true))
     )
   }
   async start(): Promise<void> {
     if (!this.allowed()) {
-      throw new ChannelError('人格或渠道接收权限不可用', 403)
+      throw new ChannelError('角色或渠道接收权限不可用', 403)
     }
     this.lease = await startFeishuConsumer(
       feishuServiceOf(this.host)('dshIm'),
@@ -289,7 +289,7 @@ export class FeishuChannel {
   }
   private async prepare(row: PendingChannelMessage, signal: AbortSignal): Promise<NativeChannelAdmission> {
     if (!this.allowed(row)) {
-      throw new ChannelError('渠道路由已变化，旧消息没有转交新人格', 409)
+      throw new ChannelError('渠道路由已变化，旧消息没有转交新角色', 409)
     }
     const id = this.sessionId(row)
     let pending = this.opening.get(id)
@@ -315,7 +315,7 @@ export class FeishuChannel {
       !!binding &&
       !binding.pending &&
       !!route &&
-      binding.personaId === route.personaId &&
+      binding.roleId === route.roleId &&
       channel?.provider === 'feishu' &&
       channel.accountId === this.account.accountId &&
       channel.access === 'public' &&

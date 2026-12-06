@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore } from '../../packages/dsh-px-memory/src/persona/store'
+import { MemoryStore } from '../../packages/dsh-px-memory/src/role/store'
 import { KnowledgeBank } from '../../packages/dsh-px-memory/src/knowledge/knowledge'
 import {
   pxKnowledgeSource,
@@ -21,9 +21,9 @@ function fixture(t: any) {
   const identities = new MemoryStore(join(root, 'memory.json'))
   identities.bind('session-a')
   let s = identities.read()
-  s = identities.action(s.revision, { type: 'create', name: '另一人格' }, 'session-b', projectA)
-  const other = s.personas.find((p) => p.id !== 'default')!
-  identities.bind('session-c', { personaId: other.id })
+  s = identities.action(s.revision, { type: 'create', name: '另一角色' }, 'session-b', projectA)
+  const other = s.roles.find((p) => p.id !== 'default')!
+  identities.bind('session-c', { roleId: other.id })
   const bank = new KnowledgeBank(join(root, 'knowledge'), identities)
   const cleanups: Array<() => Promise<void>> = []
   t.after(async () => {
@@ -42,16 +42,16 @@ function fixture(t: any) {
     aElsewhere: { sessionId: 'session-a', project: projectB }
   }
 }
-test('four scopes isolate persona and project with actual Mnemon document engine', async (t) => {
+test('four scopes isolate role and project with actual Mnemon document engine', async (t) => {
   const { bank, a, b, aElsewhere } = fixture(t)
-  for (const scope of ['persona', 'persona-project', 'project', 'global'] as const) {
+  for (const scope of ['role', 'role-project', 'project', 'global'] as const) {
     const before = await bank.catalog(a, scope)
     await bank.write(a, scope, { key: '共同测试主题', body: 'scope-canary', revision: before.revision })
     const other = await bank.catalog(b, scope),
       elsewhere = await bank.catalog(aElsewhere, scope)
     assert.equal(other.documents.length, scope === 'project' || scope === 'global' ? 1 : 0, scope)
-    assert.equal(elsewhere.documents.length, scope === 'persona' || scope === 'global' ? 1 : 0, scope)
-    if (scope === 'persona') {
+    assert.equal(elsewhere.documents.length, scope === 'role' || scope === 'global' ? 1 : 0, scope)
+    if (scope === 'role') {
       const own = await bank.catalog(a, scope)
       await assert.rejects(bank.read(b, scope, own.documents[0].id), (error: any) => error.status === 404)
     }
@@ -59,15 +59,15 @@ test('four scopes isolate persona and project with actual Mnemon document engine
 })
 test('correction replaces current body, fences concurrent writes and invalidates shared descendants', async (t) => {
   const { bank, a } = fixture(t)
-  const start = await bank.catalog(a, 'persona')
-  const first = await bank.write(a, 'persona', {
+  const start = await bank.catalog(a, 'role')
+  const first = await bank.write(a, 'role', {
     key: '发布条件',
     body: 'OLD_WRONG_791',
     revision: start.revision
   })
   const project = await bank.share(
     a,
-    'persona',
+    'role',
     first.document.id,
     'project',
     (await bank.catalog(a, 'project')).revision,
@@ -81,7 +81,7 @@ test('correction replaces current body, fences concurrent writes and invalidates
     (await bank.catalog(a, 'global')).revision,
     1
   )
-  const revised = await bank.write(a, 'persona', {
+  const revised = await bank.write(a, 'role', {
     key: '发布条件',
     body: 'NEW_CORRECT_820',
     revision: first.revision
@@ -89,10 +89,10 @@ test('correction replaces current body, fences concurrent writes and invalidates
   assert.equal(revised.document.id, first.document.id)
   assert.equal(revised.document.revision, 2)
   await assert.rejects(
-    bank.write(a, 'persona', { key: '发布条件', body: 'late old result', revision: first.revision }),
+    bank.write(a, 'role', { key: '发布条件', body: 'late old result', revision: first.revision }),
     /已经变化/
   )
-  assert.equal((await bank.search(a, 'persona', 'OLD_WRONG_791')).results.length, 0)
+  assert.equal((await bank.search(a, 'role', 'OLD_WRONG_791')).results.length, 0)
   assert.equal((await bank.search(a, 'project', 'OLD_WRONG_791')).results.length, 0)
   const stale = await bank.read(a, 'global', global.document.id)
   assert.equal(stale.document.current, false)
@@ -103,8 +103,8 @@ test('correction replaces current body, fences concurrent writes and invalidates
       a,
       'project',
       project.document.id,
-      'persona-project',
-      (await bank.catalog(a, 'persona-project')).revision,
+      'role-project',
+      (await bank.catalog(a, 'role-project')).revision,
       1
     ),
     /不能继续分享/
@@ -155,8 +155,8 @@ test('public Mnemon compiler composes PX source and enforces readonly routes wit
     },
     { instanceId: 'px-knowledge-test' }
   )
-  const initial = await bank.catalog(a, 'persona')
-  const saved = await bank.write(a, 'persona', {
+  const initial = await bank.catalog(a, 'role')
+  const saved = await bank.write(a, 'role', {
     key: '长来源',
     body: '起点' + '正文'.repeat(9000) + '终点',
     revision: initial.revision
@@ -169,11 +169,11 @@ test('public Mnemon compiler composes PX source and enforces readonly routes wit
   assert.equal(turn.view.actionOffers.length, 4)
   for (const item of [...turn.view.routes, ...turn.view.actionOffers]) assert.ok(contract.includes(item.id))
   const route = turn.view.routes.find((r) => r.sourceRouteId === 'read')!.id
-  const first = await turn.executeRoute(route, { scope: 'persona', id: saved.document.id })
+  const first = await turn.executeRoute(route, { scope: 'role', id: saved.document.id })
   assert.equal(first.truncated, true)
   assert.equal(first.items[1].text.length, 12000)
   const next = await turn.executeRoute(route, {
-    scope: 'persona',
+    scope: 'role',
     id: saved.document.id,
     offset: 12000
   })
@@ -181,7 +181,7 @@ test('public Mnemon compiler composes PX source and enforces readonly routes wit
   await assert.rejects(
     turn.executeRoute(route, {
       action: 'write',
-      scope: 'persona',
+      scope: 'role',
       key: 'bad',
       body: 'bad',
       revision: saved.revision

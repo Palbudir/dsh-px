@@ -1,4 +1,4 @@
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 import { nativeReader, service } from './history'
 import type { BoundedHistoryReader } from './native-handoff-read'
 import type { nativeHistoryScope } from './native-history-policy'

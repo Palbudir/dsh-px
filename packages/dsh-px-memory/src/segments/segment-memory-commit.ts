@@ -1,4 +1,4 @@
-import { MemoryError, type MemoryStore } from '../persona/store'
+import { MemoryError, type MemoryStore } from '../role/store'
 import { nativeReader, type HistoryIndex } from '../history/history'
 import { conversationNotePrefix, type KnowledgeBank } from '../knowledge/knowledge'
 import type { SegmentAgentLike, SegmentMessage, SegmentSource } from './segment-context'
@@ -252,11 +252,11 @@ export async function applySegmentMemoryDecision(
       record.memoryTarget.conversation !== !!namespace.conversation ||
       record.identity !== resolveSegmentIdentity(deps.host, deps.identities, sessionId).fingerprint
     ) {
-      throw new MemoryError('记忆建议的渠道或人格范围已变化，未写入', 409)
+      throw new MemoryError('记忆建议的渠道或角色范围已变化，未写入', 409)
     }
     result = await deps.knowledge.write(caller, record.memoryTarget.scope, {
       key: namespace.conversation
-        ? conversationNotePrefix(namespace.conversation.provider, record.personaId) + memory.key
+        ? conversationNotePrefix(namespace.conversation.provider, record.roleId) + memory.key
         : memory.key,
       body: record.memoryTarget.conversation
         ? JSON.stringify({

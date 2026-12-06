@@ -1,9 +1,9 @@
 import { join, dirname, resolve } from 'node:path'
 import { lstat } from 'node:fs/promises'
-import { MemoryError, publicSession } from '../persona/store'
+import { MemoryError, publicSession } from '../role/store'
 import { service } from '../history/history'
 import type { FileReference, KnowledgeCaller } from '../knowledge/knowledge'
-import { personaSkillDirectory } from './persona-skills'
+import { roleSkillDirectory } from './role-skills'
 
 type SessionBindingParam = Parameters<typeof publicSession>[0]
 
@@ -46,9 +46,9 @@ interface NativeAgentLike {
   ctx?: { get?: (name: string) => unknown }
 }
 
-interface PersonaChannelIdentity {
+interface RoleChannelIdentity {
   binding: SessionBindingParam & { pending?: boolean; purpose?: string }
-  persona?: { id?: string; archived?: boolean }
+  role?: { id?: string; archived?: boolean }
 }
 
 interface SkillActionArgs {
@@ -116,19 +116,19 @@ function skillName(value: unknown): string {
   return value
 }
 
-/** A human save may target one managed file, never a redirected ancestor or another persona. */
-async function assertPrivateSkillPath(home: string, personaId: string, name: string): Promise<void> {
-  const ownerRoot = personaSkillDirectory(home, personaId)
+/** A human save may target one managed file, never a redirected ancestor or another role. */
+async function assertPrivateSkillPath(home: string, roleId: string, name: string): Promise<void> {
+  const ownerRoot = roleSkillDirectory(home, roleId)
   for (const path of [
     join(home, 'storages'),
-    join(home, 'storages', 'dsh-px-persona-skills'),
+    join(home, 'storages', 'dsh-px-role-skills'),
     ownerRoot,
     join(ownerRoot, name),
     join(ownerRoot, name, 'SKILL.md')
   ]) {
     try {
       if ((await lstat(path)).isSymbolicLink()) {
-        throw new MemoryError('人格技能保存位置包含链接，请使用所属人格的受管目录', 409)
+        throw new MemoryError('角色技能保存位置包含链接，请使用所属角色的受管目录', 409)
       }
     } catch (error: unknown) {
       const code =
@@ -229,29 +229,29 @@ export async function skillAction(
   args: unknown
 ): Promise<Record<string, unknown>> {
   const input = args as SkillActionArgs
-  const personaSkills = service(host, 'pxPersonaSkills') as { invalidate: () => void } | undefined
-  personaSkills?.invalidate()
+  const roleSkills = service(host, 'pxRoleSkills') as { invalidate: () => void } | undefined
+  roleSkills?.invalidate()
   const { skills, fs, agent } = resolveSkillServices(host, caller)
   if (!skills?.list || !skills?.get) {
     throw new MemoryError('原生 Skills 服务不可用', 503)
   }
   const options = { cwd: caller.project, ...(agent ? { scope: agent } : {}) }
   const identities = service(host, 'pxMemoryChannels') as
-    { inspect?: (sessionId: string) => PersonaChannelIdentity | undefined } | undefined
+    { inspect?: (sessionId: string) => RoleChannelIdentity | undefined } | undefined
   const identity = identities?.inspect?.(caller.sessionId)
-  const privatePersona =
+  const privateRole =
     identity?.binding &&
     !identity.binding.pending &&
     !identity.binding.purpose &&
     !publicSession(identity.binding) &&
-    !identity.persona?.archived
-      ? identity.persona?.id
+    !identity.role?.archived
+      ? identity.role?.id
       : undefined
   const projectRoot = caller.project && fs ? await nativeSkillProjectRoot(fs, caller.project) : undefined
   const directories = {
     project: projectRoot ? join(projectRoot, '.dsh', 'skills') : null,
     global: join(home, 'skills'),
-    persona: privatePersona ? personaSkillDirectory(home, privatePersona) : null
+    role: privateRole ? roleSkillDirectory(home, privateRole) : null
   }
   if (input.action === 'list') {
     return { skills: await skills.list(options), directories }
@@ -274,14 +274,14 @@ export async function skillAction(
     return {
       skill: item,
       version,
-      managed: managed && ['project-dsh', 'user-dsh', 'persona-private'].includes(item.source ?? ''),
+      managed: managed && ['project-dsh', 'user-dsh', 'role-private'].includes(item.source ?? ''),
       directories
     }
   }
   if (
     input.action !== 'save' ||
     typeof input.scope !== 'string' ||
-    !['project', 'global', 'persona'].includes(input.scope)
+    !['project', 'global', 'role'].includes(input.scope)
   ) {
     throw new MemoryError('技能操作或范围无效')
   }
@@ -294,9 +294,9 @@ export async function skillAction(
     throw new MemoryError('当前会话的原生文件权限暂不可用，请重新打开会话', 503)
   }
   const policy = sandbox.resolve({ session: agent.session })
-  const manualPrivateSave = input.scope === 'persona' && caller.actor === 'human'
-  if (input.scope === 'persona' && !privatePersona) {
-    throw new MemoryError('当前会话不能编辑人格私有技能', 403)
+  const manualPrivateSave = input.scope === 'role' && caller.actor === 'human'
+  if (input.scope === 'role' && !privateRole) {
+    throw new MemoryError('当前会话不能编辑角色私有技能', 403)
   }
   if (input.scope === 'project' && !caller.project) {
     throw new MemoryError('项目技能需要当前项目')
@@ -315,8 +315,8 @@ export async function skillAction(
   const base =
     input.scope === 'project'
       ? directories.project!
-      : input.scope === 'persona'
-        ? directories.persona!
+      : input.scope === 'role'
+        ? directories.role!
         : directories.global
   const path = join(base, name, 'SKILL.md')
   if (input.expectedRoot !== base) {
@@ -341,8 +341,8 @@ export async function skillAction(
     if (existing['dsh-px-managed'] !== true) {
       throw new MemoryError('此技能由其他来源管理，请使用原文件编辑入口', 409)
     }
-    if (input.scope === 'persona' && existing['dsh-px-persona'] !== privatePersona) {
-      throw new MemoryError('技能不属于本会话人格', 403)
+    if (input.scope === 'role' && existing['dsh-px-role'] !== privateRole) {
+      throw new MemoryError('技能不属于本会话角色', 403)
     }
   } else if (input.version) {
     throw new MemoryError('原技能文件已不存在，请刷新', 409)
@@ -353,7 +353,7 @@ export async function skillAction(
     'disable-model-invocation': !input.enabled,
     'user-invocable': input.enabled,
     'dsh-px-managed': true,
-    ...(input.scope === 'persona' ? { 'dsh-px-persona': privatePersona } : {}),
+    ...(input.scope === 'role' ? { 'dsh-px-role': privateRole } : {}),
     ...(input.knowledge ? { 'dsh-px-knowledge': input.knowledge } : {})
   }
   const { stringify: stringifyYaml } = await import('yaml')
@@ -361,21 +361,16 @@ export async function skillAction(
   try {
     let writeTarget = target
     if (manualPrivateSave) {
-      await assertPrivateSkillPath(home, privatePersona!, name)
+      await assertPrivateSkillPath(home, privateRole!, name)
       writeTarget = await fs.resolve(path, { cwd: caller.project })
       if (!target.targetKey || target.targetKey !== writeTarget.targetKey) {
         throw new MemoryError('技能保存位置已变化，请刷新后核对', 409)
       }
     }
-    if (input.scope === 'persona') {
+    if (input.scope === 'role') {
       const fresh = identities?.inspect?.(caller.sessionId)
-      if (
-        !fresh ||
-        fresh.persona?.id !== privatePersona ||
-        fresh.persona?.archived ||
-        publicSession(fresh.binding)
-      ) {
-        throw new MemoryError('人格或资料范围已经改变，草稿未写入', 409)
+      if (!fresh || fresh.role?.id !== privateRole || fresh.role?.archived || publicSession(fresh.binding)) {
+        throw new MemoryError('角色或资料范围已经改变，草稿未写入', 409)
       }
     }
     result = await fs.writeText(
@@ -397,7 +392,7 @@ export async function skillAction(
     throw error
   }
   let discovery = 'pending'
-  personaSkills?.invalidate()
+  roleSkills?.invalidate()
   for (let attempt = 0; attempt < 12; attempt++) {
     try {
       const listed = (await skills.list(options)).find(

@@ -4,7 +4,7 @@ import type {
   MemoryReadGrant,
   MemorySourceRuntime
 } from 'dsh-mnemon/contracts'
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 
 interface Candidate {
   id: string
@@ -239,7 +239,7 @@ export class DocumentSearchPager {
           }
         }
         while (active.materialized.length < offset + 8 && !active.done) {
-          // Each refill reads only its original native grant subset; other personas never enter this View.
+          // Each refill reads only its original native grant subset; other roles never enter this View.
           for (const bucket of active.buckets) {
             await fill(bucket)
           }

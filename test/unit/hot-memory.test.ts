@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore, memoryContext } from '../../packages/dsh-px-memory/src/persona/store'
+import { MemoryStore, memoryContext } from '../../packages/dsh-px-memory/src/role/store'
 import { HistoryIndex } from '../../packages/dsh-px-memory/src/history/history'
 import { HotMemory, type HotMemoryCaller } from '../../packages/dsh-px-memory/src/memory/hot-memory'
 
@@ -12,7 +12,7 @@ function fixture(t: any) {
     file = join(root, 'memory.json'),
     store = new MemoryStore(file)
   store.bind('a', { locked: true })
-  store.bind('b', { personaId: store.createPersona('B').id, locked: true })
+  store.bind('b', { roleId: store.createRole('B').id, locked: true })
   store.bind('public', {
     channel: {
       provider: 'qq',
@@ -91,9 +91,9 @@ function fixture(t: any) {
       hot.close()
       hot = new HotMemory(store, join(root, 'feedback.sqlite'), reader)
     },
-    current: () => store.persona(store.read(), 'a'),
+    current: () => store.role(store.read(), 'a'),
     save: (text: string, id?: string) =>
-      hot.save(human, store.read().revision, { text, id, scope: 'persona' }, [
+      hot.save(human, store.read().revision, { text, id, scope: 'role' }, [
         { sessionId: 'a', seq: id ? 1 : 0 }
       ])
   }
@@ -129,8 +129,8 @@ test('hot memories retain revisioned source pointers; duplicate feedback ranks b
     'frozen identity cannot re-inject a corrected entry'
   )
   await assert.rejects(f.hot.judge(f.human, input), /已被修改/)
-  await f.hot.save(f.human, f.store.read().revision, { id: old.id, text: 'MANUAL_THIRD', scope: 'persona' })
-  await f.hot.save(f.human, f.store.read().revision, { id: old.id, text: 'MANUAL_FOURTH', scope: 'persona' })
+  await f.hot.save(f.human, f.store.read().revision, { id: old.id, text: 'MANUAL_THIRD', scope: 'role' })
+  await f.hot.save(f.human, f.store.read().revision, { id: old.id, text: 'MANUAL_FOURTH', scope: 'role' })
   f.reopen()
   const later = f.current().memories.find((m) => m.id === old.id)!
   assert.equal(later.entryRevision, 4)
@@ -140,7 +140,7 @@ test('hot memories retain revisioned source pointers; duplicate feedback ranks b
   assert.equal(later.origin?.provenance?.events[0].seq, 0, 'multiple edits retain original source anchor')
 })
 
-test('late hot-memory writes and feedback cannot resurrect a forgotten entry; persona and public scopes hold', async (t) => {
+test('late hot-memory writes and feedback cannot resurrect a forgotten entry; role and public scopes hold', async (t) => {
   const f = fixture(t)
   await f.save('FORGET_ME')
   const old = f.current().memories[0],
@@ -163,7 +163,7 @@ test('late hot-memory writes and feedback cannot resurrect a forgotten entry; pe
   release()
   await assert.rejects(pending, /不属于/)
   await assert.rejects(
-    f.hot.save(f.human, revision, { id: old.id, text: 'late rewrite', scope: 'persona' }),
+    f.hot.save(f.human, revision, { id: old.id, text: 'late rewrite', scope: 'role' }),
     /已变化/
   )
   assert.deepEqual(f.current().memories, [])
@@ -177,7 +177,7 @@ test('late hot-memory writes and feedback cannot resurrect a forgotten entry; pe
   await assert.rejects(
     f.hot.save({ ...f.human, sessionId: 'public' }, f.store.read().revision, {
       text: 'private leak',
-      scope: 'persona'
+      scope: 'role'
     }),
     /私有约定/
   )
@@ -187,7 +187,7 @@ test('human management while memory is off does not enable model reads or writes
   const f = fixture(t)
   await f.save('LEGACY')
   const json = JSON.parse(readFileSync(f.file, 'utf8')),
-    old = json.personas[0].memories[0]
+    old = json.roles[0].memories[0]
   delete old.entryRevision
   delete old.provenance
   old.feedback = { confirmed: true, strength: 999, count: 999, disputed: false }
@@ -206,7 +206,7 @@ test('human management while memory is off does not enable model reads or writes
   assert.equal(f.current().memoryEnabled, false)
   assert.deepEqual(f.hot.project(snapshot, 'model', true).memories, [])
   await assert.rejects(
-    f.hot.save(f.model, f.store.read().revision, { text: 'not allowed', scope: 'persona', actor: 'human' }),
+    f.hot.save(f.model, f.store.read().revision, { text: 'not allowed', scope: 'role', actor: 'human' }),
     /已关闭/
   )
   await assert.rejects(

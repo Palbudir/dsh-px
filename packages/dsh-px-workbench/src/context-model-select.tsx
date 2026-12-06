@@ -154,11 +154,11 @@ function ModelSeat({ openSession, pxSessionId, ...props }: any): unknown {
             」档需要新会话。
           </p>
           <p>
-            保留当前人格与工作区，提供历史和工作账本的接续入口。原会话草稿留在原处；新会话不会自动发送消息或恢复任务。
+            保留当前角色与工作区，提供历史和工作账本的接续入口。原会话草稿留在原处；新会话不会自动发送消息或恢复任务。
           </p>
           {error && <p role="alert">{error}</p>}
           {!pending.status.canContinue && (
-            <p>请先启用“人格与经历”插件以接续历史；也可以从左侧新建空白会话。</p>
+            <p>请先启用“角色与经历”插件以接续历史；也可以从左侧新建空白会话。</p>
           )}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button

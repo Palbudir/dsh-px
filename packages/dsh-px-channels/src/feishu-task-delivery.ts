@@ -366,7 +366,7 @@ export function buildTaskStatus(
         taskId: r.sessionId,
         requesterId: r.channel.task!.requesterId,
         conversationId: r.channel.conversationId,
-        personaId: r.personaId,
+        roleId: r.roleId,
         state: agents.get(r.sessionId)?.status ?? 'stored',
         paused:
           deps.outputControllers.get(r.sessionId)?.signal.aborted === true ||

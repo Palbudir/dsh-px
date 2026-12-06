@@ -1,13 +1,13 @@
 import type { MemoryJsonValue, MemorySourceRuntime } from 'dsh-mnemon/contracts'
 import type { FeedbackKind, PresentedFeedback } from '../memory/memory-feedback'
 
-export const KNOWLEDGE_SCOPES = ['persona', 'persona-project', 'project', 'global'] as const
+export const KNOWLEDGE_SCOPES = ['role', 'role-project', 'project', 'global'] as const
 
 export type KnowledgeScope = (typeof KNOWLEDGE_SCOPES)[number]
 
 export const SCOPE_LABELS: Record<KnowledgeScope, string> = {
-  persona: '人格私有',
-  'persona-project': '人格 × 项目',
+  role: '角色私有',
+  'role-project': '角色 × 项目',
   project: '项目共享',
   global: '全局共享'
 }
@@ -26,7 +26,7 @@ export interface FileReference {
 
 export interface KnowledgeNamespace {
   scope: KnowledgeScope
-  personaId?: string
+  roleId?: string
   project?: string
   conversation?: { provider: string; accountId: string; id: string }
 }

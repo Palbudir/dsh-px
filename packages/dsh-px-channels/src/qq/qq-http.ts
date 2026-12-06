@@ -83,7 +83,7 @@ export function registerQqHttp(deps: QqHttpDeps): void {
         revision: lastConfiguration?.revision ?? '',
         settings: lastConfiguration?.settings ?? { ...DEFAULT_QQ_SETTINGS },
         credentialConfigured: false,
-        personas: ctx.pxMemoryChannels.personas(),
+        roles: ctx.pxMemoryChannels.roles(),
         workspaces: [],
         active: 0,
         connection: {
@@ -124,7 +124,7 @@ export function registerQqHttp(deps: QqHttpDeps): void {
       sessionModelSelection: typeof controller?.selectModelForSession === 'function',
       suggestedWorkspace: join(home, 'im', 'qq'),
       credentialConfigured,
-      personas: ctx.pxMemoryChannels.personas(),
+      roles: ctx.pxMemoryChannels.roles(),
       workspaces: (workspaceRegistry?.list() ?? []).map((w) => ({ id: w.id, path: w.path })),
       active: busyAgents(config.settings.accountId).length,
       pendingInteractions: current?.pendingInteractions() ?? [],
@@ -168,8 +168,8 @@ export function registerQqHttp(deps: QqHttpDeps): void {
     }
     next.enabled = inputSettings.enabled as boolean
     const clean = parseQqSettings(next)
-    if (clean.enabled && !ctx.pxMemoryChannels.personas().some((p) => p.id === clean.personaId)) {
-      throw new QqError('所选人格已不可用，请重新选择')
+    if (clean.enabled && !ctx.pxMemoryChannels.roles().some((p) => p.id === clean.roleId)) {
+      throw new QqError('所选角色已不可用，请重新选择')
     }
     if (clean.enabled && clean.model) {
       const llm = getHostService<{ resolveCallConfig(model: unknown): Promise<unknown> }>(ctx, 'llm')
@@ -195,8 +195,8 @@ export function registerQqHttp(deps: QqHttpDeps): void {
       const controller = getHostService<{ modelCatalog(): Promise<unknown> }>(ctx, 'sessionController')
       return controller!.modelCatalog()
     }
-    if (input.action === 'create-persona') {
-      return ctx.pxMemoryChannels.createPersona!(input.name)
+    if (input.action === 'create-role') {
+      return ctx.pxMemoryChannels.createRole!(input.name)
     }
     if (input.action === 'attention') {
       if (!current) {
@@ -208,14 +208,14 @@ export function registerQqHttp(deps: QqHttpDeps): void {
       current.saveAttention(input.revision as number, input.settings as unknown as QqAttentionSettings)
       return snapshot()
     }
-    if (input.action === 'persona-route' || input.action === 'persona-route-status') {
+    if (input.action === 'role-route' || input.action === 'role-route-status') {
       if (!current || input.accountId !== state.settings.accountId) {
         throw new QqError('QQ 账号已变化或未开启，请刷新', 409)
       }
-      if (input.action === 'persona-route-status') {
-        return current.personaRouteStatus(input.chatId as string)
+      if (input.action === 'role-route-status') {
+        return current.roleRouteStatus(input.chatId as string)
       }
-      await current.changePersonaRoute(input)
+      await current.changeRoleRoute(input)
       return snapshot()
     }
     if (input.action === 'attention-observer') {
@@ -260,7 +260,7 @@ export function registerQqHttp(deps: QqHttpDeps): void {
       await current.retryPersistence()
       return {
         message:
-          '接续记录已保存。保留的新消息将按当前模式处理；结果不确定的旧请求不会重跑，未完成的人格切换仍需恢复。'
+          '接续记录已保存。保留的新消息将按当前模式处理；结果不确定的旧请求不会重跑，未完成的角色切换仍需恢复。'
       }
     }
     if (input.action === 'stop') {

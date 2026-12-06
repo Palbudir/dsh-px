@@ -92,11 +92,11 @@ function KnowledgeSourcePage({
     <div className="px-ui" style={{ padding: 16, overflowWrap: 'anywhere' }}>
       <h3>PX 知识</h3>
       <p>
-        人格私有与公共知识分开保存。这里只展示当前原生访问范围；编辑、分享和 Skills
+        角色私有与公共知识分开保存。这里只展示当前原生访问范围；编辑、分享和 Skills
         管理可从统一的“记忆与知识”页面进入。
       </p>
       {!source.sessionId && (
-        <p className="px-muted">当前没有绑定会话，仅显示公共范围。私有知识需要先选择对应人格的会话。</p>
+        <p className="px-muted">当前没有绑定会话，仅显示公共范围。私有知识需要先选择对应角色的会话。</p>
       )}
       {source.sessionId && (
         <button style={controlStyle} onClick={() => openSession(source.sessionId!)}>
@@ -150,7 +150,7 @@ function KnowledgeSourcePage({
   )
 }
 
-/** Public Mnemon child-slot contract; no hard client import, so disabling Mnemon cannot break the persona panel. */
+/** Public Mnemon child-slot contract; no hard client import, so disabling Mnemon cannot break the role panel. */
 export function registerMnemonKnowledgePage(
   host: MnemonPageHost,
   openWorkspace: (id: string) => void
@@ -160,7 +160,7 @@ export function registerMnemonKnowledgePage(
       { name: 'mnemon.source.page', id: 'px-knowledge/library', order: 100, label: 'PX 知识' },
       Object.assign(
         (props: MemorySourcePageProps) => <KnowledgeSourcePage source={props} openSession={openWorkspace} />,
-        { mnemonNavigation: { group: 'storage', primary: true, glyph: '◇', detail: '人格、项目与共享知识' } }
+        { mnemonNavigation: { group: 'storage', primary: true, glyph: '◇', detail: '角色、项目与共享知识' } }
       )
     )
   )

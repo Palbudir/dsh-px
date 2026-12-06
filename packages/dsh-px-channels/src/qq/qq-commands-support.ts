@@ -110,10 +110,10 @@ async function handleContinueCommand(
     'llm'
   )
   await llm!.resolveModelInfo(provider, model)
-  const persona = runtime.memory().inspect(chat.sessionId).persona
+  const role = runtime.memory().inspect(chat.sessionId).role
   const sessionId = await runtime.memory().continue(chat.sessionId, {
     requestId: randomUUID(),
-    personaId: persona!.id,
+    roleId: role!.id,
     handoff: true
   })
   runtime.assertActive()
@@ -203,7 +203,7 @@ export async function executeQqCommand(
       await runtime.groupTasks.newSession(chatId, sender)
       await bridge.send(
         chatId,
-        '已新建你的群任务会话，采用当前默认人格与模型。旧记录保留；用 /task 发送新要求。'
+        '已新建你的群任务会话，采用当前默认角色与模型。旧记录保留；用 /task 发送新要求。'
       )
       return true
     }

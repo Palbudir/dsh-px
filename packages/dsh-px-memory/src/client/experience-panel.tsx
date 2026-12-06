@@ -37,12 +37,12 @@ function errorMessage(error: unknown): string {
 /** A short review flow, backed by native Skills records and native background Jobs. */
 export function ExperiencePanel({
   sessionId,
-  personaId,
+  roleId,
   project,
   onAdopted
 }: {
   sessionId: string
-  personaId: string
+  roleId: string
   project: string | null
   onAdopted: () => Promise<void>
 }): unknown {
@@ -54,7 +54,7 @@ export function ExperiencePanel({
       /* Storage may be unavailable in restricted contexts. */
     }
     return drafts.acquire(
-      'px-experience-form:' + sessionId + ':' + personaId,
+      'px-experience-form:' + sessionId + ':' + roleId,
       { selected: null as ExperienceDraftDetailData | null, body: '' },
       storage,
       (value) =>
@@ -62,7 +62,7 @@ export function ExperiencePanel({
         value.body.length <= 16000 &&
         (!value.selected || typeof value.selected.value?.draft?.content === 'string')
     )
-  }, [sessionId, personaId])
+  }, [sessionId, roleId])
   const saved = draft?.getSnapshot()
   const [view, setView] = useState<ExperienceView | null>(null)
   const [error, setError] = useState('')
@@ -303,7 +303,7 @@ export function ExperiencePanel({
         </button>
       </div>
       <p className="px-muted">
-        从已结束的轮次提炼方法，候选仅此人格在本项目可见。使用来源模型的较低推理档（若支持）；由你采纳后才写入共享
+        从已结束的轮次提炼方法，候选仅此角色在本项目可见。使用来源模型的较低推理档（若支持）；由你采纳后才写入共享
         Skill。
       </p>
       {error && <p role="alert">{error}</p>}

@@ -166,8 +166,8 @@ export async function admitQqEvent(
 ): Promise<void> {
   runtime.assertActive()
   const chatId = resolveChatId(event)
-  if (!runtime.personaAccountAllowed(runtime.personaForChat(chatId))) {
-    throw new QqError('本聊天人格未获准使用此 QQ 账号；输入保留在收件记录中', 403)
+  if (!runtime.roleAccountAllowed(runtime.roleForChat(chatId))) {
+    throw new QqError('本聊天角色未获准使用此 QQ 账号；输入保留在收件记录中', 403)
   }
   const senderId = String(event.user_id)
   const messageId =
@@ -312,8 +312,8 @@ export async function withQqDelivery<T>(
         sessionId: source,
         assert: () => {
           runtime.assertActive()
-          if (!runtime.personaAccountAllowed(runtime.personaForChat(chatId))) {
-            throw new QqError('人格的 QQ 账号授权已撤销，未继续交付', 403)
+          if (!runtime.roleAccountAllowed(runtime.roleForChat(chatId))) {
+            throw new QqError('角色的 QQ 账号授权已撤销，未继续交付', 403)
           }
           lease?.assert()
         }

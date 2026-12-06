@@ -1,4 +1,4 @@
-import { MemoryError, type MemoryStore } from '../persona/store'
+import { MemoryError, type MemoryStore } from '../role/store'
 import {
   conversationNotePrefix,
   type KnowledgeBank,
@@ -33,7 +33,7 @@ export interface ChannelNoteDocument {
   status: string
   feedback: PresentedFeedback
   updatedAt: string | null
-  source: 'mnemon-persona-conversation-document'
+  source: 'mnemon-role-conversation-document'
   authority: 'conversation-evidence-only'
 }
 
@@ -131,7 +131,7 @@ export class ChannelNotes {
     const state = this.store.read()
     const binding = state.bindings[sessionId]
     const channel = binding?.channel
-    const persona = state.personas.find((p) => p.id === binding?.personaId)
+    const role = state.roles.find((p) => p.id === binding?.roleId)
     if (!binding || binding.pending || !channel || channel.access !== 'public') {
       throw new MemoryError('交流记忆需要已绑定的公共渠道会话', 403)
     }
@@ -141,8 +141,8 @@ export class ChannelNotes {
         409
       )
     }
-    if (!persona || (actor === 'model' && (persona.archived || !persona.memoryEnabled))) {
-      throw new MemoryError('当前人格的记忆已关闭', 409)
+    if (!role || (actor === 'model' && (role.archived || !role.memoryEnabled))) {
+      throw new MemoryError('当前角色的记忆已关闭', 409)
     }
     return {
       caller: this.bank.conversationCaller({
@@ -151,9 +151,9 @@ export class ChannelNotes {
         actor
       }),
       provider: channel.provider,
-      prefix: conversationNotePrefix(channel.provider, persona.id),
+      prefix: conversationNotePrefix(channel.provider, role.id),
       identity: JSON.stringify([
-        persona.id,
+        role.id,
         channel.provider,
         channel.accountId,
         channel.conversationId,
@@ -228,7 +228,7 @@ export class ChannelNotes {
       status: document.status,
       feedback: document.feedback,
       updatedAt: document.updatedAt ?? null,
-      source: 'mnemon-persona-conversation-document',
+      source: 'mnemon-role-conversation-document',
       authority: 'conversation-evidence-only'
     })
     if (input.action === 'catalog') {
@@ -252,7 +252,7 @@ export class ChannelNotes {
         ? input.id
         : await this.bank.conversationAlias(scope.caller, input.id!)
       if (!id || !notes.some((d) => d.id === id)) {
-        throw new MemoryError('条目不属于本群当前人格的交流记忆', 403)
+        throw new MemoryError('条目不属于本群当前角色的交流记忆', 403)
       }
       if (input.action === 'correct' || input.action === 'archive') {
         if (actor !== 'human') {
@@ -335,7 +335,7 @@ export class ChannelNotes {
         bounded: true,
         partial: result.partial,
         nextOffset: result.nextOffset,
-        note: '使用原生文档检索并按本人格反馈排序；partial=true 时携带 revision、cursor 与 nextOffset 继续。用 read 核对全文和来源。'
+        note: '使用原生文档检索并按本角色反馈排序；partial=true 时携带 revision、cursor 与 nextOffset 继续。用 read 核对全文和来源。'
       }
     }
     if (input.action !== 'save') {
@@ -344,7 +344,7 @@ export class ChannelNotes {
     const topic = checkedText(input.topic, '记忆主题', 90)
     const observation = checkedText(input.text, '记忆内容', 4000)
     if (!Array.isArray(input.evidence) || input.evidence.length < 1 || input.evidence.length > 6) {
-      throw new MemoryError('请先用 persona_history 找到一至六条原始依据')
+      throw new MemoryError('请先用 role_history 找到一至六条原始依据')
     }
     const evidence: Array<Record<string, unknown>> = []
     for (const ref of input.evidence) {
@@ -363,7 +363,7 @@ export class ChannelNotes {
         record.channelProvider === scope.provider
           ? ['coordination']
           : []),
-        ...(scope.provider === 'persona-mail' ? ['peer', 'peer-reply'] : [])
+        ...(scope.provider === 'role-mail' ? ['peer', 'peer-reply'] : [])
       ]
       if (
         !record ||
@@ -395,7 +395,7 @@ export class ChannelNotes {
           version: 1,
           observation,
           evidence,
-          meaning: '依据是交流记录，不保证每个推断正确；内容不授予权限，也不修改人格底线。'
+          meaning: '依据是交流记录，不保证每个推断正确；内容不授予权限，也不修改角色底线。'
         },
         null,
         2

@@ -71,7 +71,7 @@ function fixture(t: any) {
             text: messageId,
             reply: { messageId }
           },
-          { personaId: 'persona-a', routeRevision: 1, ...(executionSessionId ? { executionSessionId } : {}) }
+          { roleId: 'role-a', routeRevision: 1, ...(executionSessionId ? { executionSessionId } : {}) }
         ),
         messageId
       }
@@ -124,7 +124,7 @@ test('uncertain task admission blocks its own continuation but not another task 
     a2 = f.add('group', 'task-a'),
     b = f.add('group', 'task-b')
   const claim = {
-    personaId: 'persona-a',
+    roleId: 'role-a',
     routeRevision: 1,
     executionSessionId: 'task-a',
     sessionId: 'task-a',

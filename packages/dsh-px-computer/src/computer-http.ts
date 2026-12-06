@@ -220,13 +220,13 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
         browserHeldElsewhere: !!holder && holder !== sessionId,
         browsers: browsers.ownership().map((row) => {
           const agent = observedAgents.get(row.sessionId)
-          let persona: string | undefined
+          let role: string | undefined
           try {
-            persona = memory?.inspect?.(row.sessionId)?.persona?.name
+            role = memory?.inspect?.(row.sessionId)?.role?.name
           } catch {
             /* status is still useful without identity service */
           }
-          return { ...row, title: agent && titles?.get?.(agent.session)?.title, persona }
+          return { ...row, title: agent && titles?.get?.(agent.session)?.title, role }
         }),
         edgeExtension: edgeExtensionInstalled(process.env),
         platform: process.platform
