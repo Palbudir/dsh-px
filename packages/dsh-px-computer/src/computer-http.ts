@@ -12,6 +12,7 @@ import type { DesktopEnvironmentRegistry } from './environment-provider'
 import type { InputInstances } from './instances'
 import type { Agent, Capability, SessionStates } from './runtime'
 import { SettingsError, type ComputerSettings, type SettingsStore } from './settings'
+import type { RoleVmManager } from './vm-wsl-manager'
 
 const PLAYWRIGHT_EXTENSION = 'mmlmfjhmonkocbjadbfplnigmagldckm'
 const SESSION_ID = /^[A-Za-z0-9_.:-]{1,160}$/
@@ -51,6 +52,7 @@ export interface ComputerHttpDeps {
   driver: DesktopDriver
   browsers: BrowserSessions
   environments: DesktopEnvironmentRegistry
+  roleVm: RoleVmManager
   available: (capability: Capability, current: ComputerSettings) => boolean
 }
 
@@ -83,8 +85,18 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
     driver,
     browsers,
     environments,
+    roleVm,
     available
   } = d
+  const resolveSessionRoleId = (sessionId: string): string | undefined => {
+    const memory = (ctx.get?.('pxMemoryChannels') ??
+      ctx.pxMemoryChannels) as ComputerHostContext['pxMemoryChannels']
+    try {
+      return memory?.inspect?.(sessionId)?.role?.id
+    } catch {
+      return undefined
+    }
+  }
   const pauseSession = async (targetId: string): Promise<void> => {
     instances.forget(targetId)
     states.pause(targetId)
@@ -102,6 +114,7 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
             typeof body.independentInstances === 'boolean'
               ? body.independentInstances
               : next.independentInstances
+          next.roleVm = typeof body.roleVm === 'boolean' ? body.roleVm : next.roleVm
           next.browser =
             typeof body.browser === 'string' ? (body.browser as ComputerSettings['browser']) : next.browser
           next.headless = typeof body.headless === 'boolean' ? body.headless : next.headless
@@ -188,6 +201,38 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
         await pauseSession(current.sessionId)
         return
       }
+      case 'vm-probe': {
+        await roleVm.hostStatus(true)
+        return
+      }
+      case 'vm-provision': {
+        const roleId = resolveSessionRoleId(sessionId)
+        if (!roleId) {
+          throw new SettingsError('当前会话尚未绑定角色，无法初始化专属虚拟空间')
+        }
+        await roleVm.provision(roleId, String(body.rootfsArchivePath ?? ''))
+        return
+      }
+      case 'vm-start':
+      case 'vm-stop':
+      case 'vm-takeover':
+      case 'vm-return':
+      case 'vm-snapshot':
+      case 'vm-restore': {
+        const roleId = resolveSessionRoleId(sessionId)
+        if (!roleId) {
+          throw new SettingsError('当前会话尚未绑定角色')
+        }
+        if (body.action === 'vm-start') await roleVm.start(roleId)
+        else if (body.action === 'vm-stop') await roleVm.stop(roleId)
+        else if (body.action === 'vm-takeover')
+          roleVm.requestTakeover(roleId, String(body.reason ?? '用户手动接管'))
+        else if (body.action === 'vm-return')
+          roleVm.returnControl(roleId, typeof body.note === 'string' ? body.note : undefined)
+        else if (body.action === 'vm-snapshot') await roleVm.snapshot(roleId)
+        else await roleVm.restoreSnapshot(roleId)
+        return
+      }
       default:
         throw new SettingsError('操作无效')
     }
@@ -200,9 +245,13 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
     const memory = (ctx.get?.('pxMemoryChannels') ??
       ctx.pxMemoryChannels) as ComputerHostContext['pxMemoryChannels']
     const observed = states.observedApps(sessionId)
+    const roleId = resolveSessionRoleId(sessionId)
+    const vmHost = roleVm.cachedHostStatus()
     return {
       settings: settings.read(),
       environments: environments.list(),
+      vmHost,
+      roleVm: roleId ? roleVm.inspect(roleId) : undefined,
       session: {
         policy: accessPolicy(ctx, observedAgents.get(sessionId)),
         observedApps: observed.filter((app) => !app.key.startsWith('site|')),
@@ -259,7 +308,9 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
             }
             if (req.method === 'POST') {
               await act(sessionId, await readJsonBody(req))
-            } else if (req.method !== 'GET') {
+            } else if (req.method === 'GET') {
+              await roleVm.hostStatus()
+            } else {
               throw new SettingsError('请使用 GET 或 POST', 405)
             }
             send(200, view(sessionId))

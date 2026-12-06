@@ -5,6 +5,7 @@ import { defaultChannelAttention } from './core/channel-attention'
 import type { ChannelConfiguration } from './channel-settings'
 import { RoleMailPanel } from './role-mail-panel'
 import { QqSettingsPanel } from './qq/qq-panel'
+import { VmSpacePanel } from './vm-space-panel'
 import { FeishuAccountEditor, type FeishuEdit } from './feishu-account-editor'
 import {
   FeishuAccountCard,
@@ -14,7 +15,7 @@ import {
 } from './feishu-account-card'
 
 type ValueChangeEvent = { target: { value: string } }
-type ChannelTab = 'feishu' | 'qq' | 'mail'
+type ChannelTab = 'feishu' | 'qq' | 'mail' | 'vm-space'
 
 export interface ChannelNavigation {
   openSession?: (id: string) => void | Promise<void>
@@ -49,7 +50,8 @@ interface AccountDescription {
 const CHANNEL_TABS: ReadonlyArray<{ id: ChannelTab; label: string }> = [
   { id: 'feishu', label: '飞书渠道' },
   { id: 'qq', label: 'QQ 账号' },
-  { id: 'mail', label: '角色通信' }
+  { id: 'mail', label: '角色通信' },
+  { id: 'vm-space', label: '虚拟空间' }
 ]
 
 function postChannels<T>(body: unknown): Promise<T> {
@@ -198,6 +200,7 @@ export function ChannelsPanel({ navigation }: { navigation: Navigation }): unkno
 
       {tab === 'qq' && <QqSettingsPanel />}
       {tab === 'mail' && <RoleMailPanel />}
+      {tab === 'vm-space' && <VmSpacePanel />}
 
       {tab === 'feishu' && (
         <div>

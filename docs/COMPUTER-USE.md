@@ -91,6 +91,12 @@ Minecraft 26.3 用作综合验收场景，输入能力也适用于其他应用�
 - 只支持文本的模型（如 DeepSeek V4-Pro）只收到界面元素树和网页结构，截图类工具不可用；遇到只能按像素操作的界面时，Agent 会请你切换模型。
 - 刚启动的应用可能需要片刻才能读取到界面元素；后台输入不可用时，可以检查控件是否支持语义赋值。需要前台则按上述流程请求，不能把驱动的重试建议视作用户授权。
 
+## 角色专属虚拟空间（WSL2）
+
+在“电脑操作”面板的“角色专属虚拟空间（WSL2）”区块中，可为每个角色按需导入独立的 WSL2 Linux 根镜像（命名 `px-vm-<角色摘要>`），数据与快照存储在 `storages/dsh-px-computer/vms/<角色摘要>/`，不修改用户已有 WSL 发行版。导入后自动写入 `/etc/wsl.conf` 关闭宿主盘自动挂载（`automount.enabled=false`）与 Win32 互操作（`interop.enabled=false`），文件仅通过 `dropzone/inbox` 与 `dropzone/outbox` 显式单层交换。
+
+角色在自身私人会话中开启该能力后，可通过 `role_vm` 工具在隔离虚拟空间内自主执行命令、读写交换区文件，或在遇到登录/验证节点时发起人工接管（`request_takeover`）；接管期间角色操作自动暂停，人工处理并交还控制权后恢复。虚拟空间的接管通知与交换区收件事件同时接入“渠道与协作 → 虚拟空间”收件箱（`vm-space` 渠道）。未导入或未开启时，状态与提示如实反馈，不放宽物理宿主边界。
+
 ## 安装与数据
 
 功能包依赖 [Cua Driver](https://github.com/trycua/cua) 0.28.0 的 SDK 和 [Playwright MCP](https://github.com/microsoft/playwright-mcp) 0.0.80，安装时由 DSH 插件管理器从 npm 下载。匹配版本的 Cua 原生 EXE 与 PX Windows 执行器随功能包交付，启动时校验摘要，不在用户机器上临时编译。浏览器使用本机已安装的 Microsoft Edge，不另外下载浏览器。

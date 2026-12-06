@@ -361,12 +361,28 @@ export class MemoryStore {
           if (payload.scope === 'project' && !project) {
             throw new MemoryError('当前会话没有项目目录')
           }
+          if (payload.id && payload.replacesId) {
+            throw new MemoryError('编辑现有条目与原子替换旧条目不能同时指定')
+          }
           const old = payload.id ? p.memories.find((m) => m.id === validId(payload.id)) : undefined
           if (payload.id && !old) {
             throw new MemoryError('记忆已移除，请刷新', 409)
           }
           if (old?.project && old.project !== project) {
             throw new MemoryError('记忆不属于当前目录')
+          }
+          const replacedIndex = payload.replacesId
+            ? p.memories.findIndex((m) => m.id === validId(payload.replacesId))
+            : -1
+          if (payload.replacesId && replacedIndex < 0) {
+            throw new MemoryError('待替换的旧记忆已移除，请刷新', 409)
+          }
+          if (
+            replacedIndex >= 0 &&
+            p.memories[replacedIndex].project &&
+            p.memories[replacedIndex].project !== project
+          ) {
+            throw new MemoryError('待替换的旧记忆不属于当前目录')
           }
           const entry = buildMemoryEntry(
             old,
@@ -377,6 +393,9 @@ export class MemoryStore {
           if (old) {
             p.memories[p.memories.indexOf(old)] = entry
           } else {
+            if (replacedIndex >= 0) {
+              p.memories.splice(replacedIndex, 1)
+            }
             p.memories.push(entry)
           }
           break

@@ -1,0 +1,144 @@
+import { useState } from 'react'
+import { cardStyle, controlStyle } from '../../shared/ui'
+import type { RoleVmHostStatus, RoleVmSummary } from '../../shared/role-vm-contract'
+
+const STATE_LABEL: Record<string, string> = {
+  unprovisioned: '未初始化（需导入根镜像）',
+  stopped: '已停止',
+  running: '运行中（隔离模式）',
+  'taken-over': '人工接管中（已暂停角色执行）'
+}
+
+export function ComputerVmSection({
+  enabled,
+  revision,
+  vmHost,
+  roleVm,
+  busy,
+  onAct
+}: {
+  enabled: boolean
+  revision: number
+  vmHost?: RoleVmHostStatus
+  roleVm?: RoleVmSummary
+  busy: boolean
+  onAct: (action: Record<string, unknown>) => Promise<void>
+}): unknown {
+  const [rootfsPath, setRootfsPath] = useState('')
+  const [returnNote, setReturnNote] = useState('')
+
+  return (
+    <div style={{ ...cardStyle, margin: '12px 0' }}>
+      <div style={{ fontWeight: 600, marginBottom: 6 }}>角色专属虚拟空间（WSL2 隔离）</div>
+      <div style={{ fontSize: 12, opacity: 0.85, marginBottom: 8 }}>
+        宿主状态：{vmHost ? `${vmHost.wslInstalled ? '已就绪' : '未就绪'} — ${vmHost.detail}` : '未检测'}
+      </div>
+      <label style={{ display: 'block', marginBottom: 8 }}>
+        <input
+          type="checkbox"
+          checked={enabled}
+          disabled={busy || !vmHost?.wslInstalled}
+          onChange={(e: { target: { checked: boolean } }) =>
+            void onAct({ action: 'settings', revision, roleVm: e.target.checked })
+          }
+        />{' '}
+        允许私有会话通过 role_vm 工具访问当前角色的专属隔离虚拟空间（关闭宿主机盘符自动挂载，不抢占前台焦点）
+      </label>
+      {roleVm ? (
+        <div style={{ fontSize: 12, marginTop: 8 }}>
+          <div>
+            当前角色空间：{roleVm.distroName} · 状态：{STATE_LABEL[roleVm.state] ?? roleVm.state}
+            {roleVm.snapshotAvailable ? ' · 已有快照' : ''}
+          </div>
+          {roleVm.takeoverNote ? <div style={{ marginTop: 4 }}>接管原因：{roleVm.takeoverNote}</div> : null}
+          {roleVm.state === 'unprovisioned' ? (
+            <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+              <input
+                type="text"
+                value={rootfsPath}
+                placeholder="输入本机 Linux rootfs .tar/.tar.gz 路径"
+                onChange={(e: { target: { value: string } }) => setRootfsPath(e.target.value)}
+                style={{ ...controlStyle, flex: 1 }}
+              />
+              <button
+                type="button"
+                disabled={busy || !vmHost?.wslInstalled || !rootfsPath.trim()}
+                onClick={() => void onAct({ action: 'vm-provision', rootfsArchivePath: rootfsPath.trim() })}
+                style={controlStyle}
+              >
+                初始化空间
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+              <button
+                type="button"
+                disabled={busy || roleVm.state === 'running'}
+                onClick={() => void onAct({ action: 'vm-start' })}
+                style={controlStyle}
+              >
+                启动
+              </button>
+              <button
+                type="button"
+                disabled={busy || roleVm.state === 'stopped'}
+                onClick={() => void onAct({ action: 'vm-stop' })}
+                style={controlStyle}
+              >
+                停止
+              </button>
+              {roleVm.state === 'taken-over' ? (
+                <>
+                  <input
+                    type="text"
+                    value={returnNote}
+                    placeholder="交还说明（可选）"
+                    onChange={(e: { target: { value: string } }) => setReturnNote(e.target.value)}
+                    style={{ ...controlStyle, minWidth: 160 }}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void onAct({ action: 'vm-return', note: returnNote.trim() || undefined }).then(() =>
+                        setReturnNote('')
+                      )
+                    }
+                    style={controlStyle}
+                  >
+                    交还给角色继续
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void onAct({ action: 'vm-takeover', reason: '用户手动接管虚拟空间' })}
+                  style={controlStyle}
+                >
+                  手动接管
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void onAct({ action: 'vm-snapshot' })}
+                style={controlStyle}
+              >
+                创建快照
+              </button>
+              <button
+                type="button"
+                disabled={busy || !roleVm.snapshotAvailable}
+                onClick={() => void onAct({ action: 'vm-restore' })}
+                style={controlStyle}
+              >
+                回滚快照
+              </button>
+            </div>
+          )}
+        </div>
+      ) : null}
+    </div>
+  )
+}

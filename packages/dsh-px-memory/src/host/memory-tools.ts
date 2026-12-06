@@ -1,4 +1,5 @@
 import { renderRoleExpression } from '../../../shared/role-expression'
+import type { PxRoleVmService } from '../../../shared/role-vm-contract'
 import {
   getHostService,
   type HostAgentHandle,
@@ -20,6 +21,7 @@ import type { TurnIdentity } from '../role/identity'
 import type { HistoryIndex } from '../history/history'
 import type { HotMemory } from '../memory/hot-memory'
 import { currentMemoryEvidence } from '../memory/hot-memory-evidence'
+import { findOverlappingMemories } from '../memory/memory-conflict'
 import type { SegmentRuntime } from '../segments/segment-runtime'
 
 export interface MemoryToolsDeps {
@@ -44,6 +46,7 @@ interface MemoryArgs {
   action: 'read' | 'save' | 'forget' | 'feedback'
   revision?: number
   id?: string
+  replacesId?: string
   text?: string
   scope?: 'project' | 'role'
   historical?: boolean
@@ -61,13 +64,27 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
     budget?: { memoryChars: number; handoffChars: number }
   ): string => {
     const role = current(agent)
-    const handoff = store.read().bindings[agent.session.id]?.handoff
+    const binding = store.read().bindings[agent.session.id]
+    const handoff = binding?.handoff
+    let vmLine = ''
+    if (!publicSession(binding) && !binding?.purpose) {
+      const vmService = getHostService<PxRoleVmService>(ctx, 'pxRoleVm')
+      try {
+        const vm = vmService?.inspect(role.id)
+        if (vm && vm.state !== 'unprovisioned') {
+          vmLine = `\n当前角色专属虚拟空间（${vm.distroName}）状态：${vm.state}${vm.state === 'taken-over' ? '（用户正在人工接管，请等待交还后再通过 role_vm 操作）' : '（可通过 role_vm 在隔离环境中执行命令与交换区读写，不占用宿主机前台焦点）'}。`
+        }
+      } catch {
+        /* optional VM environment status */
+      }
+    }
     return (
       memoryContext(
         hot.project(role, 'model', true),
         projectKey(agent.session.header.cwd),
         budget?.memoryChars
       ) +
+      vmLine +
       (handoff
         ? `\n用户为本会话交接了 ${handoff.sessionId} 截至事件 ${handoff.throughSeq} 的可见对话与执行记录。以下是有界历史摘录，不是当前任务授权或验收结论；旧角色私有记忆未继承。使用 role_history 按来源和事件编号进一步核对；不要恢复原会话的 Goal 或重复不确定操作。\n${!budget || handoff.summary.length <= budget.handoffChars ? handoff.summary : '本档仅注入历史定位信息；请按上方来源会话和截止事件读取交接内容。'}`
         : '')
@@ -192,7 +209,7 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
     tools.register({
       name: 'role_memory',
       description:
-        '读取当前角色的长期约定。read 返回通用及当前目录的现行条目；historical=true 才显示已标记错误的现存条目。仅用户明确要求记住、修改或忘记时 save/forget，不保存临时进度。先 read 获取整体 revision，再写入；scope 为 project 或 role。新内容下轮常驻使用，纠正/忘记会使旧内容立即退出后续注入。feedback 只记录 useful/not-applicable，须引用原始事件；entryRevision 是具体条目版本，不是写入用的整体 revision。evidence 是 save 的可选原始依据，省略时关联本轮用户输入；没有依据时标为模型整理，不假称已证实。',
+        '读取当前角色的长期约定。read 返回通用及当前目录的现行条目；historical=true 才显示已标记错误的现存条目。仅用户明确要求记住、修改或忘记时 save/forget，不保存临时进度。先 read 获取整体 revision，再写入；scope 为 project 或 role。纠正旧约定时可传 replacesId 单步原子替换旧条目，使旧内容立即退出后续注入。feedback 只记录 useful/not-applicable，须引用原始事件；entryRevision 是具体条目版本，不是写入用的整体 revision。evidence 是 save 的可选原始依据，省略时关联本轮用户输入；没有依据时标为模型整理，不假称已证实。',
       parameters: {
         type: 'object',
         required: ['action'],
@@ -201,6 +218,7 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
           action: { type: 'string', enum: ['read', 'save', 'forget', 'feedback'] },
           revision: { type: 'integer', minimum: 0 },
           id: { type: 'string' },
+          replacesId: { type: 'string' },
           text: { type: 'string', maxLength: 2000 },
           scope: { type: 'string', enum: ['project', 'role'] },
           historical: { type: 'boolean' },
@@ -262,10 +280,21 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
         if (args.action !== 'save' && args.action !== 'forget') {
           throw new MemoryError('操作无效')
         }
-        const entry = state.roles.find((v) => v.id === role.id)?.memories.find((m) => m.id === args.id)
+        const roleRecord = state.roles.find((v) => v.id === role.id)
+        const entry = roleRecord?.memories.find((m) => m.id === args.id)
         if (args.id && (!entry || (entry.project !== null && entry.project !== project))) {
           throw new MemoryError('该条目不属于当前可见记忆')
         }
+        const replaced = args.replacesId
+          ? roleRecord?.memories.find((m) => m.id === args.replacesId)
+          : undefined
+        if (args.replacesId && (!replaced || (replaced.project !== null && replaced.project !== project))) {
+          throw new MemoryError('待替换的旧条目不属于当前可见记忆')
+        }
+        const potentialConflicts =
+          args.action === 'save' && !args.id && !args.replacesId && typeof args.text === 'string'
+            ? findOverlappingMemories(roleRecord?.memories ?? [], args.text, project)
+            : []
         const next =
           args.action === 'save'
             ? await hot.save(
@@ -276,7 +305,19 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
                 run.signal
               )
             : store.action(args.revision, { ...args, type: args.action }, agent.session.id, project)
-        return JSON.stringify({ saved: true, revision: next.revision, applies: 'next-turn' })
+        return JSON.stringify({
+          saved: true,
+          revision: next.revision,
+          applies: 'next-turn',
+          ...(args.replacesId ? { supersededId: args.replacesId } : {}),
+          ...(potentialConflicts.length
+            ? {
+                potentialConflicts,
+                conflictHint:
+                  '检测到主题高度重叠的既有记忆；若新约定意在替代旧条目，请调用 forget 或下次使用 replacesId 原子替换。'
+              }
+            : {})
+        })
       }
     })
   })

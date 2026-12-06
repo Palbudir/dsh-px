@@ -26,6 +26,8 @@ import {
 import { DESKTOP_TOOLS } from './desktop'
 import { DriverProcess } from './driver-process'
 import { DesktopEnvironmentRegistry, HostWindowsEnvironmentProvider } from './environment-provider'
+import { RoleVmEnvironmentProvider, createRoleVmTool } from './vm-environment-provider'
+import { RoleVmManager } from './vm-wsl-manager'
 import { InputInstances, INSTANCE_TOOLS } from './instances'
 import { BrowserResourceWaits, ForegroundResourceWaits } from './resource-wait'
 import computerDriver from '../../../config/computer-driver.json'
@@ -84,6 +86,17 @@ export function apply(ctx: ComputerHostContext): void {
     )
   })
   const environments = new DesktopEnvironmentRegistry(hostProvider)
+  const roleVmManager = new RoleVmManager(join(storage, 'vms'))
+  const vmProvider = new RoleVmEnvironmentProvider(roleVmManager)
+  environments.register(vmProvider)
+  ctx.effect(() => {
+    const off = ctx.provide?.('pxRoleVm', roleVmManager)
+    return () => {
+      if (typeof off === 'function') {
+        off()
+      }
+    }
+  }, 'computer: role VM service')
   const defaultEnvironment = environments.defaultProvider()
   const driver = defaultEnvironment.createDesktopDriver()
   const launchOptions = (): BrowserLaunchOptions | undefined => {
@@ -157,7 +170,7 @@ export function apply(ctx: ComputerHostContext): void {
     let registered: Array<() => void> = []
     let shape = ''
     const sync = (current: ComputerSettings): void => {
-      const next = `${windows && current.desktop}|${windows && current.browser !== 'off'}|${current.independentInstances === true}`
+      const next = `${windows && current.desktop}|${windows && current.browser !== 'off'}|${current.independentInstances === true}|${current.roleVm === true}`
       if (next === shape) {
         return
       }
@@ -182,6 +195,9 @@ export function apply(ctx: ComputerHostContext): void {
           registered.push(host.tools!.register(createBrowserTool(browserDeps, spec)))
         }
         registered.push(host.tools!.register(browserResourceTool))
+      }
+      if (current.roleVm === true) {
+        registered.push(host.tools!.register(createRoleVmTool(ctx, roleVmManager)))
       }
       if (enabled(current)) {
         registered.push(host.tools!.register(confirmTool))
@@ -250,6 +266,7 @@ export function apply(ctx: ComputerHostContext): void {
     driver,
     browsers,
     environments,
+    roleVm: roleVmManager,
     available
   })
 }

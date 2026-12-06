@@ -8,6 +8,7 @@ import {
   ComputerSettingsCard,
   type View
 } from './computer-settings-sections'
+import { ComputerVmSection } from './computer-vm-section'
 import type { ActivityEntry } from './runtime'
 
 export const inject: string[] = []
@@ -210,6 +211,14 @@ function ComputerPanel({ sessionId, visible }: { sessionId: string; visible: boo
           )}
 
           <ComputerPermissionsSection view={view} busy={busy} onAct={act} />
+          <ComputerVmSection
+            enabled={view.settings.roleVm === true}
+            revision={view.settings.revision}
+            vmHost={view.vmHost}
+            roleVm={view.roleVm}
+            busy={busy}
+            onAct={act}
+          />
 
           <h4>操作记录</h4>
           {view.session.log.length === 0 ? (

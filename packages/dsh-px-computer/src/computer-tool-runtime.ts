@@ -75,7 +75,7 @@ export type AskOrRefuse = (
 ) => Promise<void>
 
 export interface ComputerInjectedHost {
-  tools?: { register: (definition: RegisteredComputerTool) => () => void }
+  tools?: { register: (definition: RegisteredComputerTool | Record<string, unknown>) => () => void }
   systemPrompt?: {
     section: (definition: {
       name: string
@@ -97,9 +97,12 @@ export interface ComputerInjectedHost {
 
 export interface ComputerHostContext {
   get?: (name: string) => unknown
+  provide?: (name: string, service: unknown) => unknown
   approval?: unknown
   sessionTitle?: { get?: (session: Agent['session']) => { title?: string } | undefined }
-  pxMemoryChannels?: { inspect?: (sessionId: string) => { role?: { name?: string } } | undefined }
+  pxMemoryChannels?: {
+    inspect?: (sessionId: string) => { role?: { id?: string; name?: string } } | undefined
+  }
   logger?: { warn?: (...args: unknown[]) => void }
   inject: (services: string[], callback: (host: ComputerInjectedHost) => unknown) => unknown
   on: (event: string, listener: (...args: unknown[]) => unknown) => unknown

@@ -2,6 +2,7 @@
 import { installPublicChannelAgent } from './channel-public-agent'
 import { registerChannels } from './channels'
 import { registerRoleMail } from './role-mail-service'
+import { registerVmSpaceChannel } from './vm-space-channel'
 import { installPublicQqAgent } from './qq/public-agent'
 import { registerQq } from './qq/qq-host'
 
@@ -49,4 +50,5 @@ export async function apply(ctx: ChannelsHost, config: ChannelsConfig = {}): Pro
   }
   registerChannels(ctx)
   registerRoleMail(ctx)
+  registerVmSpaceChannel(ctx)
 }

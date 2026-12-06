@@ -1,0 +1,144 @@
+import type { PxRoleVmService } from '../../shared/role-vm-contract'
+import { DesktopDriver } from './desktop-driver'
+import type { DesktopEnvironmentProvider, EnvironmentCapabilities } from './environment-provider'
+import { ComputerUseRefusal } from './runtime'
+import type { ComputerHostContext } from './computer-tool-runtime'
+
+/**
+ * Isolated WSL2 guest environment provider (`kind: 'vm-guest'`).
+ * Unlike HostWindowsEnvironmentProvider, this environment never steals host mouse/keyboard focus
+ * and isolates guest filesystems away from host drives.
+ */
+export class RoleVmEnvironmentProvider implements DesktopEnvironmentProvider {
+  readonly id = 'vm-guest'
+  readonly label = '角色专属虚拟空间（WSL2 隔离）'
+  readonly capabilities: EnvironmentCapabilities = {
+    kind: 'vm-guest',
+    sharesHostFocus: false,
+    isolatedFilesystem: true,
+    isolatedNetwork: false,
+    supportsBoundedInput: true
+  }
+
+  constructor(readonly manager: PxRoleVmService & { dispose: () => Promise<void> }) {}
+
+  createDesktopDriver(): DesktopDriver {
+    return new DesktopDriver(async () => {
+      throw new ComputerUseRefusal(
+        '角色专属虚拟空间请使用 role_vm 工具执行命令与交换区操作，不占用宿主机前台窗口。'
+      )
+    })
+  }
+
+  browserLaunchEnv(): Record<string, string> {
+    return {}
+  }
+
+  async dispose(): Promise<void> {
+    await this.manager.dispose()
+  }
+}
+
+interface RoleVmToolArgs {
+  action: 'status' | 'exec' | 'dropzone_list' | 'dropzone_read' | 'dropzone_write' | 'request_takeover'
+  command?: string
+  cwd?: string
+  timeoutMs?: number
+  box?: 'inbox' | 'outbox'
+  fileName?: string
+  content?: string
+  reason?: string
+}
+
+interface RoleVmExecContext {
+  signal: AbortSignal
+  agent?: { session?: { id?: string } }
+}
+
+interface MemoryChannelInspector {
+  inspect?: (sessionId: string) => {
+    binding?: { roleId?: string; pending?: boolean; purpose?: string; channel?: { access?: string } }
+    role?: { id?: string; name?: string; archived?: boolean }
+  }
+}
+
+export function createRoleVmTool(ctx: ComputerHostContext, vm: PxRoleVmService) {
+  const resolvePrivateRoleId = (sessionId: string | undefined): string => {
+    if (!sessionId) {
+      throw new ComputerUseRefusal('role_vm 需要在已绑定角色的当前会话中调用。')
+    }
+    const memory = (ctx.get?.('pxMemoryChannels') ?? ctx.pxMemoryChannels) as
+      MemoryChannelInspector | undefined
+    const inspected = memory?.inspect?.(sessionId)
+    const binding = inspected?.binding
+    if (!binding || binding.pending || binding.purpose || binding.channel?.access === 'public') {
+      throw new ComputerUseRefusal('公共渠道或未绑定角色的会话无权访问角色专属虚拟空间。')
+    }
+    const roleId = inspected?.role?.id ?? binding.roleId
+    if (!roleId || inspected?.role?.archived) {
+      throw new ComputerUseRefusal('当前角色不可用或已归档，无法访问虚拟空间。')
+    }
+    return roleId
+  }
+
+  return {
+    name: 'role_vm',
+    description:
+      '在当前角色专属隔离虚拟空间（WSL2，不挂载宿主机盘符、不抢占宿主机焦点）中查看状态、执行命令、读写交换区文件或请求人工接管。仅当前角色私有会话可用。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['action'],
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['status', 'exec', 'dropzone_list', 'dropzone_read', 'dropzone_write', 'request_takeover']
+        },
+        command: { type: 'string', maxLength: 8000 },
+        cwd: { type: 'string', maxLength: 512 },
+        timeoutMs: { type: 'integer', minimum: 1000, maximum: 120000 },
+        box: { type: 'string', enum: ['inbox', 'outbox'] },
+        fileName: { type: 'string', maxLength: 128 },
+        content: { type: 'string', maxLength: 200000 },
+        reason: { type: 'string', maxLength: 500 }
+      }
+    },
+    output: {
+      schema: { type: 'string' },
+      render: (_: unknown, text: string) => [{ type: 'text', text }]
+    },
+    execute: async (rawArgs: unknown, exec: RoleVmExecContext) => {
+      exec.signal.throwIfAborted()
+      const args = (rawArgs && typeof rawArgs === 'object' ? rawArgs : {}) as RoleVmToolArgs
+      const roleId = resolvePrivateRoleId(exec.agent?.session?.id)
+      switch (args.action) {
+        case 'status':
+          return JSON.stringify({
+            host: await vm.hostStatus(),
+            vm: vm.inspect(roleId),
+            dropzone: vm.listDropzone(roleId)
+          })
+        case 'exec':
+          return JSON.stringify(
+            await vm.exec(roleId, args.command ?? '', {
+              cwd: args.cwd,
+              timeoutMs: args.timeoutMs,
+              signal: exec.signal
+            })
+          )
+        case 'dropzone_list':
+          return JSON.stringify(vm.listDropzone(roleId))
+        case 'dropzone_read':
+          return JSON.stringify(vm.readDropzone(roleId, args.box ?? 'inbox', args.fileName ?? ''))
+        case 'dropzone_write':
+          return JSON.stringify(vm.dropFile(roleId, 'outbox', args.fileName ?? '', args.content ?? ''))
+        case 'request_takeover':
+          return JSON.stringify(vm.requestTakeover(roleId, args.reason ?? '等待人工接管处理'))
+        default:
+          throw new ComputerUseRefusal(
+            'role_vm 操作无效，请使用 status/exec/dropzone_list/dropzone_read/dropzone_write/request_takeover。'
+          )
+      }
+    }
+  }
+}
