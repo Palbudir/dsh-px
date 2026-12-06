@@ -17,7 +17,7 @@ import {
   type PresentedKnowledgeDocument
 } from './knowledge'
 import type { FeedbackKind, PresentedFeedback } from '../memory/memory-feedback'
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 
 export interface KnowledgeActionInput {
   action?: 'catalog' | 'search' | 'read' | 'write' | 'share' | 'archive' | 'feedback' | string
@@ -172,7 +172,7 @@ export const KNOWLEDGE_SOURCE_MANIFEST: MemorySourceManifest = {
     {
       id: 'feedback',
       description:
-        '记录具体修订的应用反馈：模型只可使用 useful / not-applicable，并引用 persona_history 中的原始事件。成功工具回执只能说明应用有用，不能确认事实；重复检索或模型复述不增加权重。反馈只属于本人格及当前受众，不随共享资料传播。',
+        '记录具体修订的应用反馈：模型只可使用 useful / not-applicable，并引用 role_history 中的原始事件。成功工具回执只能说明应用有用，不能确认事实；重复检索或模型复述不增加权重。反馈只属于本角色及当前受众，不随共享资料传播。',
       capability: 'write',
       inputSchema: buildSchema(
         ['scope', 'id', 'documentRevision', 'kind', 'reason', 'evidence'],
@@ -211,7 +211,7 @@ export const KNOWLEDGE_SOURCE_MANIFEST: MemorySourceManifest = {
   ],
   management: {
     label: 'PX 知识',
-    description: '人格私有、人格 × 项目、项目共享、全局共享；复用 Mnemon 文档修订与搜索。'
+    description: '角色私有、角色 × 项目、项目共享、全局共享；复用 Mnemon 文档修订与搜索。'
   }
 }
 
@@ -308,7 +308,7 @@ export async function knowledgeAction(
 export function knowledgeContractText(instance: string): string {
   return `PX knowledge operations available in the current native Mnemon View (keep these exact IDs after compaction):
 Read tool mnemon_view_route: routeId="${instance}/catalog", input={scope:"project"} returns a CONTROL item containing the current string revision, even when empty. Search: routeId="${instance}/search", input={scope:"visible",query:"1-3 key words"}. visible already combines all accessible scopes; use CONTROL.revisions[targetScope] directly and do not recheck every scope. Read: routeId="${instance}/read", input={scope:"project",id:"copy a returned document id",offset:0}. Native action ${instance}/feedback records revision-specific useful/not-applicable observations with original event evidence; it does not confirm facts, alter permissions or turn repeated retrieval into independent evidence.
-Write tool mnemon_view_action: offerId="${instance}/write", input={scope:"project",key:"one stable topic",body:"the corrected CURRENT statement",revision:"copy CONTROL.revision exactly"}. For an explicit save to a named scope/key: catalog that scope ONCE, write, then read the returned id if verification was requested. Do not repeatedly search other scopes or old archives before this write; uniqueness is per scope and write updates the existing exact key. Never put a version number in a new topic key. The string store revision is NOT the numeric document revision. Do not guess IDs or revisions; after a real conflict call catalog again. Other native offers are ${instance}/share and ${instance}/archive. Private scopes are persona/persona-project; shared scopes project/global. Historical or stale records are not current facts. Task progress stays in the work ledger, not knowledge. Read-only permissions remain enforced by native Mnemon.`
+Write tool mnemon_view_action: offerId="${instance}/write", input={scope:"project",key:"one stable topic",body:"the corrected CURRENT statement",revision:"copy CONTROL.revision exactly"}. For an explicit save to a named scope/key: catalog that scope ONCE, write, then read the returned id if verification was requested. Do not repeatedly search other scopes or old archives before this write; uniqueness is per scope and write updates the existing exact key. Never put a version number in a new topic key. The string store revision is NOT the numeric document revision. Do not guess IDs or revisions; after a real conflict call catalog again. Other native offers are ${instance}/share and ${instance}/archive. Private scopes are role/role-project; shared scopes project/global. Historical or stale records are not current facts. Task progress stays in the work ledger, not knowledge. Read-only permissions remain enforced by native Mnemon.`
 }
 
 /** Mnemon search touches access timestamps in its write-CAS token. Prompt identity follows content, not read activity. */

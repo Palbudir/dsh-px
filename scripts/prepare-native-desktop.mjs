@@ -12,10 +12,10 @@ import { patchNativeModelGuard, patchNativeCompactionBudget } from '../src/patch
 import { patchNativeSkillCatalog } from '../src/patches/native-skill-catalog.ts'
 import { patchNativeHistoryAuthorization } from '../src/patches/native-history-authorization.ts'
 import {
-  patchNativePersonaController,
-  patchNativePersonaSessionClient,
-  patchNativePersonaWorkspaceClient
-} from '../src/patches/native-persona-navigation.ts'
+  patchNativeRoleController,
+  patchNativeRoleSessionClient,
+  patchNativeRoleWorkspaceClient
+} from '../src/patches/native-role-navigation.ts'
 import { DESKTOP_PNPM_ENTRY } from '../src/shared/native-desktop-runtime.ts'
 import { applyRuntimeDependencyOverrides } from './native-runtime-dependencies.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -175,19 +175,19 @@ const runtimeInventory = JSON.parse(readFileSync(join(nativeRuntime, 'desktop-ru
 const modelControllerRelative = 'node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js'
 writeFileSync(
   join(pxRuntime, modelControllerRelative),
-  patchNativePersonaController(
+  patchNativeRoleController(
     patchNativeModelGuard(readFileSync(join(nativeRuntime, modelControllerRelative), 'utf8'))
   )
 )
-const personaSessionClientRelative = 'node_modules/@deepseek-ai/dsh-api-session-controller/lib/client.js'
-const personaWorkspaceClientRelative = 'node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js'
+const roleSessionClientRelative = 'node_modules/@deepseek-ai/dsh-api-session-controller/lib/client.js'
+const roleWorkspaceClientRelative = 'node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js'
 writeFileSync(
-  join(pxRuntime, personaSessionClientRelative),
-  patchNativePersonaSessionClient(readFileSync(join(nativeRuntime, personaSessionClientRelative), 'utf8'))
+  join(pxRuntime, roleSessionClientRelative),
+  patchNativeRoleSessionClient(readFileSync(join(nativeRuntime, roleSessionClientRelative), 'utf8'))
 )
 writeFileSync(
-  join(pxRuntime, personaWorkspaceClientRelative),
-  patchNativePersonaWorkspaceClient(readFileSync(join(nativeRuntime, personaWorkspaceClientRelative), 'utf8'))
+  join(pxRuntime, roleWorkspaceClientRelative),
+  patchNativeRoleWorkspaceClient(readFileSync(join(nativeRuntime, roleWorkspaceClientRelative), 'utf8'))
 )
 const compactionRelative = 'node_modules/@deepseek-ai/dsh-compaction-basic/lib/index.js'
 writeFileSync(
@@ -208,8 +208,8 @@ for (const path of [
   hostRelative,
   helperRelative,
   modelControllerRelative,
-  personaSessionClientRelative,
-  personaWorkspaceClientRelative,
+  roleSessionClientRelative,
+  roleWorkspaceClientRelative,
   compactionRelative,
   skillClientRelative,
   historyToolsRelative

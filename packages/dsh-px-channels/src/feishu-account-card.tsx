@@ -20,7 +20,7 @@ interface FeishuTaskRecord {
   taskId: string
   requesterId: string
   conversationId: string
-  personaId: string
+  roleId: string
   state: string
   paused: boolean
   stopping: boolean
@@ -56,7 +56,7 @@ export interface FeishuAccountCardProps {
   revision: string
   available: boolean
   componentEnabled: boolean
-  personas: Array<{ id: string; name: string }>
+  roles: Array<{ id: string; name: string }>
   knownChats: Array<{ conversationId: string; kind: string }>
   runtime?: FeishuRuntime
   activity?: FeishuActivity
@@ -151,11 +151,11 @@ function PendingReplyCard(props: {
 }
 
 export function FeishuAccountCard(props: FeishuAccountCardProps): unknown {
-  const { account, revision, available, componentEnabled, personas, knownChats } = props
+  const { account, revision, available, componentEnabled, roles, knownChats } = props
   const { runtime, activity, busy, editing, canOpenSession } = props
 
-  function personaName(id: string): string {
-    return personas.find((persona) => persona.id === id)?.name ?? id
+  function roleName(id: string): string {
+    return roles.find((role) => role.id === id)?.name ?? id
   }
 
   function receptionStatus(): string {
@@ -187,7 +187,7 @@ export function FeishuAccountCard(props: FeishuAccountCardProps): unknown {
           {runtime.attention.observer.error && <p role="alert">{runtime.attention.observer.error}</p>}
           {runtime.attention.temporary.map((lease) => (
             <p key={lease.chatId}>
-              {lease.chatId} · {personaName(lease.personaId)} · {lease.quiet ? '临时安静旁听' : '临时关注'}
+              {lease.chatId} · {roleName(lease.roleId)} · {lease.quiet ? '临时安静旁听' : '临时关注'}
               ，至 {new Date(lease.until).toLocaleTimeString()}
             </p>
           ))}
@@ -214,7 +214,7 @@ export function FeishuAccountCard(props: FeishuAccountCardProps): unknown {
       <ChannelRoutesPanel
         account={account}
         revision={revision}
-        personas={personas}
+        roles={roles}
         chats={knownChats}
         onSaved={props.onRefresh}
       />
@@ -286,7 +286,7 @@ export function FeishuAccountCard(props: FeishuAccountCardProps): unknown {
         </details>
       )}
       <p>
-        账号默认人格：{personaName(account.personaId)} · {FEISHU_MODES[account.attention.mode]} ·{' '}
+        账号默认角色：{roleName(account.roleId)} · {FEISHU_MODES[account.attention.mode]} ·{' '}
         {receptionStatus()}
       </p>
       <div className="px-actions">
@@ -366,7 +366,7 @@ export function FeishuAccountCard(props: FeishuAccountCardProps): unknown {
                 <div key={row.id} className="px-card">
                   <p>{row.preview}</p>
                   <p className="px-muted">
-                    {row.conversationId} · 原人格 {personaName(row.personaId)} · 已检查至事件 {row.cursor}
+                    {row.conversationId} · 原角色 {roleName(row.roleId)} · 已检查至事件 {row.cursor}
                     ；未重新投递。
                     {row.retiredRoute ? '旧路由不再接收新消息。' : ''}
                   </p>

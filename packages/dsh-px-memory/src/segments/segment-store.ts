@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 import type { SegmentSource } from './segment-context'
 
 export type SegmentPhase =
@@ -10,7 +10,7 @@ export type SegmentPhase =
 export interface SegmentRecord {
   id: string
   sessionId: string
-  personaId: string
+  roleId: string
   identity: string
   epoch: string
   phase: SegmentPhase
@@ -28,7 +28,7 @@ export interface SegmentRecord {
     durationMs: number
   }
   usage?: Record<string, number>
-  memoryTarget?: { scope: 'persona' | 'persona-project' | 'project'; revision: string; conversation: boolean }
+  memoryTarget?: { scope: 'role' | 'role-project' | 'project'; revision: string; conversation: boolean }
   memoryDecisions?: Record<string, { status: 'accepted' | 'dismissed'; documentId?: string }>
   nativeCompactionId?: string
 }

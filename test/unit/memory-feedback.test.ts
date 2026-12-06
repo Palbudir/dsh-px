@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore } from '../../packages/dsh-px-memory/src/persona/store'
+import { MemoryStore } from '../../packages/dsh-px-memory/src/role/store'
 import { KnowledgeBank, type KnowledgeCaller } from '../../packages/dsh-px-memory/src/knowledge/knowledge'
 import { knowledgeAction } from '../../packages/dsh-px-memory/src/knowledge/knowledge-source'
 
@@ -11,8 +11,8 @@ function fixture(t: any) {
   const root = mkdtempSync(join(tmpdir(), 'px-feedback-')),
     store = new MemoryStore(join(root, 'memory.json'))
   store.bind('a')
-  const p = store.createPersona('B')
-  store.bind('b', { personaId: p.id })
+  const p = store.createRole('B')
+  store.bind('b', { roleId: p.id })
   const a: KnowledgeCaller = { sessionId: 'a', project: root, actor: 'human' },
     b: KnowledgeCaller = { sessionId: 'b', project: root, actor: 'human' }
   let onEvidence: (() => Promise<void>) | undefined
@@ -54,7 +54,7 @@ function fixture(t: any) {
   }
 }
 
-test('feedback ranks equally relevant native documents, stays persona-local and repeated retrieval never strengthens it', async (t) => {
+test('feedback ranks equally relevant native documents, stays role-local and repeated retrieval never strengthens it', async (t) => {
   const f = fixture(t),
     first = await f.write('alpha', 'memorytoken 方法 A'),
     second = await f.write('beta', 'memorytoken 方法 B')

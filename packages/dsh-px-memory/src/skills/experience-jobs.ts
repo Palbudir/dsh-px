@@ -1,4 +1,4 @@
-import { MemoryError, type MemoryStore } from '../persona/store'
+import { MemoryError, type MemoryStore } from '../role/store'
 import {
   createExperienceParent,
   type ExperienceParentAgent,
@@ -67,8 +67,8 @@ export class ExperienceJobs {
   private assertOwner(record: JobRecord, caller: ExperienceCaller) {
     const current = this.bank.identity(caller)
     const original = this.bank.identity(record.source)
-    if (current.personaId !== original.personaId || current.project !== original.project) {
-      throw new MemoryError('此任务不属于当前人格与项目', 403)
+    if (current.roleId !== original.roleId || current.project !== original.project) {
+      throw new MemoryError('此任务不属于当前角色与项目', 403)
     }
   }
   reuse(caller: ExperienceCaller, requestId: string, fingerprint: string) {
@@ -102,7 +102,7 @@ export class ExperienceJobs {
     const key = this.key(caller, requestId)
     const previous = this.reuse(caller, requestId, fingerprint)
     if (!identity.enabled) {
-      throw new MemoryError('此人格的记忆已关闭或已归档', 409)
+      throw new MemoryError('此角色的记忆已关闭或已归档', 409)
     }
     if (previous) {
       return previous
@@ -118,7 +118,7 @@ export class ExperienceJobs {
       this.records.delete(oldest[0])
     }
     const record: JobRecord = {
-      source: Object.freeze({ ...caller, personaId: identity.personaId }),
+      source: Object.freeze({ ...caller, roleId: identity.roleId }),
       requestId,
       fingerprint,
       phase: 'starting',

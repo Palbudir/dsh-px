@@ -44,7 +44,7 @@ test('cold adapter registration is observed before takeover; waiting can be canc
   const options = {
     epoch: 'epoch',
     authorize: () => true,
-    destination: () => ({ personaId: 'p', routeRevision: 1 }),
+    destination: () => ({ roleId: 'p', routeRevision: 1 }),
     available: () => {},
     failed: () => {}
   }
@@ -132,7 +132,7 @@ test('takeover rejects an unadapted host, an active consumer, and an uncertain o
       startFeishuConsumer(native, account, inbox, {
         epoch: 'epoch',
         authorize: () => true,
-        destination: () => ({ personaId: 'persona-a', routeRevision: 1 }),
+        destination: () => ({ roleId: 'role-a', routeRevision: 1 }),
         available: () => {},
         failed: () => {}
       })
@@ -191,7 +191,7 @@ test('native consumer commits before acknowledgment, wakes once and blocks callb
     epoch: 'host1',
     signal: abort.signal,
     authorize: () => true,
-    destination: () => ({ personaId: 'persona-a', routeRevision: 1 }),
+    destination: () => ({ roleId: 'role-a', routeRevision: 1 }),
     available: async () => {
       notified++
       if (notified === 2) throw Error('asynchronous dispatch observer failed')
@@ -285,7 +285,7 @@ test('cancelled registration releases its late native handle before exposing a l
       epoch: 'host2',
       signal: abort.signal,
       authorize: () => true,
-      destination: () => ({ personaId: 'persona-a', routeRevision: 1 }),
+      destination: () => ({ roleId: 'role-a', routeRevision: 1 }),
       available: () => assert.fail('cancelled start cannot wake'),
       failed: () => {}
     }

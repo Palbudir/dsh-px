@@ -1,5 +1,5 @@
 export interface CreatedSessionCatalog {
-  pxPersonaTransportVersion?: number
+  pxRoleTransportVersion?: number
   create?: (
     options: Record<string, unknown>,
     transport: () => Promise<{ ok: true; value: { sessionId: string } }>
@@ -15,7 +15,7 @@ export async function catalogueCreatedSession(sessions: CreatedSessionCatalog, i
   if (typeof id !== 'string' || !id.trim() || id.length > 200 || /[\r\n\0]/.test(id)) {
     throw new Error('服务未返回有效会话编号')
   }
-  if (sessions.pxPersonaTransportVersion === 1 && sessions.create) {
+  if (sessions.pxRoleTransportVersion === 1 && sessions.create) {
     await sessions.create({}, async () => ({ ok: true, value: { sessionId: id } }))
     return
   }

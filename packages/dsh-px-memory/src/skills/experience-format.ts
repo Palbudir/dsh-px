@@ -1,4 +1,4 @@
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 
 /** Construct a real Skill file; prose wrappers from a model must not own the file contract. */
 export async function skillDraftContent(

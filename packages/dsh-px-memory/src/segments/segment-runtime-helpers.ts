@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { MemoryError, isInternalSession, publicSession, projectKey, type MemoryStore } from '../persona/store'
+import { MemoryError, isInternalSession, publicSession, projectKey, type MemoryStore } from '../role/store'
 import { service, type HistoryIndex } from '../history/history'
 import {
   captureSegment,
@@ -64,8 +64,8 @@ interface SessionProjectionsService {
   ) => { pending?: { provider?: unknown; model?: unknown; reasoningEffort?: unknown } } | undefined
 }
 
-interface PersonaResourcesService {
-  allowsChannel?: (personaId: string, provider: string, accountId: string) => boolean
+interface RoleResourcesService {
+  allowsChannel?: (roleId: string, provider: string, accountId: string) => boolean
 }
 
 interface ContextPolicyService {
@@ -114,33 +114,33 @@ export function resolveSegmentRoute(host: unknown, agent: SegmentAgentLike): Seg
 export function resolveSegmentIdentity(host: unknown, identities: MemoryStore, sessionId: string) {
   const state = identities.read()
   const binding = state.bindings[sessionId]
-  const persona = state.personas.find((p) => p.id === binding?.personaId)
+  const role = state.roles.find((p) => p.id === binding?.roleId)
   if (
     !binding ||
     binding.pending ||
     binding.purpose ||
-    !persona ||
-    persona.archived ||
+    !role ||
+    role.archived ||
     isInternalSession(sessionId)
   ) {
     throw new MemoryError('此会话当前不能整理上下文', 409)
   }
-  const resources = service<PersonaResourcesService>(host, 'pxPersonaResources')
+  const resources = service<RoleResourcesService>(host, 'pxRoleResources')
   if (
     binding.channel &&
-    resources?.allowsChannel?.(persona.id, binding.channel.provider, binding.channel.accountId) === false
+    resources?.allowsChannel?.(role.id, binding.channel.provider, binding.channel.accountId) === false
   ) {
-    throw new MemoryError('本人格的渠道授权已撤销', 403)
+    throw new MemoryError('本角色的渠道授权已撤销', 403)
   }
   return {
     binding,
-    persona,
+    role,
     fingerprint: hashValue([
-      binding.personaId,
-      binding.personaRevision,
+      binding.roleId,
+      binding.roleRevision,
       binding.channel ?? null,
-      persona.memoryEnabled,
-      persona.resources ?? null
+      role.memoryEnabled,
+      role.resources ?? null
     ])
   }
 }
@@ -242,14 +242,10 @@ export async function prepareSegmentJob(
     return
   }
   let memoryTarget: SegmentRecord['memoryTarget']
-  if (identity.persona.memoryEnabled) {
+  if (identity.role.memoryEnabled) {
     const cwd = agent.session.header?.cwd
     const caller = buildMemoryCaller(deps.host, deps.identities, deps.knowledge, id, cwd)
-    const scope = publicSession(identity.binding)
-      ? 'project'
-      : projectKey(cwd)
-        ? 'persona-project'
-        : 'persona'
+    const scope = publicSession(identity.binding) ? 'project' : projectKey(cwd) ? 'role-project' : 'role'
     memoryTarget = {
       scope,
       conversation: publicSession(identity.binding),
@@ -261,7 +257,7 @@ export async function prepareSegmentJob(
     deps.history,
     id,
     source,
-    identity.persona.memoryEnabled,
+    identity.role.memoryEnabled,
     signal
   )
   signal.throwIfAborted()
@@ -281,7 +277,7 @@ export async function prepareSegmentJob(
   const record: SegmentRecord = {
     id: randomUUID(),
     sessionId: id,
-    personaId: identity.persona.id,
+    roleId: identity.role.id,
     identity: identity.fingerprint,
     epoch: deps.epoch,
     phase: 'preparing',

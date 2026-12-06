@@ -1,4 +1,4 @@
-import { MemoryError, projectKey, publicSession, type MemoryStore } from '../persona/store'
+import { MemoryError, projectKey, publicSession, type MemoryStore } from '../role/store'
 import type { DocumentSearchPager } from './document-search'
 import {
   boundedText,
@@ -15,13 +15,13 @@ export function resolveStandardNamespace(
   scope: K.KnowledgeScope
 ): K.KnowledgeNamespace {
   const binding = identities.read().bindings[caller.sessionId]
-  const isPrivate = scope === 'persona' || scope === 'persona-project'
-  const isProject = scope === 'project' || scope === 'persona-project'
+  const isPrivate = scope === 'role' || scope === 'role-project'
+  const isProject = scope === 'project' || scope === 'role-project'
   if (publicSession(binding) && isPrivate) {
-    throw new MemoryError('公共聊天不能读取人格私有知识', 403)
+    throw new MemoryError('公共聊天不能读取角色私有知识', 403)
   }
   if (isPrivate && (!binding || binding.pending)) {
-    throw new MemoryError('请先建立当前会话人格', 409)
+    throw new MemoryError('请先建立当前会话角色', 409)
   }
   const rawProject =
     publicSession(binding) && binding.channel?.workspace ? binding.channel.workspace : caller.project
@@ -31,7 +31,7 @@ export function resolveStandardNamespace(
   }
   return {
     scope,
-    ...(isPrivate ? { personaId: binding.personaId } : {}),
+    ...(isPrivate ? { roleId: binding.roleId } : {}),
     ...(isProject ? { project: project! } : {})
   }
 }
@@ -43,21 +43,21 @@ export function resolveConversationNamespace(
   const state = identities.read()
   const binding = state.bindings[caller.sessionId]
   const channel = binding?.channel
-  const persona = state.personas.find((row) => row.id === binding?.personaId)
+  const role = state.roles.find((row) => row.id === binding?.roleId)
   if (
     !binding ||
     binding.pending ||
     !publicSession(binding) ||
     !channel?.workspace ||
     projectKey(caller.project) !== projectKey(channel.workspace) ||
-    !persona ||
-    (caller.actor !== 'human' && (persona.archived || !persona.memoryEnabled))
+    !role ||
+    (caller.actor !== 'human' && (role.archived || !role.memoryEnabled))
   ) {
     throw new MemoryError('交流记忆调用范围已变化或已关闭', 403)
   }
   return {
     scope: 'project',
-    personaId: binding.personaId,
+    roleId: binding.roleId,
     project: projectKey(channel.workspace)!,
     conversation: { provider: channel.provider, accountId: channel.accountId, id: channel.conversationId }
   }
@@ -72,7 +72,7 @@ export async function prepareConversationMigration(
   const target = host.namespace(caller, 'project')
   if (
     !target.conversation ||
-    topicPrefix !== conversationNotePrefix(target.conversation.provider, target.personaId!)
+    topicPrefix !== conversationNotePrefix(target.conversation.provider, target.roleId!)
   ) {
     throw new MemoryError('交流记忆迁移范围无效', 403)
   }
@@ -200,7 +200,7 @@ export async function invalidateMigratedSource(
   await host.call(
     ns,
     'archive',
-    { id, documentRevision: revision, summary: '人格交流记忆已有更新，旧共享依据不再作为当前结论。' },
+    { id, documentRevision: revision, summary: '角色交流记忆已有更新，旧共享依据不再作为当前结论。' },
     source.revision
   )
 }
@@ -238,14 +238,14 @@ export async function searchConversationNotes(
 ): Promise<K.KnowledgeConversationSearchResult> {
   const ns = host.namespace(caller, 'project')
   if (!ns.conversation) {
-    throw new MemoryError('此搜索需要人格交流记忆范围', 403)
+    throw new MemoryError('此搜索需要角色交流记忆范围', 403)
   }
   const normalized = boundedText(query, '关键词', 256)
   const catalog = await host.catalog(caller, 'project')
   if (offset > 0 && revision !== catalog.revision) {
     throw new MemoryError('交流记忆目录已变化，请从第一页重新查询', 409)
   }
-  const prefix = conversationNotePrefix(ns.conversation.provider, ns.personaId!)
+  const prefix = conversationNotePrefix(ns.conversation.provider, ns.roleId!)
   const candidates = catalog.documents
     .filter(
       (d) => d.status === 'active' && d.healthy !== false && d.key.startsWith(prefix) && !d.feedback.disputed

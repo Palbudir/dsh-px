@@ -44,12 +44,12 @@ export type DeliverTaskReplyFn = (
 ) => Promise<unknown>
 export interface TaskBindingRow {
   sessionId: string
-  personaId: string
+  roleId: string
   channel: SessionChannel
 }
 export interface TaskMemoryService {
-  inspect(sessionId?: string): { binding?: { personaId: string; channel?: SessionChannel } } | undefined
-  bind(sessionId: string, personaId: string, channel: SessionChannel, parentId?: string): void
+  inspect(sessionId?: string): { binding?: { roleId: string; channel?: SessionChannel } } | undefined
+  bind(sessionId: string, roleId: string, channel: SessionChannel, parentId?: string): void
   channelBindings(accountId: string, provider: string): TaskBindingRow[]
 }
 export interface TaskAgentHandle {
@@ -103,7 +103,7 @@ export function matchesTaskInput(
   const channel = binding?.channel
   return (
     agent.id === row.recipient.executionSessionId &&
-    binding?.personaId === row.recipient.personaId &&
+    binding?.roleId === row.recipient.roleId &&
     channel?.provider === 'feishu' &&
     channel.accountId === accountId &&
     channel.conversationId === row.event.conversationId &&
@@ -204,7 +204,7 @@ export async function openTaskSession(
   if (existing && resolve(existing.meta.cwd ?? '') !== resolve(cwd)) {
     throw new ChannelError('原任务工作区归属不同', 409)
   }
-  memory.bind(id, row.recipient.personaId, channel)
+  memory.bind(id, row.recipient.roleId, channel)
   mkdirSync(cwd, { recursive: true })
   const presets = svc<{ defaultId: string; mount(ctx: AgentContext, id: string): Promise<void> }>(
     'agentPresets'
@@ -248,7 +248,7 @@ export async function openTaskSession(
   )
   deps.handles.set(id, handle)
   signal.throwIfAborted()
-  memory.bind(id, row.recipient.personaId, channel)
+  memory.bind(id, row.recipient.roleId, channel)
   deps.created(handle.agent)
   // Native ordinary sessions can own a cwd without a Workspace row. Keep file isolation
   // without creating a sidebar workspace for every task; native title generation remains available.
@@ -400,10 +400,10 @@ export function submitFeishuTask(
       !first ||
       first.receipt.source.actorId !== row.event.actorId ||
       first.receipt.source.conversationId !== row.event.conversationId ||
-      first.receipt.recipient.personaId !== row.recipient.personaId ||
+      first.receipt.recipient.roleId !== row.recipient.roleId ||
       first.receipt.recipient.routeRevision !== row.recipient.routeRevision
     ) {
-      throw new ChannelError('该任务不属于当前成员、聊天或人格', 403)
+      throw new ChannelError('该任务不属于当前成员、聊天或角色', 403)
     }
   }
   const accepted = deps.inbox.accept(row.event, { ...row.recipient, executionSessionId: rootId })

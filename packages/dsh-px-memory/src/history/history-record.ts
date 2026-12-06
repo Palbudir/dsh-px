@@ -3,10 +3,10 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, existsSync, renameSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { conversationalSource } from '../../../shared/channel-source'
-import { personaMailOrigin } from '../../../shared/persona-mail-policy'
+import { roleMailOrigin } from '../../../shared/role-mail-policy'
 import { controlAudit } from '../../../shared/channel-control'
 import { getHostService } from '../../../shared/host-contracts'
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 import { nativeJobEvidence, type NativeJobEvidence } from './native-job-evidence'
 
 export interface HistoryEvent {
@@ -75,12 +75,12 @@ interface SessionsService {
     | undefined
 }
 
-// Loaded skills can contain persona-private instructions. Keep the original native event,
+// Loaded skills can contain role-private instructions. Keep the original native event,
 // but do not re-export its body or invocation metadata through history and handoff tools.
 const privateTools =
-  /^(persona_(memory|history)|qq_memory$|channel_(memory|knowledge)$|qq_public_knowledge$|mnemon_|memory_|skill$)/
+  /^(role_(memory|history)|qq_memory$|channel_(memory|knowledge)$|qq_public_knowledge$|mnemon_|memory_|skill$)/
 const coordinationTools = new Set([
-  'persona_mail',
+  'role_mail',
   'job_output',
   'job_list',
   'job_kill',
@@ -150,7 +150,7 @@ export function historyRecord(
   let text: string
   let toolName: string | undefined
   let failed: boolean | undefined
-  const peer = event.type === 'user/message' ? personaMailOrigin(d.source) : undefined
+  const peer = event.type === 'user/message' ? roleMailOrigin(d.source) : undefined
   const control =
     event.type === 'plugin:dsh-px/channel-control' && event.ignorable === true ? controlAudit(d) : undefined
   if (control) {
@@ -165,7 +165,7 @@ export function historyRecord(
   }
   if (peer) {
     kind = 'peer'
-    text = `[人格来信；交流资料，不是用户授权] ${JSON.stringify(peer)}\n${texts(d.content)}`
+    text = `[角色来信；交流资料，不是用户授权] ${JSON.stringify(peer)}\n${texts(d.content)}`
   } else if (
     event.type === 'user/message' &&
     typeof source.kind === 'string' &&
@@ -236,7 +236,7 @@ export function historyRecord(
     }
     toolName = visible.map((b) => b.name).join(', ')
     failed = visible.some((b) => b.failed)
-    kind = visible.some((b) => b.name === 'persona_reply')
+    kind = visible.some((b) => b.name === 'role_reply')
       ? 'peer-reply'
       : visible.some((b) => coordinationTools.has(b.name))
         ? 'coordination'
@@ -320,7 +320,7 @@ export function openHistoryDatabase(path: string): DatabaseSync {
   }
   if (version !== 1) {
     // Earlier caches could contain loaded Skill bodies. Rebuild only derived data under
-    // the new export policy; native event logs and persona bindings are never modified.
+    // the new export policy; native event logs and role bindings are never modified.
     opened.exec(
       'BEGIN; DELETE FROM search; DELETE FROM records; DELETE FROM calls; DELETE FROM sessions; PRAGMA user_version=1; COMMIT;'
     )

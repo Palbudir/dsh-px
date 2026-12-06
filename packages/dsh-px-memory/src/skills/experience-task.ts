@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 import { experienceOutput } from './experience-output'
 import { redactExperienceText } from './experience-context'
 

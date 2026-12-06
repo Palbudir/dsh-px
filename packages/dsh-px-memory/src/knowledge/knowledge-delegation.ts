@@ -1,5 +1,5 @@
-import { MemoryError, projectKey, type MemoryStore } from '../persona/store'
-import type { AgentIdentity } from '../persona/identity'
+import { MemoryError, projectKey, type MemoryStore } from '../role/store'
+import type { AgentIdentity } from '../role/identity'
 import type { KnowledgeCaller } from './knowledge'
 
 type NativeAgent = AgentIdentity & {
@@ -21,11 +21,11 @@ export function delegatedKnowledgeCaller(
   if (
     !owner ||
     !child ||
-    owner.personaId !== child.personaId ||
-    owner.personaRevision !== child.personaRevision ||
+    owner.roleId !== child.roleId ||
+    owner.roleRevision !== child.roleRevision ||
     projectKey(caller.project) !== projectKey(actor.session.header.cwd)
   ) {
-    throw new MemoryError('委派知识视图与当前人格或项目不一致，请新建独立会话', 409)
+    throw new MemoryError('委派知识视图与当前角色或项目不一致，请新建独立会话', 409)
   }
   const seen = new Set<string>()
   let cursor: NativeAgent | undefined = actor

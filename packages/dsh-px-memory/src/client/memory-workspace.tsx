@@ -6,7 +6,7 @@ import {
   type MemoryNavigationHost,
   type SkillPageRequest
 } from './workspace-navigation'
-import { PersonaHubPanel } from './persona-hub-panel'
+import { RoleHubPanel } from './role-hub-panel'
 import { catalogueCreatedSession, type CreatedSessionCatalog } from './created-session-client'
 import type { MemoryPanelProps } from './memory-panel'
 
@@ -29,7 +29,7 @@ export interface MemoryWorkspaceHost extends MemoryNavigationHost {
     }
   }
   uiWorkspace: {
-    pxPersonaNavigationVersion?: number
+    pxRoleNavigationVersion?: number
     openSession: (id: string) => void
   }
   sidebarRight: {
@@ -91,7 +91,7 @@ export function registerMemoryWorkspace(
               setHub(true)
             }}
           >
-            人格与会话
+            角色与会话
           </button>
           {id && (
             <button
@@ -101,17 +101,16 @@ export function registerMemoryWorkspace(
                 setHub(false)
               }}
             >
-              当前人格资料
+              当前角色资料
             </button>
           )}
           {id && <span className="px-muted">{sessions.byId[id]?.displayTitle ?? '当前会话'}</span>}
         </div>
         {directory ? (
-          <PersonaHubPanel
+          <RoleHubPanel
             prepareCreatedSession={(target: string) => catalogueCreatedSession(host.sessions, target)}
             nativeNavigation={
-              host.sessions.pxPersonaTransportVersion === 1 &&
-              host.uiWorkspace.pxPersonaNavigationVersion === 1
+              host.sessions.pxRoleTransportVersion === 1 && host.uiWorkspace.pxRoleNavigationVersion === 1
             }
             currentSessionId={id ?? undefined}
             titles={sessions.byId}
@@ -138,8 +137,8 @@ export function registerMemoryWorkspace(
         ) : (
           <div style={{ padding: 24 }}>
             <h2>记忆与知识</h2>
-            <p>先从左侧打开一个会话，即可查看该人格的记忆、经历和项目知识。</p>
-            <p className="px-muted">查看其他会话不会改变它绑定的人格，也不会自动启动任务。</p>
+            <p>先从左侧打开一个会话，即可查看该角色的记忆、经历和项目知识。</p>
+            <p className="px-muted">查看其他会话不会改变它绑定的角色，也不会自动启动任务。</p>
             <button onClick={openSettings}>高级：Mnemon 配置</button>
           </div>
         )}

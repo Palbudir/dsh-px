@@ -35,9 +35,9 @@ export interface ChannelsMemoryService {
   inspect(
     sessionId?: string
   ):
-    | { binding?: { pending?: boolean; purpose?: string; personaId: string; channel?: SessionChannel } }
+    | { binding?: { pending?: boolean; purpose?: string; roleId: string; channel?: SessionChannel } }
     | undefined
-  personas(): Array<{ id: string; [key: string]: unknown }>
+  roles(): Array<{ id: string; [key: string]: unknown }>
   channelBindings(accountId: string, provider: string): Array<{ channel: { conversationId: string } }>
 }
 export interface ChannelsHttpHost {
@@ -71,7 +71,7 @@ interface ChannelHttpBody {
   type?: unknown
   accountId?: unknown
   conversationId?: unknown
-  personaId?: unknown
+  roleId?: unknown
   stopPending?: unknown
   revision?: unknown
   restart?: unknown
@@ -148,7 +148,7 @@ export function registerChannelsHttp(deps: ChannelsHttpDeps): void {
               return sendJson(res, 200, {
                 ...currentSettings,
                 available: deps.getAvailable(),
-                personas: memory?.personas() ?? [],
+                roles: memory?.roles() ?? [],
                 accounts,
                 discoveryError,
                 runtimes: [...runtimes.values()].map((runtime) => runtime.status()),
@@ -189,10 +189,10 @@ export function registerChannelsHttp(deps: ChannelsHttpDeps): void {
               if (
                 !account ||
                 typeof body.conversationId !== 'string' ||
-                (body.personaId !== null && typeof body.personaId !== 'string') ||
+                (body.roleId !== null && typeof body.roleId !== 'string') ||
                 body.stopPending !== true
               ) {
-                throw new ChannelError('请选择聊天和人格，并确认停止旧输入后新建会话')
+                throw new ChannelError('请选择聊天和角色，并确认停止旧输入后新建会话')
               }
               const runtime = runtimes.get(account.accountId)
               const task = tasks.get(account.accountId)
@@ -205,14 +205,14 @@ export function registerChannelsHttp(deps: ChannelsHttpDeps): void {
               ) {
                 throw new ChannelError('只能配置当前账号已经识别的聊天', 403)
               }
-              const persona = body.personaId ?? account.personaId
-              const resources = (host.get ? host.get('pxPersonaResources') : host.pxPersonaResources) as
-                { allowsChannel(personaId: string, provider: string, accountId: string): boolean } | undefined
+              const role = body.roleId ?? account.roleId
+              const resources = (host.get ? host.get('pxRoleResources') : host.pxRoleResources) as
+                { allowsChannel(roleId: string, provider: string, accountId: string): boolean } | undefined
               if (
-                !memory?.personas().some((p) => p.id === persona) ||
-                resources?.allowsChannel(persona, 'feishu', account.accountId) !== true
+                !memory?.roles().some((p) => p.id === role) ||
+                resources?.allowsChannel(role, 'feishu', account.accountId) !== true
               ) {
-                throw new ChannelError('目标人格不可用或没有此账号的使用权', 403)
+                throw new ChannelError('目标角色不可用或没有此账号的使用权', 403)
               }
               const key = routeKey(account.accountId, chat)
               if (routeLocks.has(key)) {
@@ -229,14 +229,14 @@ export function registerChannelsHttp(deps: ChannelsHttpDeps): void {
                   String(body.revision ?? ''),
                   account.accountId,
                   chat,
-                  body.personaId,
+                  body.roleId,
                   body.restart === true
                 )
                 const next = channelRoute(
                   saved.configuration.accounts.find((row) => row.accountId === account.accountId)!,
                   chat
                 )
-                if (previous.personaId !== next.personaId || previous.routeRevision !== next.routeRevision) {
+                if (previous.roleId !== next.roleId || previous.routeRevision !== next.routeRevision) {
                   runtime?.inbox.retireRouteInputs(chat, previous)
                   task?.inbox.retireRouteInputs(chat, previous)
                   deps.synchronise()

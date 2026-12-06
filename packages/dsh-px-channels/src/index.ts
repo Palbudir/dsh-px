@@ -1,7 +1,7 @@
 import type { HostPluginContext } from '@deepseek-ai/cordis'
 import { installPublicChannelAgent } from './channel-public-agent'
 import { registerChannels } from './channels'
-import { registerPersonaMail } from './persona-mail-service'
+import { registerRoleMail } from './role-mail-service'
 import { installPublicQqAgent } from './qq/public-agent'
 import { registerQq } from './qq/qq-host'
 
@@ -44,5 +44,5 @@ export async function apply(ctx: ChannelsHost, config: ChannelsConfig = {}): Pro
     return
   }
   registerChannels(ctx)
-  registerPersonaMail(ctx)
+  registerRoleMail(ctx)
 }

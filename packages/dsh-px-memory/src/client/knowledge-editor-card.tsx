@@ -46,10 +46,10 @@ export interface KnowledgeDraft {
 }
 
 export const KNOWLEDGE_SCOPES = [
-  ['persona', '仅此人格'],
-  ['persona-project', '此人格在本项目'],
-  ['project', '本项目所有人格'],
-  ['global', '全部人格与项目']
+  ['role', '仅此角色'],
+  ['role-project', '此角色在本项目'],
+  ['project', '本项目所有角色'],
+  ['global', '全部角色与项目']
 ] as const
 
 const drafts = createDraftRegistry(64)
@@ -57,7 +57,7 @@ const drafts = createDraftRegistry(64)
 export function createInitialKnowledgeDraft(project: string | null): KnowledgeDraft {
   return {
     editing: false,
-    scope: project ? 'project' : 'persona',
+    scope: project ? 'project' : 'role',
     tab: 'knowledge',
     key: '',
     body: '',
@@ -73,7 +73,7 @@ export function createInitialKnowledgeDraft(project: string | null): KnowledgeDr
   }
 }
 
-export function acquireKnowledgeDraft(sessionId: string, personaId: string, project: string | null) {
+export function acquireKnowledgeDraft(sessionId: string, roleId: string, project: string | null) {
   let storage
   try {
     storage = sessionStorage
@@ -81,7 +81,7 @@ export function acquireKnowledgeDraft(sessionId: string, personaId: string, proj
     /* Storage may be unavailable in restricted contexts. */
   }
   return drafts.acquire(
-    'px-knowledge-form:' + sessionId + ':' + personaId,
+    'px-knowledge-form:' + sessionId + ':' + roleId,
     createInitialKnowledgeDraft(project),
     storage,
     (v) =>
@@ -135,7 +135,7 @@ export function KnowledgeScopeBrowser({
           onChange={(e: ValueChangeEvent) => onScopeChange(e.target.value)}
         >
           {KNOWLEDGE_SCOPES.map(([id, label]) => (
-            <option key={id} value={id} disabled={!project && (id === 'project' || id === 'persona-project')}>
+            <option key={id} value={id} disabled={!project && (id === 'project' || id === 'role-project')}>
               {label}
             </option>
           ))}
@@ -143,12 +143,12 @@ export function KnowledgeScopeBrowser({
       </label>
       <p className="px-muted">
         {scope === 'global'
-          ? '所有人格、所有项目可用。'
+          ? '所有角色、所有项目可用。'
           : scope === 'project'
-            ? '本项目的所有人格可用。'
-            : scope === 'persona-project'
-              ? '仅当前人格在本项目可用。'
-              : '仅当前人格可用，可跨项目。'}
+            ? '本项目的所有角色可用。'
+            : scope === 'role-project'
+              ? '仅当前角色在本项目可用。'
+              : '仅当前角色可用，可跨项目。'}
       </p>
       <div className="px-actions">
         <input
@@ -240,7 +240,7 @@ export function KnowledgeDetailCard({
       {!selected.current && (
         <p role="status">
           {selected.feedback?.disputed
-            ? '此人格已将该修订标为不正确，纠正前不作为当前结论使用。'
+            ? '此角色已将该修订标为不正确，纠正前不作为当前结论使用。'
             : '这条知识已过时、已归档或来源无法验证，不作为当前结论使用。'}
         </p>
       )}
@@ -293,7 +293,7 @@ export function KnowledgeDetailCard({
               <option
                 key={id}
                 value={id}
-                disabled={id === scope || (!project && (id === 'project' || id === 'persona-project'))}
+                disabled={id === scope || (!project && (id === 'project' || id === 'role-project'))}
               >
                 {label}
               </option>

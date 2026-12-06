@@ -8,7 +8,7 @@ import {
   parseChannelConfiguration
 } from '../../packages/dsh-px-channels/src/channel-settings'
 
-test('chat persona revisions stay local and returning to default never revives an earlier session generation', async () => {
+test('chat role revisions stay local and returning to default never revives an earlier session generation', async () => {
   const entry = { options: { id: 'dsh-px-channel-settings', config: {} as any } }
   const settings = new NativeChannelSettings({
     configuration: () => [{ entry }],
@@ -24,7 +24,7 @@ test('chat persona revisions stay local and returning to default never revives a
         accountId: 'bot',
         fingerprint: 'a'.repeat(64),
         enabled: true,
-        personaId: 'a',
+        roleId: 'a',
         workspace: resolve('build-test'),
         routeRevision: 1,
         authorizedUsers: [],
@@ -37,16 +37,16 @@ test('chat persona revisions stay local and returning to default never revives a
   const original = channelRoute(account(), 'chat-one')
   state = await settings.changeRoute(state.revision, 'bot', 'chat-one', 'b')
   const pinned = channelRoute(account(), 'chat-one')
-  assert.equal(pinned.personaId, 'b')
+  assert.equal(pinned.roleId, 'b')
   assert.ok(pinned.routeRevision > original.routeRevision)
   assert.deepEqual(channelRoute(account(), 'chat-two'), original)
-  account().personaId = 'c'
+  account().roleId = 'c'
   state = await settings.save(state.revision, state.configuration)
   assert.deepEqual(channelRoute(account(), 'chat-one'), pinned)
-  assert.equal(channelRoute(account(), 'chat-two').personaId, 'c')
+  assert.equal(channelRoute(account(), 'chat-two').roleId, 'c')
   state = await settings.changeRoute(state.revision, 'bot', 'chat-one', null)
   const inherited = channelRoute(account(), 'chat-one')
-  assert.equal(inherited.personaId, 'c')
+  assert.equal(inherited.roleId, 'c')
   assert.ok(inherited.routeRevision > pinned.routeRevision)
   state = await settings.changeRoute(state.revision, 'bot', 'chat-one', null, true)
   assert.ok(channelRoute(account(), 'chat-one').routeRevision > inherited.routeRevision)
@@ -55,7 +55,7 @@ test('chat persona revisions stay local and returning to default never revives a
   await assert.rejects(settings.changeRoute(stale, 'bot', 'chat-one', 'a'), /已变化/)
   const proposed = structuredClone(state.configuration)
   proposed.accounts[0].routes = []
-  await assert.rejects(settings.save(state.revision, proposed), /聊天人格入口/)
+  await assert.rejects(settings.save(state.revision, proposed), /聊天角色入口/)
 })
 
 test('native channel settings retain unrelated configuration, reject races and version only routing changes', async () => {
@@ -75,7 +75,7 @@ test('native channel settings retain unrelated configuration, reject races and v
       accountId: 'bot_test',
       fingerprint: 'a'.repeat(64),
       enabled: false,
-      personaId: 'default',
+      roleId: 'default',
       workspace: resolve('build-test'),
       routeRevision: 99,
       authorizedUsers: [],
@@ -88,7 +88,7 @@ test('native channel settings retain unrelated configuration, reject races and v
   saved.configuration.accounts[0].attention.mode = 'focus'
   saved = await settings.save(saved.revision, saved.configuration)
   assert.equal(saved.configuration.accounts[0].routeRevision, 1)
-  saved.configuration.accounts[0].personaId = 'other'
+  saved.configuration.accounts[0].roleId = 'other'
   saved = await settings.save(saved.revision, saved.configuration)
   assert.equal(saved.configuration.accounts[0].routeRevision, 2)
   intervene = true
@@ -98,7 +98,7 @@ test('native channel settings retain unrelated configuration, reject races and v
   assert.throws(() => parseChannelConfiguration({ version: 1, accounts: [account, account] }), /一个接收方/)
 })
 
-test('persona mail settings use native CAS without replacing channel or third-party configuration', async () => {
+test('role mail settings use native CAS without replacing channel or third-party configuration', async () => {
   const entry = {
     options: {
       id: 'dsh-px-channel-settings',

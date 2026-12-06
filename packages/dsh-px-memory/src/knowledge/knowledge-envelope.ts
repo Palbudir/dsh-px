@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { MemoryJsonValue } from 'dsh-mnemon/contracts'
-import { MemoryError, publicSession, type MemoryStore } from '../persona/store'
+import { MemoryError, publicSession, type MemoryStore } from '../role/store'
 import {
   MemoryFeedback,
   feedbackHash,
@@ -72,11 +72,10 @@ export function validateNamespace(ns: K.KnowledgeNamespace): void {
   if (!ns || !KNOWLEDGE_SCOPES.includes(ns.scope)) {
     throw new MemoryError('知识来源范围无效', 409)
   }
-  const privateScope = ns.scope === 'persona' || ns.scope === 'persona-project' || !!ns.conversation
-  const projectScope = ns.scope === 'project' || ns.scope === 'persona-project'
+  const privateScope = ns.scope === 'role' || ns.scope === 'role-project' || !!ns.conversation
+  const projectScope = ns.scope === 'project' || ns.scope === 'role-project'
   if (
-    privateScope !==
-      (typeof ns.personaId === 'string' && ns.personaId.length > 0 && ns.personaId.length <= 200) ||
+    privateScope !== (typeof ns.roleId === 'string' && ns.roleId.length > 0 && ns.roleId.length <= 200) ||
     projectScope !== (typeof ns.project === 'string' && ns.project.length > 0)
   ) {
     throw new MemoryError('知识来源身份无效', 409)
@@ -110,15 +109,15 @@ export function computeFeedbackTarget(options: {
         conversationId: binding.channel!.conversationId
       }
     : 'private'
-  return feedbackHash([ns, document.id, document.revision, document.contentHash, binding.personaId, audience])
+  return feedbackHash([ns, document.id, document.revision, document.contentHash, binding.roleId, audience])
 }
 
 export function legacyConversationTitle(title: unknown): boolean {
   return typeof title === 'string' && /^QQ 经历 \/ [^/]{1,200} \/ /.test(title)
 }
 
-export const conversationNotePrefix = (provider: string, personaId: string): string =>
-  provider === 'qq' ? `QQ 经历 / ${personaId} / ` : `渠道经历 / ${provider} / ${personaId} / `
+export const conversationNotePrefix = (provider: string, roleId: string): string =>
+  provider === 'qq' ? `QQ 经历 / ${roleId} / ` : `渠道经历 / ${provider} / ${roleId} / `
 
 export function isExportableDocument(
   ns: K.KnowledgeNamespace,
@@ -139,7 +138,7 @@ export function assertReadableDocument(
   document: Pick<K.KnowledgeDocument, 'title'> & Partial<K.KnowledgeDocument>
 ): void {
   if (!isExportableDocument(ns, document)) {
-    throw new MemoryError('此条目属于人格交流记忆，请从对应聊天的记忆入口读取', 403)
+    throw new MemoryError('此条目属于角色交流记忆，请从对应聊天的记忆入口读取', 403)
   }
 }
 
@@ -244,7 +243,7 @@ export async function recordKnowledgeFeedback(options: {
     document: before
   })
   if (!target) {
-    throw new MemoryError('反馈需要已固定的人格会话', 409)
+    throw new MemoryError('反馈需要已固定的角色会话', 409)
   }
   const readFn = options.readEvidence
     ? (source: string, seq: number, stop?: AbortSignal) => options.readEvidence!(caller, source, seq, stop)

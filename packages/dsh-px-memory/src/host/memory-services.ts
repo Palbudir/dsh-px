@@ -12,11 +12,11 @@ import {
   MemoryError,
   isAttentionSession,
   type MemoryStore,
-  type Persona,
+  type Role,
   type SessionChannel
-} from '../persona/store'
-import type { TurnIdentity } from '../persona/identity'
-import { createPersonaSession } from '../persona/continuation'
+} from '../role/store'
+import type { TurnIdentity } from '../role/identity'
+import { createRoleSession } from '../role/continuation'
 import type { HistoryIndex } from '../history/history'
 import { nativeHistoryScope } from '../history/native-history-policy'
 import { readNativeHandoff } from '../history/native-handoff-read'
@@ -197,15 +197,15 @@ export function registerMemoryChannelsAndKnowledge(deps: MemoryServicesDeps): vo
   const { ctx, store, identity, knowledge, channelNotes, contracts, currentTurn, knowledgeEnabled } = deps
   ctx.provide('pxMemoryChannels', {
     version: 1,
-    capabilities: { conversationMemoryIsolation: 1, personaSkills: 1, sceneExpression: 1 },
+    capabilities: { conversationMemoryIsolation: 1, roleSkills: 1, sceneExpression: 1 },
     conversationNotes: (sessionId: string, input: ChannelNoteInput, signal: AbortSignal) =>
       channelNotes.execute(sessionId, input, signal),
-    createPersona: (personaName: string) => store.createPersona(personaName),
-    beginAttention: (sessionId: string, personaId: string) => {
+    createRole: (roleName: string) => store.createRole(roleName),
+    beginAttention: (sessionId: string, roleId: string) => {
       if (!isAttentionSession(sessionId)) {
         throw new MemoryError('通知会话标识无效')
       }
-      store.bind(sessionId, { personaId, purpose: 'experience', locked: true, pending: true })
+      store.bind(sessionId, { roleId, purpose: 'experience', locked: true, pending: true })
     },
     releaseAttention: (ids: string[]) => store.releaseInternalBindings(ids.filter(isAttentionSession)),
     runAttentionAnalysis: (
@@ -231,16 +231,16 @@ export function registerMemoryChannelsAndKnowledge(deps: MemoryServicesDeps): vo
         { ...options, kind: 'attention' } as never
       )
     },
-    personas: () =>
+    roles: () =>
       store
         .read()
-        .personas.filter((p: Persona) => !p.archived)
-        .map((p: Persona) => ({ id: p.id, name: p.name, revision: p.revision, expression: p.expression })),
+        .roles.filter((p: Role) => !p.archived)
+        .map((p: Role) => ({ id: p.id, name: p.name, revision: p.revision, expression: p.expression })),
     communicationAudiences: () => {
       const entries = new Map<string, ReturnType<typeof audienceOf>>()
       entries.set(JSON.stringify({ kind: 'personal' }), { kind: 'personal' })
       for (const binding of Object.values(store.read().bindings)) {
-        if (binding.pending || binding.channel?.provider === 'persona-mail') {
+        if (binding.pending || binding.channel?.provider === 'role-mail') {
           continue
         }
         const audience = audienceOf(binding)
@@ -255,20 +255,20 @@ export function registerMemoryChannelsAndKnowledge(deps: MemoryServicesDeps): vo
         )
         .map(([sessionId, binding]) => ({
           sessionId,
-          personaId: binding.personaId,
+          roleId: binding.roleId,
           channel: binding.channel,
           createdAt: binding.createdAt,
           pending: binding.pending
         })),
-    bind: (sessionId: string, personaId: string, channel: SessionChannel, sourceSessionId?: string) => {
+    bind: (sessionId: string, roleId: string, channel: SessionChannel, sourceSessionId?: string) => {
       const agents = getHostService<HostAgentsService>(ctx, 'agents')
       return store.bind(sessionId, {
-        ...(sourceSessionId ? { parent: sourceSessionId } : { personaId }),
+        ...(sourceSessionId ? { parent: sourceSessionId } : { roleId }),
         channel,
         pending: !agents?.get(sessionId)
       })
     },
-    currentPersona: (agent: HostAgentHandle) => identity.current(agent),
+    currentRole: (agent: HostAgentHandle) => identity.current(agent),
     expressionContext: (agent: HostAgentHandle) => identity.interaction(agent),
     inherit: (sessionId: string, parent?: string) => {
       if (parent && store.read().bindings[parent]?.channel) {
@@ -277,7 +277,7 @@ export function registerMemoryChannelsAndKnowledge(deps: MemoryServicesDeps): vo
     },
     inspect: (sessionId: string) => {
       const state = store.read()
-      return { binding: state.bindings[sessionId], persona: store.persona(state, sessionId) }
+      return { binding: state.bindings[sessionId], role: store.role(state, sessionId) }
     },
     sharedKnowledge: async (
       sessionId: string,
@@ -293,7 +293,7 @@ export function registerMemoryChannelsAndKnowledge(deps: MemoryServicesDeps): vo
         : knowledge.search(caller, input.scope, input.query ?? '')
     },
     continue: (sessionId: string, args: Record<string, unknown>, signal?: AbortSignal) =>
-      createPersonaSession(ctx, store, sessionId, args, signal)
+      createRoleSession(ctx, store, sessionId, args, signal)
   })
 
   ctx.inject(['mnemonMemory', 'tools', 'agents'], (host) =>
@@ -310,8 +310,8 @@ export function registerMemoryChannelsAndKnowledge(deps: MemoryServicesDeps): vo
               packageName: 'dsh-px-memory',
               label: { en: 'PX Knowledge', 'zh-CN': 'PX 知识' },
               description: {
-                en: 'Persona and shared knowledge with versioned sources.',
-                'zh-CN': '人格私有与公共知识，保留修订与来源。'
+                en: 'Role and shared knowledge with versioned sources.',
+                'zh-CN': '角色私有与公共知识，保留修订与来源。'
               },
               roles: ['source'],
               provides: [{ id: 'px-scoped-knowledge' }]

@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { qqId, QqError } from './policy'
-import { parsePersonaRoutes, type QqPersonaRouteState } from './persona-routes'
+import { parseRoleRoutes, type QqRoleRouteState } from './role-routes'
 import { parseAttention, validAttentionChat, type QqAttentionSettings } from './attention'
 import {
   DEFAULT_INBOX_LIMITS,
@@ -63,21 +63,21 @@ export class QqAttentionInbox {
     this.db.close()
   }
 
-  personaRoutes(): QqPersonaRouteState {
-    const row = this.db.prepare('SELECT value FROM inbox_meta WHERE key=?').get('persona-routes')
-    return parsePersonaRoutes(row ? JSON.parse(String(row.value)) : undefined)
+  roleRoutes(): QqRoleRouteState {
+    const row = this.db.prepare('SELECT value FROM inbox_meta WHERE key=?').get('role-routes')
+    return parseRoleRoutes(row ? JSON.parse(String(row.value)) : undefined)
   }
 
-  savePersonaRoutes(expectedRevision: number, state: QqPersonaRouteState): void {
-    const next = parsePersonaRoutes(state)
+  saveRoleRoutes(expectedRevision: number, state: QqRoleRouteState): void {
+    const next = parseRoleRoutes(state)
     this.db.exec('BEGIN IMMEDIATE')
     try {
-      if (this.personaRoutes().revision !== expectedRevision || next.revision !== expectedRevision + 1) {
-        throw new QqError('QQ 人格路由已变化，请刷新后重试', 409)
+      if (this.roleRoutes().revision !== expectedRevision || next.revision !== expectedRevision + 1) {
+        throw new QqError('QQ 角色路由已变化，请刷新后重试', 409)
       }
       this.db
         .prepare('INSERT OR REPLACE INTO inbox_meta(key,value) VALUES (?,?)')
-        .run('persona-routes', JSON.stringify(next))
+        .run('role-routes', JSON.stringify(next))
       this.db.exec('COMMIT')
     } catch (error) {
       this.db.exec('ROLLBACK')

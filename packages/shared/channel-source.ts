@@ -56,7 +56,7 @@ export function channelMessageOrigin(source: any): ChannelMessageOrigin | undefi
       source.conversationId,
       source.actorId,
       source.messageId,
-      source.personaId,
+      source.roleId,
       source.epoch,
       source.requestId
     ].every(identifier) ||
@@ -79,7 +79,7 @@ export function channelMessageOrigin(source: any): ChannelMessageOrigin | undefi
   }
 }
 export const QQ_CONVERSATION_TOOLS: readonly string[] = [
-  'persona_mail',
+  'role_mail',
   'job_output',
   'job_kill',
   'qq_context',
@@ -87,16 +87,16 @@ export const QQ_CONVERSATION_TOOLS: readonly string[] = [
   'qq_document',
   'qq_memory',
   'qq_reply',
-  'persona_history'
+  'role_history'
 ]
 export const CHANNEL_CONVERSATION_TOOLS: readonly string[] = [
   'channel_task',
-  'persona_mail',
+  'role_mail',
   'job_output',
   'job_kill',
   'channel_reply',
   'channel_history',
   'channel_memory',
   'channel_knowledge',
-  'persona_history'
+  'role_history'
 ]

@@ -1,20 +1,20 @@
 import { createHash } from 'node:crypto'
 import { isAbsolute } from 'node:path'
 import type { ChannelAttentionRouting } from './core/channel-attention'
-import { parseMailRelations } from '../../shared/persona-mail-policy'
+import { parseMailRelations } from '../../shared/role-mail-policy'
 
 export interface ChannelAccount {
   provider: 'feishu'
   accountId: string
   fingerprint: string
   enabled: boolean
-  personaId: string
+  roleId: string
   workspace: string
   routeRevision: number
   authorizedUsers: string[]
   publicInstructions: string
   attention: ChannelAttentionRouting
-  routes?: Array<{ conversationId: string; personaId: string | null; revision: number }>
+  routes?: Array<{ conversationId: string; roleId: string | null; revision: number }>
   routeCounter?: number
 }
 export interface ChannelConfiguration {
@@ -48,7 +48,7 @@ export { defaultChannelAttention } from './core/channel-attention'
 export function channelRoute(account: ChannelAccount, conversationId: string) {
   const route = account.routes?.find((row) => row.conversationId === conversationId)
   return {
-    personaId: route?.personaId ?? account.personaId,
+    roleId: route?.roleId ?? account.roleId,
     routeRevision: route?.revision ?? account.routeRevision
   }
 }
@@ -80,7 +80,7 @@ export function parseChannelConfiguration(
         'accountId',
         'fingerprint',
         'enabled',
-        'personaId',
+        'roleId',
         'workspace',
         'routeRevision',
         'authorizedUsers',
@@ -95,7 +95,7 @@ export function parseChannelConfiguration(
       typeof raw.fingerprint !== 'string' ||
       !/^[a-f0-9]{64}$/.test(raw.fingerprint) ||
       typeof raw.enabled !== 'boolean' ||
-      !identifier(raw.personaId) ||
+      !identifier(raw.roleId) ||
       typeof raw.workspace !== 'string' ||
       raw.workspace.length > 4096 ||
       raw.workspace.includes('\0') ||
@@ -107,7 +107,7 @@ export function parseChannelConfiguration(
       raw.publicInstructions.length > 2000 ||
       raw.publicInstructions.includes('\0')
     )
-      throw new ChannelError('渠道账号、人格、工作区或授权成员无效')
+      throw new ChannelError('渠道账号、角色、工作区或授权成员无效')
     if (ids.has(raw.accountId)) throw new ChannelError('同一飞书机器人只能配置一个接收方')
     if (
       raw.routeCounter !== undefined &&
@@ -121,9 +121,9 @@ export function parseChannelConfiguration(
       for (const route of raw.routes) {
         if (
           !object(route) ||
-          !only(route, ['conversationId', 'personaId', 'revision']) ||
+          !only(route, ['conversationId', 'roleId', 'revision']) ||
           !identifier(route.conversationId, 512) ||
-          (route.personaId !== null && !identifier(route.personaId)) ||
+          (route.roleId !== null && !identifier(route.roleId)) ||
           !Number.isSafeInteger(route.revision) ||
           Number(route.revision) < 1 ||
           chats.has(route.conversationId)
@@ -189,7 +189,7 @@ export class NativeChannelSettings {
       config = entry.options.config ?? {}
     return {
       revision: digest(config),
-      relations: parseMailRelations(config.pxPersonaMail ?? []),
+      relations: parseMailRelations(config.pxRoleMail ?? []),
       componentEnabled: entry.options.disabled !== true
     }
   }
@@ -200,7 +200,7 @@ export class NativeChannelSettings {
       throw new ChannelError('通信设置已变化，请刷新；未覆盖其他修改', 409)
     await this.editor.edit(entry, (fresh: any) => {
       if (digest(fresh) !== revision) throw new ChannelError('其他窗口已修改原生配置，未覆盖其修改', 409)
-      return { ...fresh, pxPersonaMail: next }
+      return { ...fresh, pxRoleMail: next }
     })
     return this.readMail()
   }
@@ -208,17 +208,17 @@ export class NativeChannelSettings {
     revision: string,
     accountId: string,
     conversationId: string,
-    personaId: string | null,
+    roleId: string | null,
     restart = false
   ) {
-    if (!identifier(conversationId, 512) || (personaId !== null && !identifier(personaId)))
-      throw new ChannelError('聊天或人格无效')
+    if (!identifier(conversationId, 512) || (roleId !== null && !identifier(roleId)))
+      throw new ChannelError('聊天或角色无效')
     const next = this.read().configuration,
       account = next.accounts.find((row) => row.accountId === accountId)
     if (!account) throw new ChannelError('账号不存在', 404)
     account.routes = [
       ...(account.routes ?? []).filter((row) => row.conversationId !== conversationId),
-      { conversationId, personaId, revision: 1 }
+      { conversationId, roleId, revision: 1 }
     ]
     return this.save(revision, next, { accountId, conversationId, restart })
   }
@@ -237,7 +237,7 @@ export class NativeChannelSettings {
         routeEdit?.accountId !== account.accountId &&
         JSON.stringify(old?.routes ?? []) !== JSON.stringify(account.routes ?? [])
       )
-        throw new ChannelError('请从聊天人格入口更改路由', 409)
+        throw new ChannelError('请从聊天角色入口更改路由', 409)
       let counter = Math.max(
         old?.routeCounter ?? 0,
         old?.routeRevision ?? 0,
@@ -248,16 +248,16 @@ export class NativeChannelSettings {
         return counter
       }
       const identityChanged = !!old && !sameChannelAccount(old, account),
-        defaultChanged = !!old && old.personaId !== account.personaId
+        defaultChanged = !!old && old.roleId !== account.roleId
       account.routeRevision = !old || identityChanged || defaultChanged ? bump() : old.routeRevision
       if (account.routes)
         account.routes = account.routes.map((route) => {
           const previous = old?.routes?.find((r) => r.conversationId === route.conversationId)
           const changed =
             !previous ||
-            previous.personaId !== route.personaId ||
+            previous.roleId !== route.roleId ||
             identityChanged ||
-            (defaultChanged && route.personaId === null) ||
+            (defaultChanged && route.roleId === null) ||
             (routeEdit?.accountId === account.accountId &&
               routeEdit.conversationId === route.conversationId &&
               routeEdit.restart)

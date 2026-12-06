@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { join, resolve, relative, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
-import { personaSkillDirectory } from '../../packages/dsh-px-memory/src/skills/persona-skills'
+import { roleSkillDirectory } from '../../packages/dsh-px-memory/src/skills/role-skills'
 import { Context } from '@deepseek-ai/cordis'
 import SessionProjections from '@deepseek-ai/dsh-session-projection'
 import SandboxPolicy from '@deepseek-ai/dsh-sandbox-policy'
@@ -158,7 +158,7 @@ test('Skills management follows native Git-root discovery and fences explicit de
 test('human private Skill save is one-call only and rejects forged actors, links and changed ownership', async (t) => {
   const home = mkdtempSync(join(tmpdir(), 'px-skill-human-')),
     project = join(home, 'workspace'),
-    root = personaSkillDirectory(home, 'owner'),
+    root = roleSkillDirectory(home, 'owner'),
     target = join(root, 'procedure', 'SKILL.md'),
     policy = Object.freeze({ mode: 'workspace-write', workspaceRoot: project })
   mkdirSync(project)
@@ -202,13 +202,13 @@ test('human private Skill save is one-call only and rejects forged actors, links
       skills: { list: async () => [], get: async () => undefined },
       agents: { get: () => ({ session: { id: 's', header: { cwd: project } } }) },
       sandboxPolicy: { resolve: () => policy },
-      pxMemoryChannels: { inspect: () => ({ binding: {}, persona: { id: currentOwner } }) }
+      pxMemoryChannels: { inspect: () => ({ binding: {}, role: { id: currentOwner } }) }
     },
     host = { get: (key: string) => services[key] },
     caller = { sessionId: 's', project },
     input = {
       action: 'save',
-      scope: 'persona',
+      scope: 'role',
       name: 'procedure',
       expectedRoot: root,
       description: 'A private procedure',
@@ -235,7 +235,7 @@ test('human private Skill save is one-call only and rejects forged actors, links
   changeOwnerOnResolve = true
   await assert.rejects(
     skillAction(host, { ...caller, actor: 'human' }, home, { ...input, version: saved.version }),
-    /人格或资料范围/
+    /角色或资料范围/
   )
   assert.equal(writes, 1)
   changeOwnerOnResolve = false
@@ -282,15 +282,15 @@ test('private human saves preserve real native filesystem policy and compare-and
       sandboxPolicy: { resolve: () => native.sandboxPolicy.resolve() },
       agents: { get: () => ({ session: { id: 's', header: { cwd: project } } }) },
       skills: { list: async () => [], get: async () => undefined },
-      pxMemoryChannels: { inspect: () => ({ binding: {}, persona: { id: 'owner' } }) }
+      pxMemoryChannels: { inspect: () => ({ binding: {}, role: { id: 'owner' } }) }
     },
     host = { get: (name: string) => services[name] },
     caller = { sessionId: 's', project },
     input = {
       action: 'save',
-      scope: 'persona',
+      scope: 'role',
       name: 'procedure',
-      expectedRoot: personaSkillDirectory(home, 'owner'),
+      expectedRoot: roleSkillDirectory(home, 'owner'),
       description: 'Native write acceptance',
       body: 'First procedure.',
       enabled: true

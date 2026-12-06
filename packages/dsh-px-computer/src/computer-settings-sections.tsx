@@ -47,7 +47,7 @@ export interface View {
       phase: string
       activeCalls: number
       title?: string
-      persona?: string
+      role?: string
       error?: string
     }>
     edgeExtension: boolean

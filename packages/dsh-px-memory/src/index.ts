@@ -9,19 +9,19 @@ import {
   type HostSessionHandle,
   type HostToolsService
 } from '../../shared/host-contracts'
-import { MemoryError, MemoryStore, publicSession, type SessionBinding } from './persona/store'
-import { TurnIdentity, hasStarted } from './persona/identity'
-import { continuationRequests } from './persona/continuation'
-import { registerPersonaHub } from './persona/persona-hub'
-import { PersonaNavigation } from './persona/persona-navigation'
-import { PersonaResourceAccess, installPersonaResourceAccess } from './persona/persona-resources'
+import { MemoryError, MemoryStore, publicSession, type SessionBinding } from './role/store'
+import { TurnIdentity, hasStarted } from './role/identity'
+import { continuationRequests } from './role/continuation'
+import { registerRoleHub } from './role/role-hub'
+import { RoleNavigation } from './role/role-navigation'
+import { RoleResourceAccess, installRoleResourceAccess } from './role/role-resources'
 import { HistoryIndex } from './history/history'
 import { nativeHistoryGuard } from './history/native-history-policy'
 import { KnowledgeBank, type KnowledgeCaller } from './knowledge/knowledge'
 import { HotMemory } from './memory/hot-memory'
 import { SegmentRuntime } from './segments/segment-runtime'
 import { registerSegmentBoundary } from './segments/segment-context'
-import { installPersonaSkillProviders } from './skills/persona-skills'
+import { installRoleSkillProviders } from './skills/role-skills'
 import { observeFile } from './skills/native-resources'
 import {
   buildChannelNotes,
@@ -46,20 +46,20 @@ export function apply(ctxInput: unknown): void {
   const ctx = ctxInput as HostContextLike
   const root = process.env.DSH_HOME
   if (!root) {
-    throw new Error('DSH_HOME 未设置，无法保存人格与记忆')
+    throw new Error('DSH_HOME 未设置，无法保存角色与记忆')
   }
   const store = new MemoryStore(join(root, 'storages', name, 'memory.json'))
   let handoffHistory: HistoryIndex | undefined
   registerNativeHistorySubjects(ctx, store, () => handoffHistory)
 
   ctx.effect(() => {
-    const navigation = new PersonaNavigation(store, join(root, 'storages', name, 'navigation.sqlite'))
-    const off = registerPersonaHub(ctx, store, navigation)
+    const navigation = new RoleNavigation(store, join(root, 'storages', name, 'navigation.sqlite'))
+    const off = registerRoleHub(ctx, store, navigation)
     return () => {
       off()
       navigation.close()
     }
-  }, 'memory: persona workspace API')
+  }, 'memory: role workspace API')
 
   const channelBindings = new WeakMap<object, SessionBinding | null>()
   const bindingFor = (agent: HostAgentHandle | undefined): SessionBinding | undefined => {
@@ -132,7 +132,7 @@ export function apply(ctxInput: unknown): void {
       identity.claim(agent, message, turn)
   )
 
-  const resourceAccess = new PersonaResourceAccess(
+  const resourceAccess = new RoleResourceAccess(
     store,
     identity,
     (id) => getHostService<HostAgentsService>(ctx, 'agents')?.get(id),
@@ -142,7 +142,7 @@ export function apply(ctxInput: unknown): void {
         parent as HostAgentHandle
       ) === true
   )
-  ctx.effect(() => installPersonaResourceAccess(ctx, resourceAccess), 'memory: persona resource access')
+  ctx.effect(() => installRoleResourceAccess(ctx, resourceAccess), 'memory: role resource access')
 
   const contracts = new Map<string, { turn: number; instance: string }>()
   const currentTurn = (agent: HostAgentHandle): number => {
@@ -172,16 +172,16 @@ export function apply(ctxInput: unknown): void {
     const agent = getHostService<HostAgentsService>(ctx, 'agents')?.get(caller.sessionId)
     if (agent) {
       try {
-        const persona = identity.current(agent)
-        return persona.memoryEnabled && !persona.archived
+        const role = identity.current(agent)
+        return role.memoryEnabled && !role.archived
       } catch {
         return false
       }
     }
     const state = store.read()
     const binding = state.bindings[caller.sessionId]
-    const persona = state.personas.find((p) => p.id === binding?.personaId)
-    return !!persona && persona.memoryEnabled && !persona.archived && !binding?.pending
+    const role = state.roles.find((p) => p.id === binding?.roleId)
+    return !!role && role.memoryEnabled && !role.archived && !binding?.pending
   }
 
   let settleSegments = (): Promise<void> => Promise.resolve()
@@ -302,10 +302,10 @@ export function apply(ctxInput: unknown): void {
         locked: !!agent.session.header.parentSession || hasStarted(agent.session.snapshotEvents?.() ?? [])
       })
     } catch (error) {
-      ctx.logger?.warn?.('人格绑定暂不可用；请求组装前仍会拒绝未知身份：%s', String(error))
+      ctx.logger?.warn?.('角色绑定暂不可用；请求组装前仍会拒绝未知身份：%s', String(error))
     }
   })
-  ctx.effect(() => installPersonaSkillProviders(ctx, store, root), 'memory: private Skills lifecycle')
+  ctx.effect(() => installRoleSkillProviders(ctx, store, root), 'memory: private Skills lifecycle')
 
   registerMemoryContextAndTools({ ctx, store, identity, history, hot, segments })
   registerMemoryHttp({ ctx, root, store, knowledge, channelNotes, history, hot, segments, modelContinuation })

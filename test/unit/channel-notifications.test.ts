@@ -11,7 +11,7 @@ import {
   type ChannelAccount
 } from '../../packages/dsh-px-channels/src/channel-settings'
 import { ChannelAttentionObserver } from '../../packages/dsh-px-channels/src/core/channel-attention-observer'
-import { isInternalSession } from '../../packages/dsh-px-memory/src/persona/store'
+import { isInternalSession } from '../../packages/dsh-px-memory/src/role/store'
 
 test('shared attention roots remain internal while ordinary channel sessions keep their conversational identity', () => {
   const uuid = '12345678-1234-4234-8234-123456789abc'
@@ -93,7 +93,7 @@ test('an empty deferred scan does not erase a failed notification judgment', asy
   }
 })
 
-test('notification attempts are durable and persona-specific, without acknowledging or consuming messages', (t) => {
+test('notification attempts are durable and role-specific, without acknowledging or consuming messages', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'px-notice-')),
     file = join(root, 'inbox.sqlite'),
     owner = { provider: 'feishu', accountId: 'bot', fingerprint: 'a'.repeat(64) }
@@ -103,7 +103,7 @@ test('notification attempts are durable and persona-specific, without acknowledg
     assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep))
     rmSync(root, { recursive: true, force: true })
   })
-  const add = (messageId: string, personaId: string, routeRevision: number) =>
+  const add = (messageId: string, roleId: string, routeRevision: number) =>
     inbox.accept(
       {
         ...owner,
@@ -117,7 +117,7 @@ test('notification attempts are durable and persona-specific, without acknowledg
         text: 'preview-' + messageId,
         reply: { messageId }
       },
-      { personaId, routeRevision }
+      { roleId, routeRevision }
     )
   add('one', 'a', 1)
   add('two', 'a', 1)
@@ -131,26 +131,26 @@ test('notification attempts are durable and persona-specific, without acknowledg
   assert.equal(inbox.notices().length, 0)
   assert.equal(inbox.pending().length, 2)
   add('three', 'b', 2)
-  assert.equal(inbox.notices()[0].recipient.personaId, 'b')
+  assert.equal(inbox.notices()[0].recipient.roleId, 'b')
   inbox.retryNotices()
   assert.equal(inbox.notices().length, 2)
 })
 
-test('temporary attention cannot cross persona routes or silence direct messages, and user settings supersede it', async (t) => {
+test('temporary attention cannot cross role routes or silence direct messages, and user settings supersede it', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'px-notice-scope-')),
     owner = { provider: 'feishu', accountId: 'bot', fingerprint: 'a'.repeat(64) },
     inbox = new ChannelInbox(join(root, 'inbox.sqlite'), owner)
   const account: ChannelAccount = {
     ...owner,
     provider: 'feishu',
-    personaId: 'a',
+    roleId: 'a',
     routeRevision: 1,
     workspace: root,
     enabled: true,
     authorizedUsers: [],
     publicInstructions: '',
     attention: { ...defaultChannelAttention(), mode: 'notifications', allowAgentChanges: true },
-    routes: [{ conversationId: 'chat-b', personaId: 'b', revision: 2 }]
+    routes: [{ conversationId: 'chat-b', roleId: 'b', revision: 2 }]
   }
   for (const chat of ['chat-a', 'chat-b'])
     inbox.accept(
@@ -193,7 +193,7 @@ test('temporary attention cannot cross persona routes or silence direct messages
   assert.deepEqual(attention.status('a').observer, { phase: 'idle' })
   assert.throws(
     () => attention.action('a', { action: 'open', chatId: 'chat-b', minutes: 1, reason: 'try' }),
-    /本人格/
+    /本角色/
   )
   assert.throws(
     () => attention.action('a', { action: 'quiet', chatId: 'chat-a', minutes: 1, reason: 'try' }),
@@ -256,7 +256,7 @@ test('hundreds of non-notifying groups do not hide a later direct notice or prev
   const account: ChannelAccount = {
     ...owner,
     provider: 'feishu',
-    personaId: 'a',
+    roleId: 'a',
     routeRevision: 1,
     workspace: root,
     enabled: true,
@@ -278,7 +278,7 @@ test('hundreds of non-notifying groups do not hide a later direct notice or prev
         text: 'quiet',
         reply: { messageId: 'm' + i }
       },
-      { personaId: 'a', routeRevision: 1 }
+      { roleId: 'a', routeRevision: 1 }
     )
   inbox.accept(
     {
@@ -293,7 +293,7 @@ test('hundreds of non-notifying groups do not hide a later direct notice or prev
       text: 'question',
       reply: { messageId: 'direct' }
     },
-    { personaId: 'a', routeRevision: 1 }
+    { roleId: 'a', routeRevision: 1 }
   )
   const attention = new FeishuAttention(
     {},

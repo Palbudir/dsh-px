@@ -96,7 +96,7 @@ export class ChannelDispatch {
         this.cursor = row.seq
         const lane = JSON.stringify([
           row.event.conversationId,
-          row.recipient.personaId,
+          row.recipient.roleId,
           row.recipient.routeRevision,
           row.recipient.executionSessionId ?? null
         ])

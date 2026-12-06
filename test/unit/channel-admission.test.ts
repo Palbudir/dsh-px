@@ -26,7 +26,7 @@ async function fixture(t: any) {
   const session = host.sessions.create('native-channel'),
     owner = { provider: 'feishu', accountId: 'bot', fingerprint: 'a'.repeat(64) },
     inbox = new ChannelInbox(join(root, 'inbox.sqlite'), owner),
-    recipient = { personaId: 'persona-a', routeRevision: 1 },
+    recipient = { roleId: 'role-a', routeRevision: 1 },
     claim = { ...recipient, epoch: 'epoch', sessionId: session.id, requestId: 'request' }
   inbox.accept(
     {
@@ -113,7 +113,7 @@ test('native session acceptance preserves typed source, flushes before receipt, 
   assert.equal(source.version, 1)
   assert.equal(source.delivery, 'context')
   assert.equal(source.actorId, 'sender')
-  assert.equal(source.personaId, 'persona-a')
+  assert.equal(source.roleId, 'role-a')
   assert.equal('principal' in source, false, 'a message cannot confer user authority')
   assert.equal(f.inbox.receipt(f.row.id)?.phase, 'admitted')
 })

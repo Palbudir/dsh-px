@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { MemoryError, isInternalSession, type MemoryStore } from '../persona/store'
+import { MemoryError, isInternalSession, type MemoryStore } from '../role/store'
 import { service, type HistoryIndex } from '../history/history'
 import {
   createSegmentCommitter,
@@ -190,13 +190,13 @@ export class SegmentRuntime {
       try {
         resolveSegmentIdentity(this.host, this.identities, id)
       } catch {
-        run.controller.abort(new Error('人格状态已变化'))
+        run.controller.abort(new Error('角色状态已变化'))
       }
     }
     for (const [id, run] of this.running) {
       const record = this.store.get(id)
       if (record && !this.valid(record, run.agent)) {
-        this.cancel(record.sessionId, '人格、模型或受众已变化')
+        this.cancel(record.sessionId, '角色、模型或受众已变化')
       }
     }
   }

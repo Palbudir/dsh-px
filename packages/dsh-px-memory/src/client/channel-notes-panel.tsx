@@ -104,13 +104,13 @@ export function ChannelNotesPanel({ url }: { url: string }) {
     <section>
       <h3>本聊天记忆</h3>
       <p className="px-muted">
-        只属于此人格在当前聊天中的经历与约定。项目共享知识仍在“知识与 Skills”中管理。
+        只属于此角色在当前聊天中的经历与约定。项目共享知识仍在“知识与 Skills”中管理。
       </p>
       <button disabled={busy} onClick={() => setRefresh((value) => value + 1)}>
         刷新聊天记忆
       </button>
       {error && <p role="alert">{error}</p>}
-      {catalog?.total === 0 && <p>此人格在这个聊天中还没有保存的记忆。</p>}
+      {catalog?.total === 0 && <p>此角色在这个聊天中还没有保存的记忆。</p>}
       {(catalog?.notes ?? []).map((row) => (
         <button
           key={row.id}

@@ -1,4 +1,4 @@
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 import type { HistoryIndex } from './history'
 import type { nativeHistoryScope } from './native-history-policy'
 
@@ -85,7 +85,7 @@ export async function readNativeHandoff(
     throughSeq: grant.throughSeq,
     neighborsLimited:
       before !== (args.before ?? 0) || after !== (args.after ?? 0) || args.seq + after > grant.throughSeq,
-    note: '明确交接的可见交流与执行回执；不是完整原生事件。隐藏推理、系统上下文、私有技能及记忆工具副本不随交接公开。正文有 nextOffset 时，可用 persona_history read 继续读取。',
+    note: '明确交接的可见交流与执行回执；不是完整原生事件。隐藏推理、系统上下文、私有技能及记忆工具副本不随交接公开。正文有 nextOffset 时，可用 role_history read 继续读取。',
     event,
     neighbors
   })

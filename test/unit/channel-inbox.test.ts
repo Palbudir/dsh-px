@@ -6,7 +6,7 @@ import { join, resolve, sep } from 'node:path'
 import { ChannelInbox, type ChannelInboxEvent } from '../../packages/dsh-px-channels/src/core/channel-inbox'
 import { DatabaseSync } from 'node:sqlite'
 const owner = { provider: 'feishu', accountId: 'bot_a', fingerprint: 'a'.repeat(64) }
-const recipient = { personaId: 'persona-a', routeRevision: 1 }
+const recipient = { roleId: 'role-a', routeRevision: 1 }
 const message = (id = 'om_1'): ChannelInboxEvent => ({
   ...owner,
   eventId: 'event_' + id,
@@ -76,14 +76,14 @@ test('unknown output from one task does not block another task in the same conve
   assert.equal(f.inbox.pendingReplies().length, 1)
 })
 
-test('explicit fresh route can receive new input without replaying unresolved input addressed to the old persona', (t) => {
+test('explicit fresh route can receive new input without replaying unresolved input addressed to the old role', (t) => {
   const f = fixture(t),
     old = f.inbox.accept(message('old'), recipient),
     claim = { ...recipient, epoch: 'old', sessionId: 'old-session', requestId: 'old-request' }
   f.inbox.claim(old.id, claim)
   f.inbox.uncertain(old.id, claim)
   const held = f.inbox.accept(message('held'), recipient),
-    next = f.inbox.accept(message('new'), { personaId: 'persona-b', routeRevision: 2 })
+    next = f.inbox.accept(message('new'), { roleId: 'role-b', routeRevision: 2 })
   assert.deepEqual(
     f.inbox.heads().map((r) => r.id),
     [next.id]
@@ -92,7 +92,7 @@ test('explicit fresh route can receive new input without replaying unresolved in
   assert.equal(f.inbox.receipt(held.id)?.phase, 'cancelled')
   assert.equal(f.inbox.receipt(old.id)?.phase, 'uncertain')
   assert.deepEqual(f.inbox.receipt(old.id)?.recipient, recipient)
-  assert.equal(f.inbox.accept(message('old'), { personaId: 'persona-b', routeRevision: 2 }).duplicate, true)
+  assert.equal(f.inbox.accept(message('old'), { roleId: 'role-b', routeRevision: 2 }).duplicate, true)
   assert.deepEqual(
     f.inbox.heads().map((r) => r.id),
     [next.id]
@@ -186,7 +186,7 @@ test('durable intake deduplicates live/history evidence, preserves admission rec
       {
         requestId: claim.requestId,
         sessionId: claim.sessionId,
-        personaId: claim.personaId,
+        roleId: claim.roleId,
         routeRevision: claim.routeRevision,
         epoch: claim.epoch
       },
@@ -221,7 +221,7 @@ test('capacity and cancellation preserve existing intake and cancelled messages 
 test('destination is frozen when received; route changes and redelivery cannot move old work', (t) => {
   const f = fixture(t),
     first = f.inbox.accept(message(), recipient),
-    next = { personaId: 'persona-b', routeRevision: 2 }
+    next = { roleId: 'role-b', routeRevision: 2 }
   const duplicate = f.inbox.accept({ ...message(), eventId: 'redelivered' }, next)
   assert.equal(duplicate.duplicate, true)
   assert.deepEqual(duplicate.recipient, recipient)
@@ -259,7 +259,7 @@ test('an uncertain conversation does not block independent conversations or reor
   assert.equal(f.inbox.heads().length, 2)
 })
 
-test('legacy prototype schema is rejected without assigning existing messages a new persona', (t) => {
+test('legacy prototype schema is rejected without assigning existing messages a new role', (t) => {
   const f = fixture(t)
   f.inbox.accept(message(), recipient)
   const db = new DatabaseSync(f.path)

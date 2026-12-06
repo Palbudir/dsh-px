@@ -15,7 +15,7 @@ interface ChannelMessageSource {
   conversationId: string
   messageId: string
   actorId: string
-  personaId: string
+  roleId: string
   routeRevision: number
   epoch: string
   requestId: string
@@ -30,7 +30,7 @@ declare module '@deepseek-ai/dsh-llm' {
 export interface NativeChannelAdmission {
   agent: Agent
   sessions: Pick<SessionStore, 'flush'>
-  // Recheck live ownership, persona, audience and current permission at the exact insertion boundary.
+  // Recheck live ownership, role, audience and current permission at the exact insertion boundary.
   validate: (message: PendingChannelMessage, claim: IngressClaim) => boolean
   /** An explicit continuation can steer an existing task instead of waiting for a new turn. */
   steer?: boolean
@@ -47,7 +47,7 @@ function sourceFor(row: PendingChannelMessage, claim: IngressClaim): ChannelMess
     conversationId: row.event.conversationId,
     messageId: row.event.messageId,
     actorId: row.event.actorId,
-    personaId: claim.personaId,
+    roleId: claim.roleId,
     routeRevision: claim.routeRevision,
     epoch: claim.epoch,
     requestId: claim.requestId
@@ -71,7 +71,7 @@ export async function admitChannelMessage(
       row.recipient.executionSessionId !== claim.sessionId) ||
     !native.validate(row, claim)
   )
-    throw Error('渠道消息的原生会话、人格或受众已改变，未投递')
+    throw Error('渠道消息的原生会话、角色或受众已改变，未投递')
   const message = createUserMessage({
     source: { ...sourceFor(row, claim), ...(wake ? {} : { delivery: 'context' as const }) },
     content: [{ type: 'text', text: row.event.text }]

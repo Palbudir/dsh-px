@@ -19,11 +19,11 @@ test('segment evidence distinguishes peer advice and job notices from human mess
     {
       role: 'user',
       source: {
-        kind: 'plugin:dsh-px-persona-mail',
+        kind: 'plugin:dsh-px-role-mail',
         version: 1,
         mailId: 'm',
-        senderPersonaId: 'a',
-        recipientPersonaId: 'b',
+        senderRoleId: 'a',
+        recipientRoleId: 'b',
         sourceSessionId: 's',
         sourceSeq: 1,
         conversationId: 'a'.repeat(64)

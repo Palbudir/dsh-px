@@ -1,5 +1,5 @@
 import { controlStyle } from '../../../shared/ui'
-import { renderPersonaExpression } from '../../../shared/persona-expression'
+import { renderRoleExpression } from '../../../shared/role-expression'
 import type { QqSettings } from './policy'
 import type { QqFeedbackLocation, QqModelCatalog, QqSnapshot } from './qq-panel-types'
 
@@ -14,15 +14,15 @@ export interface QqSettingsFormProps {
   secret: string
   dirty: boolean
   busy: boolean
-  personaName: string
+  roleName: string
   catalog: QqModelCatalog | null
   catalogBusy: boolean
   catalogError: string
   onChange: <K extends keyof QqSettings>(key: K, value: QqSettings[K]) => void
   onOwnersChange: (value: string) => void
   onSecretChange: (value: string) => void
-  onPersonaNameChange: (value: string) => void
-  onCreatePersona: () => Promise<void>
+  onRoleNameChange: (value: string) => void
+  onCreateRole: () => Promise<void>
   onLoadModels: () => Promise<void>
   onSave: () => Promise<void>
   onReload: () => Promise<void>
@@ -36,15 +36,15 @@ export function QqSettingsForm({
   secret,
   dirty,
   busy,
-  personaName,
+  roleName,
   catalog,
   catalogBusy,
   catalogError,
   onChange,
   onOwnersChange,
   onSecretChange,
-  onPersonaNameChange,
-  onCreatePersona,
+  onRoleNameChange,
+  onCreateRole,
   onLoadModels,
   onSave,
   onReload,
@@ -54,7 +54,7 @@ export function QqSettingsForm({
     .find((group) => group.id === draft.model?.provider)
     ?.models.find((model) => model.id === draft.model?.model)
   const modelValue = draft.model ? JSON.stringify([draft.model.provider, draft.model.model]) : ''
-  const selectedPersona = view?.personas.find((persona) => persona.id === draft.personaId)
+  const selectedRole = view?.roles.find((role) => role.id === draft.roleId)
 
   function handleModelChange(event: ValueChangeEvent): void {
     if (!event.target.value) {
@@ -155,54 +155,54 @@ export function QqSettingsForm({
             )}
           </div>
           <label>
-            固定人格
+            固定角色
             <select
-              aria-label="QQ 人格"
+              aria-label="QQ 角色"
               style={{ display: 'block', width: '100%', marginTop: 5 }}
-              value={draft.personaId}
-              onChange={(e: ValueChangeEvent) => onChange('personaId', e.target.value)}
+              value={draft.roleId}
+              onChange={(e: ValueChangeEvent) => onChange('roleId', e.target.value)}
             >
-              <option value="">请选择人格</option>
-              {draft.personaId && view && !view.personas.some((p) => p.id === draft.personaId) && (
-                <option value={draft.personaId}>原人格已归档或不可用，请重新选择</option>
+              <option value="">请选择角色</option>
+              {draft.roleId && view && !view.roles.some((p) => p.id === draft.roleId) && (
+                <option value={draft.roleId}>原角色已归档或不可用，请重新选择</option>
               )}
-              {view?.personas.map((persona) => (
-                <option key={persona.id} value={persona.id}>
-                  {persona.name}
+              {view?.roles.map((role) => (
+                <option key={role.id} value={role.id}>
+                  {role.name}
                 </option>
               ))}
             </select>
           </label>
           <details>
-            <summary>公开人格预览</summary>
+            <summary>公开角色预览</summary>
             <p className="px-muted">
-              新会话采用所选人格的最新版本；在“记忆与知识 → 人格记忆”编辑性格、原则和说话示例。
+              新会话采用所选角色的最新版本；在“记忆与知识 → 角色记忆”编辑性格、原则和说话示例。
             </p>
             <p style={{ whiteSpace: 'pre-wrap' }}>
-              {renderPersonaExpression(selectedPersona?.expression) ||
+              {renderRoleExpression(selectedRole?.expression) ||
                 '尚未设置统一的公开表达，当前沿用原有渠道配置。'}
             </p>
           </details>
           <details>
-            <summary>创建新人格</summary>
+            <summary>创建新角色</summary>
             <div className="px-actions">
               <input
-                aria-label="新人格名称"
-                value={personaName}
+                aria-label="新角色名称"
+                value={roleName}
                 maxLength={60}
-                onChange={(e: ValueChangeEvent) => onPersonaNameChange(e.target.value)}
+                onChange={(e: ValueChangeEvent) => onRoleNameChange(e.target.value)}
                 placeholder="例如：项目助手"
               />
               <button
                 type="button"
                 style={controlStyle}
-                disabled={!personaName.trim()}
-                onClick={() => void onCreatePersona()}
+                disabled={!roleName.trim()}
+                onClick={() => void onCreateRole()}
               >
                 创建并选中
               </button>
             </div>
-            {renderFeedback('persona')}
+            {renderFeedback('role')}
           </details>
           <label>
             QQ 补充说明
@@ -213,11 +213,11 @@ export function QqSettingsForm({
               style={{ display: 'block', width: '100%', marginTop: 5, resize: 'vertical' }}
               value={draft.publicIntroduction}
               onChange={(e: ValueChangeEvent) => onChange('publicIntroduction', e.target.value)}
-              placeholder="仅补充这个 QQ 渠道的交流背景；统一性格请在人格页编辑。请勿填写私有资料。"
+              placeholder="仅补充这个 QQ 渠道的交流背景；统一性格请在角色页编辑。请勿填写私有资料。"
             />
           </label>
           <p className="px-muted">
-            已开始的会话固定人格版本和渠道说明。修改默认值后，新会话使用新设置；现有会话保持原有身份。
+            已开始的会话固定角色版本和渠道说明。修改默认值后，新会话使用新设置；现有会话保持原有身份。
           </p>
           <label>
             QQ 新会话默认模型

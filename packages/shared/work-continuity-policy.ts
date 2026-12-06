@@ -4,7 +4,7 @@ export const EXECUTION_POLICY = `For substantive tasks, deliver a useful draft o
 
 /** Own native ledger and public Team identity, never arbitrary private runtime context. */
 export const publicTaskContext = (entry: { name?: string }): boolean =>
-  ['dsh-px-persona-memory', 'dsh-px-work-ledger', 'team:identity'].includes(entry.name ?? '')
+  ['dsh-px-role-memory', 'dsh-px-work-ledger', 'team:identity'].includes(entry.name ?? '')
 
 /** Same live-root boundary enforced by native userQuestions.assertLiveRoot. */
 export const publicTaskCanAsk = (agent: object | undefined, agents: any): boolean =>

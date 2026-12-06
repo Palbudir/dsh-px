@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { historyRecord, service, type HistoryEvent } from '../history/history'
-import { MemoryError, type MemoryStore } from '../persona/store'
+import { MemoryError, type MemoryStore } from '../role/store'
 import type { ExperienceCaller } from './experience'
 
 export interface ExperienceParentAgent {
@@ -301,7 +301,7 @@ export async function createExperienceParent(
     const owned = await agents.create({
       sessionId: id,
       // Analysis has no interactive preset. Children inherit this native preset-free composition,
-      // not a user preset's scoped delegation tools, terminal services or persona prompt.
+      // not a user preset's scoped delegation tools, terminal services or role prompt.
       meta: { cwd: caller.project, origin: 'subagent' },
       agentOptions: { ...route, maxTokens: 8000 },
       signal

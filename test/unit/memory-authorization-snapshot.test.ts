@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync, renameSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore } from '../../packages/dsh-px-memory/src/persona/store'
+import { MemoryStore } from '../../packages/dsh-px-memory/src/role/store'
 import { nativeHistoryScope } from '../../packages/dsh-px-memory/src/history/native-history-policy'
 
 test('authorization snapshots are immutable and invalidate on same-tick writes and external replacement', (t) => {
@@ -28,12 +28,12 @@ test('authorization snapshots are immutable and invalidate on same-tick writes a
   assert.equal(store.authorizationSnapshot().bindings.a.locked, true)
   assert.equal(scope.allows('prior'), true)
   store.change(store.read().revision, (s) => {
-    s.personas[0].memoryEnabled = false
+    s.roles[0].memoryEnabled = false
   })
   assert.equal(scope.allows('prior'), false, 'no microtask delay after revocation')
   assert.notEqual(store.authorizationSnapshot(), first)
   const external = store.read()
-  external.personas[0].memoryEnabled = true
+  external.roles[0].memoryEnabled = true
   writeFileSync(path + '.external', JSON.stringify(external))
   renameSync(path + '.external', path)
   assert.equal(scope.allows('prior'), true, 'replacement invalidates cached file identity')

@@ -99,7 +99,7 @@ export interface ComputerHostContext {
   get?: (name: string) => unknown
   approval?: unknown
   sessionTitle?: { get?: (session: Agent['session']) => { title?: string } | undefined }
-  pxMemoryChannels?: { inspect?: (sessionId: string) => { persona?: { name?: string } } | undefined }
+  pxMemoryChannels?: { inspect?: (sessionId: string) => { role?: { name?: string } } | undefined }
   logger?: { warn?: (...args: unknown[]) => void }
   inject: (services: string[], callback: (host: ComputerInjectedHost) => unknown) => unknown
   on: (event: string, listener: (...args: unknown[]) => unknown) => unknown

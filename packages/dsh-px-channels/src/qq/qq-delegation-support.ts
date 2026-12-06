@@ -228,7 +228,7 @@ export function canRunQqGroupTask(runtime: QqPolicyRuntime, sessionId: string | 
     return false
   }
   const route = runtime.routes?.route(channel.conversationId)
-  if (route && (route.pending || route.personaId !== binding?.personaId)) {
+  if (route && (route.pending || route.roleId !== binding?.roleId)) {
     return false
   }
   if (!runtime.routedSessionAllowed(sessionId, channel.conversationId)) {
@@ -258,7 +258,7 @@ export function getQqConversationBinding(runtime: QqPolicyRuntime, id: unknown):
     throw new QqError('QQ 操作缺少当前账号的有效会话', 403)
   }
   if (!runtime.routedSessionAllowed(id, channel.conversationId)) {
-    throw new QqError('此会话不是当前聊天的负责人格，请从 QQ 设置恢复对应会话', 409)
+    throw new QqError('此会话不是当前聊天的负责角色，请从 QQ 设置恢复对应会话', 409)
   }
   const changed = channel.task
     ? !canRunQqGroupTask(runtime, id)
@@ -384,16 +384,16 @@ export async function executeQqConversationAction(
 export function handleQqAgentCreated(runtime: QqPolicyRuntime, rawAgent: unknown): void {
   const agent = rawAgent as QqAgentLike
   runtime.memory().inherit?.(agent.session.id, agent.session.header?.parentSession)
-  const { binding, persona } = runtime.memory().inspect(agent.session.id)
+  const { binding, role } = runtime.memory().inspect(agent.session.id)
   if (!binding?.channel?.task) {
     return
   }
   if (!canRunQqGroupTask(runtime, agent.session.id)) {
     throw new QqError('此群任务的授权已撤销', 403)
   }
-  runtime.memory().bind(agent.session.id, binding.personaId, binding.channel)
+  runtime.memory().bind(agent.session.id, binding.roleId, binding.channel)
   runtime.groupTasks.created(agent)
-  installGroupTaskAudience(agent.ctx, binding.channel, persona?.name ?? '', persona?.expression)
+  installGroupTaskAudience(agent.ctx, binding.channel, role?.name ?? '', role?.expression)
   runtime.bridge?.scope?.(agent.ctx, agent.session.id, binding.channel.conversationId)
 }
 

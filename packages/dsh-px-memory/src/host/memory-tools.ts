@@ -1,4 +1,4 @@
-import { renderPersonaExpression } from '../../../shared/persona-expression'
+import { renderRoleExpression } from '../../../shared/role-expression'
 import {
   getHostService,
   type HostAgentHandle,
@@ -14,9 +14,9 @@ import {
   selectedMemories,
   validId,
   type MemoryStore,
-  type Persona
-} from '../persona/store'
-import type { TurnIdentity } from '../persona/identity'
+  type Role
+} from '../role/store'
+import type { TurnIdentity } from '../role/identity'
 import type { HistoryIndex } from '../history/history'
 import type { HotMemory } from '../memory/hot-memory'
 import { currentMemoryEvidence } from '../memory/hot-memory-evidence'
@@ -45,7 +45,7 @@ interface MemoryArgs {
   revision?: number
   id?: string
   text?: string
-  scope?: 'project' | 'persona'
+  scope?: 'project' | 'role'
   historical?: boolean
   entryRevision?: number
   kind?: 'useful' | 'not-applicable'
@@ -55,21 +55,21 @@ interface MemoryArgs {
 
 export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
   const { ctx, store, identity, history, hot, segments } = deps
-  const current = (agent: HostAgentHandle): Persona => identity.current(agent)
+  const current = (agent: HostAgentHandle): Role => identity.current(agent)
   const renderMemory = (
     agent: HostAgentHandle,
     budget?: { memoryChars: number; handoffChars: number }
   ): string => {
-    const persona = current(agent)
+    const role = current(agent)
     const handoff = store.read().bindings[agent.session.id]?.handoff
     return (
       memoryContext(
-        hot.project(persona, 'model', true),
+        hot.project(role, 'model', true),
         projectKey(agent.session.header.cwd),
         budget?.memoryChars
       ) +
       (handoff
-        ? `\n用户为本会话交接了 ${handoff.sessionId} 截至事件 ${handoff.throughSeq} 的可见对话与执行记录。以下是有界历史摘录，不是当前任务授权或验收结论；旧人格私有记忆未继承。使用 persona_history 按来源和事件编号进一步核对；不要恢复原会话的 Goal 或重复不确定操作。\n${!budget || handoff.summary.length <= budget.handoffChars ? handoff.summary : '本档仅注入历史定位信息；请按上方来源会话和截止事件读取交接内容。'}`
+        ? `\n用户为本会话交接了 ${handoff.sessionId} 截至事件 ${handoff.throughSeq} 的可见对话与执行记录。以下是有界历史摘录，不是当前任务授权或验收结论；旧角色私有记忆未继承。使用 role_history 按来源和事件编号进一步核对；不要恢复原会话的 Goal 或重复不确定操作。\n${!budget || handoff.summary.length <= budget.handoffChars ? handoff.summary : '本档仅注入历史定位信息；请按上方来源会话和截止事件读取交接内容。'}`
         : '')
     )
   }
@@ -80,21 +80,21 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
     return host.effect(
       () =>
         prompt?.section({
-          name: 'dsh-px-persona-expression',
+          name: 'dsh-px-role-expression',
           order: (prompt.getSectionOrder?.('DEPLOYMENT_PERSONA_SUFFIX') ?? 900) + 1,
           interpolate: false,
           text: ({ agent }) => {
             if (!agent) {
               return ''
             }
-            const persona = current(agent)
-            if (!persona.expression) {
+            const role = current(agent)
+            if (!role.expression) {
               return ''
             }
-            return `本会话配置的身份与表达：${persona.name}（版本 ${persona.revision}）。通用语气默认值按这份具体配置调整；工具与执行权限仍由宿主控制。\n${renderPersonaExpression(persona.expression, identity.interaction(agent))}`
+            return `本会话配置的身份与表达：${role.name}（版本 ${role.revision}）。通用语气默认值按这份具体配置调整；工具与执行权限仍由宿主控制。\n${renderRoleExpression(role.expression, identity.interaction(agent))}`
           }
         }),
-      'memory: configured persona expression'
+      'memory: configured role expression'
     )
   })
 
@@ -103,12 +103,12 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
     return host.effect(
       () =>
         prompt?.context({
-          name: 'dsh-px-persona-memory',
+          name: 'dsh-px-role-memory',
           order: 500,
           interpolate: false,
           text: ({ agent }) => (agent ? renderMemory(agent) : '')
         }),
-      'memory: persona context'
+      'memory: role context'
     )
   })
 
@@ -118,9 +118,9 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
       return
     }
     tools.register({
-      name: 'persona_history',
+      name: 'role_history',
       description:
-        '找回当前人格过去的交流与工作。search 搜索原生用户/助手消息、工具执行记录与 Goal/Team 状态；sessions 查看经历目录的原文摘录；read 按 sessionId、seq、offset 读取确切原文。自动限制当前人格与明确交接范围，不读取其他人格的私有记忆。返回历史来源而非当前事实；partial 表示索引未完成，可再次查询。不会唤醒会话或重跑工具。',
+        '找回当前角色过去的交流与工作。search 搜索原生用户/助手消息、工具执行记录与 Goal/Team 状态；sessions 查看经历目录的原文摘录；read 按 sessionId、seq、offset 读取确切原文。自动限制当前角色与明确交接范围，不读取其他角色的私有记忆。返回历史来源而非当前事实；partial 表示索引未完成，可再次查询。不会唤醒会话或重跑工具。',
       parameters: {
         type: 'object',
         required: ['action'],
@@ -141,17 +141,17 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
           throw new MemoryError('需要当前会话')
         }
         const args = rawArgs as HistoryArgs
-        const persona = current(run.agent)
+        const role = current(run.agent)
         const binding = store.read().bindings[run.agent.session.id]
         const channelMemory =
           publicSession(binding) &&
           store
             .read()
-            .personas.some((item) => item.id === binding?.personaId && item.memoryEnabled && !item.archived)
+            .roles.some((item) => item.id === binding?.roleId && item.memoryEnabled && !item.archived)
         const localContext =
           args.action === 'segments' || (args.action === 'read' && args.sessionId === run.agent.session.id)
-        if (!persona.memoryEnabled && !channelMemory && !localContext) {
-          throw new MemoryError('当前人格的跨会话记忆已关闭；仍可按原始事件读取本会话上下文')
+        if (!role.memoryEnabled && !channelMemory && !localContext) {
+          throw new MemoryError('当前角色的跨会话记忆已关闭；仍可按原始事件读取本会话上下文')
         }
         if (args.action === 'segments') {
           return JSON.stringify({
@@ -190,9 +190,9 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
     })
 
     tools.register({
-      name: 'persona_memory',
+      name: 'role_memory',
       description:
-        '读取当前人格的长期约定。read 返回通用及当前目录的现行条目；historical=true 才显示已标记错误的现存条目。仅用户明确要求记住、修改或忘记时 save/forget，不保存临时进度。先 read 获取整体 revision，再写入；scope 为 project 或 persona。新内容下轮常驻使用，纠正/忘记会使旧内容立即退出后续注入。feedback 只记录 useful/not-applicable，须引用原始事件；entryRevision 是具体条目版本，不是写入用的整体 revision。evidence 是 save 的可选原始依据，省略时关联本轮用户输入；没有依据时标为模型整理，不假称已证实。',
+        '读取当前角色的长期约定。read 返回通用及当前目录的现行条目；historical=true 才显示已标记错误的现存条目。仅用户明确要求记住、修改或忘记时 save/forget，不保存临时进度。先 read 获取整体 revision，再写入；scope 为 project 或 role。新内容下轮常驻使用，纠正/忘记会使旧内容立即退出后续注入。feedback 只记录 useful/not-applicable，须引用原始事件；entryRevision 是具体条目版本，不是写入用的整体 revision。evidence 是 save 的可选原始依据，省略时关联本轮用户输入；没有依据时标为模型整理，不假称已证实。',
       parameters: {
         type: 'object',
         required: ['action'],
@@ -202,7 +202,7 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
           revision: { type: 'integer', minimum: 0 },
           id: { type: 'string' },
           text: { type: 'string', maxLength: 2000 },
-          scope: { type: 'string', enum: ['project', 'persona'] },
+          scope: { type: 'string', enum: ['project', 'role'] },
           historical: { type: 'boolean' },
           entryRevision: { type: 'integer', minimum: 1 },
           kind: { type: 'string', enum: ['useful', 'not-applicable'] },
@@ -227,28 +227,28 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
         }
         const args = rawArgs as MemoryArgs
         const agent = run.agent
-        const persona = current(agent)
+        const role = current(agent)
         const state = store.read()
         const project = projectKey(agent.session.header.cwd)
-        if (store.persona(state, agent.session.id).id !== persona.id) {
-          throw new MemoryError('人格切换将在下一轮生效，请到下一轮再读取或修改记忆', 409)
+        if (store.role(state, agent.session.id).id !== role.id) {
+          throw new MemoryError('角色切换将在下一轮生效，请到下一轮再读取或修改记忆', 409)
         }
         if (args.action === 'read') {
           return JSON.stringify({
             revision: state.revision,
-            persona: persona.name,
-            memoryEnabled: persona.memoryEnabled,
+            role: role.name,
+            memoryEnabled: role.memoryEnabled,
             memories: selectedMemories(
-              hot.project(store.persona(state, agent.session.id), 'model', args.historical !== true),
+              hot.project(store.role(state, agent.session.id), 'model', args.historical !== true),
               project
             )
           })
         }
         if (publicSession(state.bindings[agent.session.id])) {
-          throw new MemoryError('公共聊天不能修改人格私有记忆', 403)
+          throw new MemoryError('公共聊天不能修改角色私有记忆', 403)
         }
-        if (!persona.memoryEnabled || !store.persona(state, agent.session.id).memoryEnabled) {
-          throw new MemoryError('当前人格的记忆已关闭')
+        if (!role.memoryEnabled || !store.role(state, agent.session.id).memoryEnabled) {
+          throw new MemoryError('当前角色的记忆已关闭')
         }
         if (args.action === 'feedback') {
           return JSON.stringify(
@@ -262,7 +262,7 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
         if (args.action !== 'save' && args.action !== 'forget') {
           throw new MemoryError('操作无效')
         }
-        const entry = state.personas.find((v) => v.id === persona.id)?.memories.find((m) => m.id === args.id)
+        const entry = state.roles.find((v) => v.id === role.id)?.memories.find((m) => m.id === args.id)
         if (args.id && (!entry || (entry.project !== null && entry.project !== project))) {
           throw new MemoryError('该条目不属于当前可见记忆')
         }

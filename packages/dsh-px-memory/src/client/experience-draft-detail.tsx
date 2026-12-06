@@ -326,12 +326,12 @@ export function ExperienceDraftDetail({
             disabled={disabled || selected.value.draft.action === 'update'}
             onChange={(event: ValueChangeEvent) => onShareChange(event.target.value)}
           >
-            <option value="project">本项目所有人格</option>
-            <option value="global">全部人格与项目</option>
+            <option value="project">本项目所有角色</option>
+            <option value="global">全部角色与项目</option>
           </select>
         </label>
         <p className="px-muted">
-          采纳会写入上述共享范围的 SKILL.md，并可供模型调用。请先审阅内容；候选与原始经历仍保留在此人格下。
+          采纳会写入上述共享范围的 SKILL.md，并可供模型调用。请先审阅内容；候选与原始经历仍保留在此角色下。
         </p>
         {selected.value.draft.action === 'update' && (
           <p className="px-muted">更新已有 Skill 时保留原文件与共享范围。</p>

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 
 interface JsonSchemaNode {
   description?: string

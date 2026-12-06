@@ -1,4 +1,4 @@
-import { MemoryError } from '../persona/store'
+import { MemoryError } from '../role/store'
 import { service } from './history'
 import type { BoundedHistoryReadResult, BoundedHistoryReader } from './native-handoff-read'
 import type { nativeHistoryScope } from './native-history-policy'
@@ -171,7 +171,7 @@ export async function searchNativeHandoff(
       throughSeq: grant.throughSeq,
       items,
       partial,
-      note: '只返回明确交接的可见交流及执行回执；不返回原生私有摘要、当前标题或范围外计数。partial 表示达到检索或正文预算，请缩小范围或用 persona_history 读取原文。'
+      note: '只返回明确交接的可见交流及执行回执；不返回原生私有摘要、当前标题或范围外计数。partial 表示达到检索或正文预算，请缩小范围或用 role_history 读取原文。'
     })
   } finally {
     matcher.close()
@@ -212,7 +212,7 @@ export async function appendNativeHandoffs(
     eventFilters.some((filter) => filter.kind === 'surface')
   ) {
     return JSON.stringify({
-      samePersonaResults: own,
+      sameRoleResults: own,
       handoffNotice:
         '本次未检索有界交接：父子关系、当前可用性和当前上下文状态不在交接内容授权内。去掉这些筛选后可搜索交接事件。'
     })
@@ -246,5 +246,5 @@ export async function appendNativeHandoffs(
     }
   }
   check()
-  return matches.length ? JSON.stringify({ samePersonaResults: own, handoffMatches: matches }) : own
+  return matches.length ? JSON.stringify({ sameRoleResults: own, handoffMatches: matches }) : own
 }

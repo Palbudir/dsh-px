@@ -45,8 +45,8 @@ interface HistoryReadResponse {
 
 const kinds: Record<string, string> = {
   user: '用户原话',
-  peer: '人格来信（交流资料）',
-  'peer-reply': '人格回复（建议）',
+  peer: '角色来信（交流资料）',
+  'peer-reply': '角色回复（建议）',
   coordination: '协调回执（非独立验证）',
   assistant: '助手历史回答',
   'assistant-interrupted': '助手中断输出（未完成）',
@@ -131,7 +131,7 @@ export function HistoryPanel({
   }
   return (
     <section className="px-card">
-      <h4>本人格的经历与历史</h4>
+      <h4>本角色的经历与历史</h4>
       <p>按关键词找回交流、执行记录和原生任务状态。目录显示原文摘录，不把旧回答当成已验证事实。</p>
       <form
         onSubmit={(e: SubmitEventLike) => {
@@ -140,7 +140,7 @@ export function HistoryPanel({
         }}
       >
         <input
-          aria-label="搜索人格历史"
+          aria-label="搜索角色历史"
           value={query}
           maxLength={256}
           placeholder="例如：更新失败，或多个关键词用空格分隔"
@@ -174,7 +174,7 @@ export function HistoryPanel({
         </p>
       )}
       {data?.result?.length === 0 && (
-        <p>未找到匹配内容。可换关键词或取消“仅本项目”；不会搜索其他人格的私有库。</p>
+        <p>未找到匹配内容。可换关键词或取消“仅本项目”；不会搜索其他角色的私有库。</p>
       )}
       {data?.result?.map((row) => (
         <article className="px-card" key={`${row.sessionId}:${row.seq ?? 'session'}:${row.part ?? 0}`}>

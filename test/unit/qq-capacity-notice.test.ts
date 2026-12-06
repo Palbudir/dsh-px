@@ -19,7 +19,7 @@ test('rejected direct inputs receive bounded feedback without executing or flood
     ...DEFAULT_QQ_SETTINGS,
     accountId: '12001',
     authorizedUsers: ['23007'],
-    personaId: 'default',
+    roleId: 'default',
     attention: parseAttention({ mode: 'notifications', allowAgentChanges: false })
   }
   const sent: Array<{ chatId: string; text: string }> = []
@@ -95,7 +95,7 @@ test('mapping failures keep new events in the durable inbox and system diagnosti
     ...DEFAULT_QQ_SETTINGS,
     accountId: '12001',
     authorizedUsers: ['23007'],
-    personaId: 'default',
+    roleId: 'default',
     attention: parseAttention({ mode: 'notifications', allowAgentChanges: false })
   }
   const policy = new QqSessionPolicy({}, settings, { repair: async () => {} } as any, inbox)

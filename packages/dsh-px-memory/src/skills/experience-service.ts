@@ -2,11 +2,11 @@ import { ExperienceBank, type ExperienceCaller } from './experience'
 import { ExperienceJobs } from './experience-jobs'
 import { experienceWindow, experienceSessionModel, type ExperienceParentAgent } from './experience-context'
 import { runExperienceTask } from './experience-task'
-import { MemoryError, isInternalSession, type MemoryStore } from '../persona/store'
+import { MemoryError, isInternalSession, type MemoryStore } from '../role/store'
 import type { HistoryEvent } from '../history/history'
 import { awaitSkillDiscovery } from './native-resources'
 import { skillDraftContent } from './experience-format'
-import { inspectMemorySession } from '../persona/session-context'
+import { inspectMemorySession } from '../role/session-context'
 import { inspectHostSession } from '../../../shared/host-contracts'
 import {
   BACKTEST_JUDGE_PROMPT_PREFIX,
@@ -163,9 +163,9 @@ export class ExperienceService {
   }
   private assertSourceOwner(caller: ExperienceCaller, id: string, cwd: string): void {
     const current = this.bank.identity(caller)
-    const original = this.bank.identity({ ...caller, sessionId: id, project: cwd, personaId: undefined })
-    if (current.personaId !== original.personaId || current.project !== original.project) {
-      throw new MemoryError('来源不属于当前人格与项目', 403)
+    const original = this.bank.identity({ ...caller, sessionId: id, project: cwd, roleId: undefined })
+    if (current.roleId !== original.roleId || current.project !== original.project) {
+      throw new MemoryError('来源不属于当前角色与项目', 403)
     }
   }
   private async source(caller: ExperienceCaller, id = caller.sessionId) {

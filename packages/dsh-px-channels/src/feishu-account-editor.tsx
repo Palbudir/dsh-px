@@ -48,14 +48,14 @@ function isConflictError(err: unknown): boolean {
 
 export function FeishuAccountEditor({
   edit,
-  personas,
+  roles,
   available,
   observedMembers,
   onClose,
   onSaved
 }: {
   edit: FeishuEdit
-  personas: Array<{ id: string; name: string }>
+  roles: Array<{ id: string; name: string }>
   available: boolean
   observedMembers: ObservedMember[]
   onClose: () => void
@@ -143,7 +143,7 @@ export function FeishuAccountEditor({
         </label>
         <p className="px-muted">
           请先私聊机器人发送一条可辨认的消息，再核对下方记录并添加对应
-          ID。昵称不用于授权；任务权限不会自动开放人格私有资料。
+          ID。昵称不用于授权；任务权限不会自动开放角色私有资料。
         </p>
         {!!observedMembers.length && (
           <details>
@@ -160,18 +160,18 @@ export function FeishuAccountEditor({
           </details>
         )}
         <label>
-          使用人格{' '}
+          使用角色{' '}
           <select
-            aria-label="渠道人格"
-            value={draft.personaId}
-            onChange={(e: ValueChangeEvent) => update({ personaId: e.target.value })}
+            aria-label="渠道角色"
+            value={draft.roleId}
+            onChange={(e: ValueChangeEvent) => update({ roleId: e.target.value })}
           >
-            {!personas.some((p) => p.id === draft.personaId) && (
-              <option value={draft.personaId}>当前人格不可用</option>
+            {!roles.some((p) => p.id === draft.roleId) && (
+              <option value={draft.roleId}>当前角色不可用</option>
             )}
-            {personas.map((persona) => (
-              <option key={persona.id} value={persona.id}>
-                {persona.name}
+            {roles.map((role) => (
+              <option key={role.id} value={role.id}>
+                {role.name}
               </option>
             ))}
           </select>
@@ -207,7 +207,7 @@ export function FeishuAccountEditor({
           </select>
         </label>
         <p className="px-muted">
-          专注聊天会处理可见文字，由人格决定回复或旁听。普通模式优先处理私聊、@
+          专注聊天会处理可见文字，由角色决定回复或旁听。普通模式优先处理私聊、@
           和关注聊天；仅通知保留预览，打开聊天后再处理。
         </p>
         <label style={{ display: 'block' }}>
@@ -218,7 +218,7 @@ export function FeishuAccountEditor({
               update({ attention: { ...draft.attention, allowAgentChanges: e.target.checked } })
             }
           />
-          允许人格判断通知并临时关注聊天
+          允许角色判断通知并临时关注聊天
         </label>
         <p className="px-muted">
           开启后会使用少量模型请求检查通知预览；只调整关注，不授予任务权限。原有配置默认保持关闭。
@@ -280,7 +280,7 @@ export function FeishuAccountEditor({
           启用 PX 文本接收
         </label>
         <p>
-          消息模式会即时生效。更换人格或目录会停止相关处理，新消息使用新会话，旧记录保留。启用后由 PX
+          消息模式会即时生效。更换角色或目录会停止相关处理，新消息使用新会话，旧记录保留。启用后由 PX
           接收文字，原生 IM 的独立聊天、卡片与命令流程不再同时运行；可在原生 IM 设置中恢复。
         </p>
         <div className="px-actions">

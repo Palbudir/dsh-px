@@ -10,10 +10,10 @@ import {
   type HostHttpResponse,
   type HostWebServerService
 } from '../../../shared/host-contracts'
-import { MemoryError, isInternalSession, projectKey, validId, type MemoryStore } from '../persona/store'
-import { hasStarted } from '../persona/identity'
-import { createPersonaSession, continuationRequests } from '../persona/continuation'
-import { inspectMemorySession } from '../persona/session-context'
+import { MemoryError, isInternalSession, projectKey, validId, type MemoryStore } from '../role/store'
+import { hasStarted } from '../role/identity'
+import { createRoleSession, continuationRequests } from '../role/continuation'
+import { inspectMemorySession } from '../role/session-context'
 import type { HistoryIndex } from '../history/history'
 import type { KnowledgeBank } from '../knowledge/knowledge'
 import { knowledgeAction } from '../knowledge/knowledge-source'
@@ -117,7 +117,7 @@ export function registerMemoryHttp(deps: MemoryHttpDeps): void {
               if (req.method === 'POST') {
                 const args = await readJsonPayload(req)
                 if (args.type === 'new-session') {
-                  const createdSessionId = await createPersonaSession(host, store, id, args)
+                  const createdSessionId = await createRoleSession(host, store, id, args)
                   return send(200, { createdSessionId })
                 }
                 if (args.type === 'new-model-session') {
@@ -139,10 +139,10 @@ export function registerMemoryHttp(deps: MemoryHttpDeps): void {
                     async () => {
                       const llm = getHostService<LlmServiceLike>(host, 'llm')
                       await llm?.resolveCallConfig(route)
-                      const persona = store.persona(store.read(), id)
-                      const nextId = await createPersonaSession(host, store, id, {
+                      const role = store.role(store.read(), id)
+                      const nextId = await createRoleSession(host, store, id, {
                         ...args,
-                        personaId: persona.id,
+                        roleId: role.id,
                         handoff: true
                       })
                       const created = await inspectHostSession<{ type: string }>(host, nextId)
@@ -296,12 +296,12 @@ export function registerMemoryHttp(deps: MemoryHttpDeps): void {
                 }
               }
               const state = store.read()
-              const persona = hot.project(store.persona(state, id), 'human')
+              const role = hot.project(store.role(state, id), 'human')
               send(200, {
                 revision: state.revision,
-                personas: state.personas.map((p) => ({ id: p.id, name: p.name, archived: p.archived })),
-                persona,
-                template: state.personas.find((p) => p.id === persona.id),
+                roles: state.roles.map((p) => ({ id: p.id, name: p.name, archived: p.archived })),
+                role,
+                template: state.roles.find((p) => p.id === role.id),
                 binding: state.bindings[id],
                 project
               })

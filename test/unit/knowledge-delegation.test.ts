@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MemoryStore } from '../../packages/dsh-px-memory/src/persona/store'
+import { MemoryStore } from '../../packages/dsh-px-memory/src/role/store'
 import {
   delegatedContract,
   delegatedKnowledgeCaller
 } from '../../packages/dsh-px-memory/src/knowledge/knowledge-delegation'
-import { TurnIdentity } from '../../packages/dsh-px-memory/src/persona/identity'
+import { TurnIdentity } from '../../packages/dsh-px-memory/src/role/identity'
 
 test('native Team retained knowledge View keeps contract and actual writer without crossing identities', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'px-delegation-'))

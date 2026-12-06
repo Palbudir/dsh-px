@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { MemoryStore, isExperienceSession } from '../../packages/dsh-px-memory/src/persona/store'
+import { MemoryStore, isExperienceSession } from '../../packages/dsh-px-memory/src/role/store'
 import { randomUUID } from 'node:crypto'
 import { ExperienceBank, type ExperienceCaller } from '../../packages/dsh-px-memory/src/skills/experience'
 
@@ -14,7 +14,7 @@ function fixture(t: any) {
   for (const path of [project, otherProject]) mkdirSync(join(path, '.git'), { recursive: true })
   const store = new MemoryStore(join(root, 'identity.json'))
   store.bind('a')
-  store.action(store.read().revision, { type: 'create', name: '另一人格' }, 'b', project)
+  store.action(store.read().revision, { type: 'create', name: '另一角色' }, 'b', project)
   const bank = new ExperienceBank(join(root, 'experience'), join(root, 'home'), store, join(root, 'agents'))
   t.after(async () => {
     await bank.dispose()
@@ -41,7 +41,7 @@ async function draft(
   )
 }
 
-test('native Skill candidates are persona/project private; explicit human adoption alone writes a shared Skill', async (t) => {
+test('native Skill candidates are role/project private; explicit human adoption alone writes a shared Skill', async (t) => {
   const { bank, a, b, project, otherProject } = fixture(t)
   const created = await draft(bank, a),
     id = created.value.id
@@ -58,7 +58,7 @@ test('native Skill candidates are persona/project private; explicit human adopti
   assert.ok((await bank.read(b, 'catalog')).value.skills.some((row: any) => row.name === 'checked-procedure'))
 })
 
-test('concurrent candidate edits keep original revision; a task cannot save after its source persona changes', async (t) => {
+test('concurrent candidate edits keep original revision; a task cannot save after its source role changes', async (t) => {
   const { bank, a, store, project } = fixture(t)
   const created = await draft(bank, a),
     id = created.value.id,
@@ -70,9 +70,9 @@ test('concurrent candidate edits keep original revision; a task cannot save afte
   )
   assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1)
   assert.equal(results.filter((result) => result.status === 'rejected').length, 1)
-  const expectedPersona = bank.identity(a).personaId
-  store.action(store.read().revision, { type: 'create', name: '已切换人格' }, a.sessionId, project)
-  await assert.rejects(bank.read({ ...a, personaId: expectedPersona }, 'overview'), /来源人格已变化/)
+  const expectedRole = bank.identity(a).roleId
+  store.action(store.read().revision, { type: 'create', name: '已切换角色' }, a.sessionId, project)
+  await assert.rejects(bank.read({ ...a, roleId: expectedRole }, 'overview'), /来源角色已变化/)
 })
 
 test('native adoption rejects an existing Skill changed after drafting and keeps the new file intact', async (t) => {

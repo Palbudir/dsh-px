@@ -364,7 +364,7 @@ export class ChannelInbox {
   notices(
     limit = 100,
     includeAttempted = false,
-    scope: { afterSeq?: number; personaId?: string; chatId?: string } = {}
+    scope: { afterSeq?: number; roleId?: string; chatId?: string } = {}
   ) {
     return queryNotices(this.db, limit, includeAttempted, scope)
   }
@@ -396,9 +396,9 @@ export class ChannelInbox {
   retireRouteInputs(conversationId: string, recipient: ChannelRecipient): void {
     this.db
       .prepare(
-        "UPDATE channel_messages SET phase='cancelled',event=NULL,bytes=0 WHERE chat=? AND phase='received' AND json_extract(recipient,'$.personaId')=? AND json_extract(recipient,'$.routeRevision')=?"
+        "UPDATE channel_messages SET phase='cancelled',event=NULL,bytes=0 WHERE chat=? AND phase='received' AND json_extract(recipient,'$.roleId')=? AND json_extract(recipient,'$.routeRevision')=?"
       )
-      .run(conversationId, recipient.personaId, recipient.routeRevision)
+      .run(conversationId, recipient.roleId, recipient.routeRevision)
   }
   close(): void {
     this.db.close()

@@ -91,7 +91,7 @@ async function activateQqHost(ctx: QqHost): Promise<void> {
   ctx.effect(
     () =>
       ctx.pxAudiencePolicies.register('qq', {
-        section: 'px-qq-public-persona',
+        section: 'px-qq-public-role',
         check: (exec, binding) => {
           if (binding.channel.task) {
             if (!current?.canRunGroupTask(exec.agent?.session.id)) {
@@ -172,10 +172,10 @@ async function activateQqHost(ctx: QqHost): Promise<void> {
           {
             id: 'persona',
             name: '@deepseek-ai/dsh-persona',
-            config: { prefix: 'Follow the configured persona and the current conversation context.' }
+            config: { prefix: 'Follow the configured role and the current conversation context.' }
           },
           { id: 'time-context', name: '@deepseek-ai/dsh-time-context' },
-          { id: 'persona-mail-jobs', name: '@deepseek-ai/dsh-tool-jobs' },
+          { id: 'role-mail-jobs', name: '@deepseek-ai/dsh-tool-jobs' },
           {
             id: 'compaction',
             name: 'cordis:group',
@@ -233,8 +233,8 @@ async function activateQqHost(ctx: QqHost): Promise<void> {
           throw new QqError('当前 QQ 社区成员不是配套的 PX 兼容版本，已保留原安装与配置', 409)
         }
         await ensurePublicPreset()
-        if (!ctx.pxMemoryChannels.personas().some((p) => p.id === configuration.personaId)) {
-          throw new QqError('请选择仍可用的 QQ 人格', 409)
+        if (!ctx.pxMemoryChannels.roles().some((p) => p.id === configuration.roleId)) {
+          throw new QqError('请选择仍可用的 QQ 角色', 409)
         }
         if (configuration.model) {
           const llm = getHostService<{ resolveCallConfig(model: unknown): Promise<unknown> }>(ctx, 'llm')

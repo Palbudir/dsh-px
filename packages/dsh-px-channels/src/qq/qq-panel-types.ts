@@ -1,18 +1,18 @@
 import { requestJson } from '../../../shared/client-http'
-import type { PersonaExpression } from '../../../shared/persona-expression'
+import type { RoleExpression } from '../../../shared/role-expression'
 import type { PendingInteraction } from '../core/channel-interactions'
 import type { AttentionSnapshot } from './attention-panel'
 import type { QqSettings } from './policy'
 
 export const QQ_ENDPOINT = '/dsh-px-qq'
 
-export type QqFeedbackLocation = 'connection' | 'settings' | 'persona' | 'interaction'
+export type QqFeedbackLocation = 'connection' | 'settings' | 'role' | 'interaction'
 
-export interface QqPersonaSummary {
+export interface QqRoleSummary {
   id: string
   name: string
   revision?: number
-  expression?: PersonaExpression
+  expression?: RoleExpression
 }
 
 export interface QqWorkspaceSummary {
@@ -35,7 +35,7 @@ export interface QqSnapshot {
   credentialConfigured: boolean
   sessionModelSelection?: boolean
   suggestedWorkspace?: string
-  personas: QqPersonaSummary[]
+  roles: QqRoleSummary[]
   workspaces: QqWorkspaceSummary[]
   active: number
   pendingInteractions?: PendingInteraction[]

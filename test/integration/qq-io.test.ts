@@ -4,13 +4,13 @@ import { QqSessionPolicy } from '../../packages/dsh-px-channels/src/qq/session-p
 import { DEFAULT_QQ_SETTINGS, channelFor } from '../../packages/dsh-px-channels/src/qq/policy'
 
 function fixture() {
-  const settings = { ...DEFAULT_QQ_SETTINGS, accountId: '12001', authorizedUsers: ['23007'], personaId: 'p' }
+  const settings = { ...DEFAULT_QQ_SETTINGS, accountId: '12001', authorizedUsers: ['23007'], roleId: 'p' }
   const channel = channelFor(settings, 'private:23007'),
     guards: Array<(exec: any) => string | undefined> = []
   const memory = {
     version: 1,
     bind() {},
-    inspect: (id: string) => ({ binding: id === 'owner' ? { personaId: 'p', channel } : undefined })
+    inspect: (id: string) => ({ binding: id === 'owner' ? { roleId: 'p', channel } : undefined })
   }
   const policy = new QqSessionPolicy(
     { get: (name: string) => (name === 'pxMemoryChannels' ? memory : undefined) },
@@ -75,7 +75,7 @@ function admissionFixture(gateAt: number) {
     enabled: true,
     accountId: '12001',
     authorizedUsers: ['23007'],
-    personaId: 'p'
+    roleId: 'p'
   }
   let release!: () => void,
     entered!: () => void,

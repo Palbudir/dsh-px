@@ -398,7 +398,7 @@ test('upgrade from 0.9 migrates saved dsh-px-channel-settings and named dsh-px-q
     '    pxChannels:',
     '      accounts:',
     '        - id: feishu-1',
-    '    pxPersonaMail:',
+    '    pxRoleMail:',
     '      enabled: true',
     '- id: dsh-px-qq',
     '  name: dsh-px-qq',
@@ -410,7 +410,7 @@ test('upgrade from 0.9 migrates saved dsh-px-channel-settings and named dsh-px-q
   const migrated = readFileSync(patchPath, 'utf8')
   assert.match(migrated, /id: dsh-px-channel-settings[\s\S]*name: dsh-px-channels/)
   assert.match(migrated, /feishu-1/)
-  assert.match(migrated, /pxPersonaMail/)
+  assert.match(migrated, /pxRoleMail/)
   assert.match(migrated, /id: dsh-px-qq[\s\S]*name: dsh-px-channels[\s\S]*disabled: true/)
   assert.ok(!migrated.includes('name: dsh-px-workbench'))
   assert.ok(!migrated.includes('name: dsh-px-qq'))

@@ -16,7 +16,7 @@ test('task participant status excludes account diagnostics and stopping an older
     accountId: 'bot',
     fingerprint: 'a'.repeat(64),
     enabled: true,
-    personaId: 'default',
+    roleId: 'default',
     workspace: directory,
     routeRevision: 1,
     authorizedUsers: ['owner', 'other'],
@@ -26,7 +26,7 @@ test('task participant status excludes account diagnostics and stopping an older
   const bindings: any[] = []
   const host = {
     agents: { get: () => undefined },
-    pxPersonaResources: { allowsChannel: () => true },
+    pxRoleResources: { allowsChannel: () => true },
     pxMemoryChannels: {
       channelBindings: () => bindings,
       inspect: (id: string) => ({ binding: bindings.find((r) => r.sessionId === id) })
@@ -52,7 +52,7 @@ test('task participant status excludes account diagnostics and stopping an older
       chat = i === 101 ? 'other-chat' : 'chat'
     bindings.push({
       sessionId: taskId,
-      personaId: 'default',
+      roleId: 'default',
       channel: {
         provider: 'feishu',
         accountId: 'bot',
@@ -61,7 +61,7 @@ test('task participant status excludes account diagnostics and stopping an older
         task: { rootSessionId: taskId, requesterId: actorId }
       }
     })
-    const recipient = { personaId: 'default', routeRevision: 1, executionSessionId: taskId }
+    const recipient = { roleId: 'default', routeRevision: 1, executionSessionId: taskId }
     const accepted = tasks.inbox.accept(
       {
         provider: 'feishu',

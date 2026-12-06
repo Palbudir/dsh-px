@@ -29,7 +29,7 @@ interface AudiencePolicyHost {
 interface ToolsPromptHost {
   get(
     name: string
-  ): { allowsChannel?(personaId: string, provider: string, accountId: string): boolean } | undefined
+  ): { allowsChannel?(roleId: string, provider: string, accountId: string): boolean } | undefined
   effect(fn: () => () => void, label: string): void
   tools: { register(spec: Record<string, unknown>): () => void }
   systemPrompt: {
@@ -55,7 +55,7 @@ export function registerChannelAudiencePolicy(hostInput: unknown): void {
   host.effect(
     () =>
       host.pxAudiencePolicies.register('feishu', {
-        section: 'px-channel-public-persona',
+        section: 'px-channel-public-role',
         check: (exec, binding) => {
           if (binding.channel.task) {
             return host.get('pxChannels')?.taskAllowed?.(exec.agent)
@@ -77,11 +77,11 @@ export function registerChannelAttentionTools(
   getMemory: () => ChannelsMemoryService | undefined
 ): void {
   const host = hostInput as ToolsPromptHost
-  const privatePersona = (agent: ChannelsAgentLike | undefined): string | undefined => {
+  const privateRole = (agent: ChannelsAgentLike | undefined): string | undefined => {
     try {
       const binding = getMemory()?.inspect(agent?.session.id)?.binding
       return binding && !binding.pending && !binding.purpose && audienceOf(binding).kind === 'personal'
-        ? binding.personaId
+        ? binding.roleId
         : undefined
     } catch {
       return undefined
@@ -92,7 +92,7 @@ export function registerChannelAttentionTools(
       host.tools.register({
         name: 'channel_attention',
         description:
-          '在私人工作会话查看本人格的飞书通知，或按用户设置临时关注、安静旁听某个聊天。打开后仍由原聊天核对消息身份与任务权限，不转发其他聊天内容。',
+          '在私人工作会话查看本角色的飞书通知，或按用户设置临时关注、安静旁听某个聊天。打开后仍由原聊天核对消息身份与任务权限，不转发其他聊天内容。',
         parameters: {
           type: 'object',
           additionalProperties: false,
@@ -114,26 +114,26 @@ export function registerChannelAttentionTools(
           exec: { agent: ChannelsAgentLike; signal: AbortSignal }
         ) => {
           exec.signal.throwIfAborted()
-          const persona = privatePersona(exec.agent)
-          if (!persona) {
-            throw new ChannelError('跨聊天通知只供本人格的私人工作会话查看', 403)
+          const role = privateRole(exec.agent)
+          if (!role) {
+            throw new ChannelError('跨聊天通知只供本角色的私人工作会话查看', 403)
           }
           const allowed = (id: string) =>
-            host.get('pxPersonaResources')?.allowsChannel?.(persona, 'feishu', id) === true
+            host.get('pxRoleResources')?.allowsChannel?.(role, 'feishu', id) === true
           // Native object tools require lossless JSON; omit optional diagnostic fields explicitly.
           const output = (value: unknown) => JSON.parse(JSON.stringify(value))
           if (args.action === 'status' && !args.accountId) {
             return output({
               accounts: [...runtimes]
                 .filter(([id]) => allowed(id))
-                .map(([accountId, runtime]) => ({ accountId, ...runtime.attention.status(persona) }))
+                .map(([accountId, runtime]) => ({ accountId, ...runtime.attention.status(role) }))
             })
           }
           const runtime = args.accountId ? runtimes.get(args.accountId) : undefined
           if (!runtime || !args.accountId || !allowed(args.accountId)) {
-            throw new ChannelError('账号未运行或本人格没有使用权', 403)
+            throw new ChannelError('账号未运行或本角色没有使用权', 403)
           }
-          return output(runtime.attention.action(persona, args))
+          return output(runtime.attention.action(role, args))
         }
       }),
     'channels: private attention tools'
@@ -144,7 +144,7 @@ export function registerChannelAttentionTools(
         'system-prompt/assemble',
         async (_payload, context, next) => {
           const assembled = await next()
-          return privatePersona(context.agent)
+          return privateRole(context.agent)
             ? assembled
             : { ...assembled, tools: assembled.tools.filter((tool) => tool.name !== 'channel_attention') }
         },
@@ -158,14 +158,14 @@ export function registerChannelAttentionTools(
         name: 'px-channel-notifications',
         order: 901,
         text: ({ agent }) => {
-          const persona = privatePersona(agent)
-          if (!persona) {
+          const role = privateRole(agent)
+          if (!role) {
             return ''
           }
           const notices = [...runtimes]
             .flatMap(([accountId, runtime]) =>
-              host.get('pxPersonaResources')?.allowsChannel?.(persona, 'feishu', accountId) === true
-                ? runtime.attention.previews(persona).map((row) => ({
+              host.get('pxRoleResources')?.allowsChannel?.(role, 'feishu', accountId) === true
+                ? runtime.attention.previews(role).map((row) => ({
                     accountId,
                     chatId: row.chatId,
                     count: row.count,

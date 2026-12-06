@@ -99,11 +99,11 @@ export function parseQqSettings(value: unknown): QqSettings {
     result.enabled &&
     (!result.accountId ||
       !result.authorizedUsers.length ||
-      !result.personaId ||
+      !result.roleId ||
       !result.workspace ||
       !result.secretRef)
   ) {
-    throw new QqError('启用前请填写账号、授权成员、工作区、人格和连接令牌')
+    throw new QqError('启用前请填写账号、授权成员、工作区、角色和连接令牌')
   }
   return result
 }

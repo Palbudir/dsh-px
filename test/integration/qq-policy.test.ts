@@ -8,14 +8,14 @@ import {
   DEFAULT_QQ_SETTINGS
 } from '../../packages/dsh-px-channels/src/qq/policy'
 import { historyRecord } from '../../packages/dsh-px-memory/src/history/history'
-import { handoffFrom } from '../../packages/dsh-px-memory/src/persona/continuation'
-import { hasStarted } from '../../packages/dsh-px-memory/src/persona/identity'
+import { handoffFrom } from '../../packages/dsh-px-memory/src/role/continuation'
+import { hasStarted } from '../../packages/dsh-px-memory/src/role/identity'
 
 const settings = {
   ...DEFAULT_QQ_SETTINGS,
   accountId: '11001',
   authorizedUsers: ['22002'],
-  personaId: 'persona',
+  roleId: 'role',
   publicIntroduction: '公开介绍'
 }
 const group = channelFor(settings, 'group:33003')

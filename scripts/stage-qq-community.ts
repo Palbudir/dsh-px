@@ -69,7 +69,7 @@ export function stageQqCommunity(
   )
   writeFileSync(join(pkgDir, 'LICENSE.PX'), readFileSync(join(repository, 'LICENSE')))
   manifest.version = source.derivedVersion
-  manifest.description = '社区 OneBot QQ 通道，含 DSH-PX 人格、权限和会话兼容适配'
+  manifest.description = '社区 OneBot QQ 通道，含 DSH-PX 角色、权限和会话兼容适配'
   manifest.dependencies = source.dependencies
   manifest.peerDependencies['@deepseek-ai/schemastery'] = '3.18.5'
   delete manifest.dsh.client
@@ -102,7 +102,7 @@ export function stageQqCommunity(
       source.sourceCommit +
       '). The original BSD-3-Clause license and source attribution are retained.\n\n' +
       'The native OneBot transport, Agent lifecycle and message delivery remain upstream-owned. ' +
-      'PX provides audience boundaries, persona binding, model selection checks, startup restoration and a single settings page. ' +
+      'PX provides audience boundaries, role binding, model selection checks, startup restoration and a single settings page. ' +
       'See https://github.com/Palbudir/dsh-px/blob/master/docs/QQ.md for setup, commands and limitations.\n'
   )
   execFileSync('tar', ['-czf', 'derived.tgz', 'package'], { cwd: directory, windowsHide: true })

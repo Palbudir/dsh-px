@@ -14,7 +14,7 @@ export function patchNativeHistoryAuthorization(input: string): string {
   }
   replace(
     'if (agent === void 0) throw new HarnessError("session query tools require an agent-bound caller", "SESSION_QUERY_TOOL_MISSING_AGENT");\n\treturn {',
-    'if (agent === void 0) throw new HarnessError("session query tools require an agent-bound caller", "SESSION_QUERY_TOOL_MISSING_AGENT");\n\tconst subject = ctx.get("pxNativeHistorySubjects")?.scope(agent, exec.name);\n\tif (!subject) throw new HarnessError("PX persona history authorization is unavailable", "SESSION_QUERY_TOOL_UNAUTHORIZED");\n\treturn {\n\t\tsubject,'
+    'if (agent === void 0) throw new HarnessError("session query tools require an agent-bound caller", "SESSION_QUERY_TOOL_MISSING_AGENT");\n\tconst subject = ctx.get("pxNativeHistorySubjects")?.scope(agent, exec.name);\n\tif (!subject) throw new HarnessError("PX role history authorization is unavailable", "SESSION_QUERY_TOOL_UNAUTHORIZED");\n\treturn {\n\t\tsubject,'
   )
   replace(
     'async function authorizeTarget(ctx, caller, target, signal) {',
@@ -42,7 +42,7 @@ export function patchNativeHistoryAuthorization(input: string): string {
   )
   replace(
     'Read one full unabridged event and optional neighboring raw-event summaries from an authorized session.',
-    'Read one native event in the current persona. Explicit handoffs return only shared visible evidence up to the authorized cutoff, with at most 10 neighbors per side; private instructions are excluded and long text provides continuation offsets.'
+    'Read one native event in the current role. Explicit handoffs return only shared visible evidence up to the authorized cutoff, with at most 10 neighbors per side; private instructions are excluded and long text provides continuation offsets.'
   )
   for (const [operation, seq] of [
     ['session lineage trace', 'undefined'],
@@ -62,7 +62,7 @@ export function patchNativeHistoryAuthorization(input: string): string {
   }
   replace(
     'Read the authorized session lineage around one session, including complete visible ancestor and descendant relationships.',
-    'Read session lineage within the current persona. A bounded handoff identifies its granted source and cutoff but does not grant the source parent or child sessions.'
+    'Read session lineage within the current role. A bounded handoff identifies its granted source and cutoff but does not grant the source parent or child sessions.'
   )
   replace(
     'Read every direct replacement and relationship to a cited source event for one event in an authorized session.',

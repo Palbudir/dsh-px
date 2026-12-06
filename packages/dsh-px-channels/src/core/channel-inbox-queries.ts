@@ -231,7 +231,7 @@ export function queryNotices(
   db: DatabaseSync,
   limit = 100,
   includeAttempted = false,
-  scope: { afterSeq?: number; personaId?: string; chatId?: string } = {}
+  scope: { afterSeq?: number; roleId?: string; chatId?: string } = {}
 ) {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
     throw Error('通知分页无效')
@@ -241,11 +241,11 @@ export function queryNotices(
   }
   const rows = db
     .prepare(
-      `SELECT m.chat,m.recipient,min(m.seq) first_seq,max(m.seq) through_seq,count(*) count,max(json_extract(m.event,'$.mentioned')) mentioned FROM channel_messages m LEFT JOIN channel_notice_cursor c ON c.chat=m.chat AND c.recipient=m.recipient WHERE m.phase='received' AND (? IS NULL OR json_extract(m.recipient,'$.personaId')=?) AND (? IS NULL OR m.chat=?) GROUP BY m.chat,m.recipient HAVING min(m.seq)>? AND (?=1 OR max(m.seq)>coalesce(c.through_seq,0)) ORDER BY first_seq LIMIT ?`
+      `SELECT m.chat,m.recipient,min(m.seq) first_seq,max(m.seq) through_seq,count(*) count,max(json_extract(m.event,'$.mentioned')) mentioned FROM channel_messages m LEFT JOIN channel_notice_cursor c ON c.chat=m.chat AND c.recipient=m.recipient WHERE m.phase='received' AND (? IS NULL OR json_extract(m.recipient,'$.roleId')=?) AND (? IS NULL OR m.chat=?) GROUP BY m.chat,m.recipient HAVING min(m.seq)>? AND (?=1 OR max(m.seq)>coalesce(c.through_seq,0)) ORDER BY first_seq LIMIT ?`
     )
     .all(
-      scope.personaId ?? null,
-      scope.personaId ?? null,
+      scope.roleId ?? null,
+      scope.roleId ?? null,
       scope.chatId ?? null,
       scope.chatId ?? null,
       scope.afterSeq ?? 0,

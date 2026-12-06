@@ -6,7 +6,7 @@ import {
 } from '../../../shared/host-contracts'
 import { channelFor, conversation, QqError } from './policy'
 import type { QqAttentionInbox } from './attention-inbox'
-import type { QqRoutingPorts } from './persona-routing'
+import type { QqRoutingPorts } from './role-routing'
 import {
   getHostService,
   type QqAgentLike,
@@ -22,7 +22,7 @@ interface RouteChangeRequest {
   chatId?: unknown
   operation?: unknown
   revision?: unknown
-  personaId?: unknown
+  roleId?: unknown
   stopPending?: unknown
   transitionId?: unknown
 }
@@ -34,23 +34,23 @@ function isSessionNotFoundError(error: unknown): boolean {
 export function createQqRoutingPorts(runtime: QqPolicyRuntime, inbox: QqAttentionInbox): QqRoutingPorts {
   return {
     known: (chatId) => inbox.knownChats().includes(chatId),
-    available: (personaId) =>
-      runtime.personaAccountAllowed(personaId) &&
+    available: (roleId) =>
+      runtime.roleAccountAllowed(roleId) &&
       runtime
         .memory()
-        .personas()
-        .some((p) => p.id === personaId),
+        .roles()
+        .some((p) => p.id === roleId),
     current: (chatId) => {
       const id = runtime.bridge?.chat?.(chatId)?.sessionId
-      const personaId = id
-        ? (runtime.memory().inspect(id).binding?.personaId ?? runtime.personaForChat(chatId))
-        : runtime.personaForChat(chatId)
-      return { personaId, ...(id ? { sessionId: id } : {}) }
+      const roleId = id
+        ? (runtime.memory().inspect(id).binding?.roleId ?? runtime.roleForChat(chatId))
+        : runtime.roleForChat(chatId)
+      return { roleId, ...(id ? { sessionId: id } : {}) }
     },
     busy: (chatId) => collectRouteBusyReasons(runtime, chatId),
     hasPending: (chatId) => inbox.routePendingCount(chatId) > 0,
     cancelPending: (chatId) => inbox.stopBeforeRouteChange(chatId),
-    create: (chatId, personaId, sessionId) => ensureRoutedSession(runtime, chatId, personaId, sessionId),
+    create: (chatId, roleId, sessionId) => ensureRoutedSession(runtime, chatId, roleId, sessionId),
     adopt: async (chatId, sessionId) => {
       const current = runtime.bridge?.chat?.(chatId)
       const agents = getHostService<QqAgentsService>(runtime.host, 'agents')
@@ -75,7 +75,7 @@ export function createQqRoutingPorts(runtime: QqPolicyRuntime, inbox: QqAttentio
       }
       await runtime.bridge.flush()
       if (runtime.writeProblem || runtime.recovering) {
-        throw new QqError('QQ 接续记录尚未保存，人格切换保持待恢复状态', 503)
+        throw new QqError('QQ 接续记录尚未保存，角色切换保持待恢复状态', 503)
       }
     },
     retireDelivery: (chatId, sessionId) => {
@@ -141,11 +141,11 @@ export function buildRoutingSnapshot(runtime: QqPolicyRuntime) {
   const items = runtime.inbox?.summaries(50).items ?? []
   const currentEntries = items.map((row) => {
     const activeSessionId = bridge?.chat?.(row.chatId)?.sessionId
-    const boundPersona = activeSessionId ? bindings.get(activeSessionId)?.personaId : undefined
+    const boundRole = activeSessionId ? bindings.get(activeSessionId)?.roleId : undefined
     return [
       row.chatId,
       {
-        personaId: state?.chats[row.chatId]?.personaId ?? boundPersona ?? runtime.settings.personaId,
+        roleId: state?.chats[row.chatId]?.roleId ?? boundRole ?? runtime.settings.roleId,
         pendingInputs: runtime.inbox!.routePendingCount(row.chatId)
       }
     ] as const
@@ -164,10 +164,10 @@ export function buildRoutingSnapshot(runtime: QqPolicyRuntime) {
   }
 }
 
-export async function executePersonaRouteChange(runtime: QqPolicyRuntime, rawInput: unknown): Promise<void> {
+export async function executeRoleRouteChange(runtime: QqPolicyRuntime, rawInput: unknown): Promise<void> {
   runtime.assertActive()
   if (runtime.memory().capabilities?.conversationMemoryIsolation !== 1) {
-    throw new QqError('记忆组件缺少多人格交流隔离能力，请更新配套 Pack 后再切换', 409)
+    throw new QqError('记忆组件缺少多角色交流隔离能力，请更新配套 Pack 后再切换', 409)
   }
   const bridge = runtime.bridge
   if (
@@ -177,7 +177,7 @@ export async function executePersonaRouteChange(runtime: QqPolicyRuntime, rawInp
     !bridge?.adopt ||
     !bridge?.flush
   ) {
-    throw new QqError('配套 QQ 成员未提供人格路由接口，请更新后重试', 409)
+    throw new QqError('配套 QQ 成员未提供角色路由接口，请更新后重试', 409)
   }
   const input = (rawInput ?? {}) as RouteChangeRequest
   if (input.accountId !== runtime.settings.accountId) {
@@ -190,13 +190,13 @@ export async function executePersonaRouteChange(runtime: QqPolicyRuntime, rawInp
       await runtime.routing.change({
         chatId,
         revision: input.revision as number,
-        personaId: input.personaId as string,
+        roleId: input.roleId as string,
         stopPending: input.stopPending as boolean
       })
     } else if (input.operation === 'retry' || input.operation === 'abort') {
       await runtime.routing.recover(chatId, input.transitionId as string, input.operation)
     } else {
-      throw new QqError('人格路由操作无效')
+      throw new QqError('角色路由操作无效')
     }
   } finally {
     if (runtime.routes!.revision(chatId) !== before) {
@@ -208,23 +208,23 @@ export async function executePersonaRouteChange(runtime: QqPolicyRuntime, rawInp
   }
 }
 
-export function readPersonaRouteStatus(runtime: QqPolicyRuntime, chatId: string) {
+export function readRoleRouteStatus(runtime: QqPolicyRuntime, chatId: string) {
   if (runtime.disposed) {
     throw new QqError('QQ 接入已停止', 409)
   }
   if (!runtime.inbox || !runtime.routes || !runtime.inbox.knownChats().includes(chatId)) {
     throw new QqError('此聊天尚未被当前账号识别', 404)
   }
-  const personaId = runtime.personaForChat(chatId)
+  const roleId = runtime.roleForChat(chatId)
   return {
     accountId: runtime.settings.accountId,
     chatId,
     revision: runtime.routes.snapshot().revision,
     route: runtime.routes.route(chatId) ?? null,
-    personaId,
+    roleId,
     pendingInputs: runtime.inbox.routePendingCount(chatId),
     persistenceBlocked: runtime.writeProblem || runtime.recovering,
-    accountAllowed: runtime.personaAccountAllowed(personaId),
+    accountAllowed: runtime.roleAccountAllowed(roleId),
     busy: collectRouteBusyReasons(runtime, chatId)
   }
 }
@@ -232,24 +232,24 @@ export function readPersonaRouteStatus(runtime: QqPolicyRuntime, chatId: string)
 export async function ensureRoutedSession(
   runtime: QqPolicyRuntime,
   chatId: string,
-  personaId: string,
+  roleId: string,
   sessionId: string
 ): Promise<void> {
-  if (!runtime.personaAccountAllowed(personaId)) {
-    throw new QqError('目标人格未获准使用此 QQ 账号', 403)
+  if (!runtime.roleAccountAllowed(roleId)) {
+    throw new QqError('目标角色未获准使用此 QQ 账号', 403)
   }
   const memory = runtime.memory()
   const existing = memory.inspect(sessionId).binding
   const expected = channelFor(runtime.settings, chatId)
   if (
     existing &&
-    (existing.personaId !== personaId ||
+    (existing.roleId !== roleId ||
       existing.channel?.accountId !== expected.accountId ||
       existing.channel?.conversationId !== chatId ||
       existing.channel?.access !== expected.access ||
       existing.channel?.task)
   ) {
-    throw new QqError('目标会话的人格或资料受众不匹配，未切换', 409)
+    throw new QqError('目标会话的角色或资料受众不匹配，未切换', 409)
   }
   const controller = getHostService<QqSessionController>(runtime.host, 'sessionController')
   if (!controller?.create || !canInspectHostSession(runtime.host)) {
@@ -265,20 +265,20 @@ export async function ensureRoutedSession(
       }
     }
   }
-  memory.bind(sessionId, personaId, expected)
+  memory.bind(sessionId, roleId, expected)
   const agentPreset = runtime.preset(chatId)
   await controller.create({
     sessionId,
     cwd: runtime.workspace(chatId),
     ...(agentPreset ? { agentPreset } : {})
   })
-  memory.bind(sessionId, personaId, existing?.channel ?? expected)
+  memory.bind(sessionId, roleId, existing?.channel ?? expected)
 }
 
 export function isRoutedSessionAllowed(runtime: QqPolicyRuntime, sessionId: string, chatId: string): boolean {
   const route = runtime.routes?.route(chatId)
-  const currentPersona = runtime.personaForChat(chatId)
-  if (!runtime.personaAccountAllowed(currentPersona)) {
+  const currentRole = runtime.roleForChat(chatId)
+  if (!runtime.roleAccountAllowed(currentRole)) {
     return false
   }
   if (!route && !runtime.bridge?.routeState) {
@@ -287,7 +287,7 @@ export function isRoutedSessionAllowed(runtime: QqPolicyRuntime, sessionId: stri
   const binding = runtime.memory().inspect(sessionId).binding
   return (
     !runtime.routing?.blocked(chatId) &&
-    binding?.personaId === (route?.personaId ?? currentPersona) &&
+    binding?.roleId === (route?.roleId ?? currentRole) &&
     (!!binding.channel?.task || runtime.bridge?.chat?.(chatId)?.sessionId === sessionId)
   )
 }
@@ -298,8 +298,8 @@ export function prepareQqSession(runtime: QqPolicyRuntime, sessionId: string, ch
   const memory = runtime.memory()
   const existing = memory.inspect(sessionId).binding
   const route = runtime.routes?.route(chatId)
-  const targetPersona =
-    route?.pending?.targetSessionId === sessionId ? route.pending.targetPersonaId : route?.personaId
+  const targetRole =
+    route?.pending?.targetSessionId === sessionId ? route.pending.targetRoleId : route?.roleId
   if (existing) {
     const channel: SessionChannel | undefined = existing.channel
     if (
@@ -311,12 +311,12 @@ export function prepareQqSession(runtime: QqPolicyRuntime, sessionId: string, ch
     ) {
       throw new QqError('会话的 QQ 身份或授权已变化，需要新建会话', 409)
     }
-    if (targetPersona && existing.personaId !== targetPersona) {
-      throw new QqError('这个 QQ 会话属于另一人格，请从 QQ 设置切换负责人格', 409)
+    if (targetRole && existing.roleId !== targetRole) {
+      throw new QqError('这个 QQ 会话属于另一角色，请从 QQ 设置切换负责角色', 409)
     }
-    memory.bind(sessionId, existing.personaId, channel)
+    memory.bind(sessionId, existing.roleId, channel)
   } else {
-    memory.bind(sessionId, targetPersona ?? runtime.settings.personaId, expected)
+    memory.bind(sessionId, targetRole ?? runtime.settings.roleId, expected)
   }
 }
 

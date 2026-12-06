@@ -161,7 +161,7 @@ function ComputerPanel({ sessionId, visible }: { sessionId: string; visible: boo
               <ul>
                 {view.status.browsers.map((owner) => (
                   <li key={owner.generation}>
-                    {owner.persona ? `${owner.persona} · ` : ''}
+                    {owner.role ? `${owner.role} · ` : ''}
                     {owner.title ?? (owner.sessionId === sessionId ? '当前会话' : '其他会话')}
                     {' · '}
                     {BROWSER_LABEL[owner.mode] ?? owner.mode}

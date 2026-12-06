@@ -217,17 +217,17 @@ export class FeishuTasks {
       { routeAvailable?: (accountId: string, chat: string) => boolean } | undefined
     >(this.host, 'pxChannels')
     const resources = getTaskService<
-      { allowsChannel(personaId: string, provider: string, accountId: string): boolean } | undefined
-    >(this.host, 'pxPersonaResources')
+      { allowsChannel(roleId: string, provider: string, accountId: string): boolean } | undefined
+    >(this.host, 'pxRoleResources')
     return (
       !this.stop.signal.aborted &&
       !!c?.enabled &&
       sameChannelAccount(c, this.account) &&
-      route!.personaId === row.recipient.personaId &&
+      route!.roleId === row.recipient.roleId &&
       route!.routeRevision === row.recipient.routeRevision &&
       channels?.routeAvailable?.(c.accountId, row.event.conversationId) !== false &&
       c.authorizedUsers.includes(row.event.actorId) &&
-      resources?.allowsChannel(route!.personaId, 'feishu', c.accountId) === true
+      resources?.allowsChannel(route!.roleId, 'feishu', c.accountId) === true
     )
   }
   private rootSource(id: string): { id: string; receipt: TaskReceipt } | undefined {
@@ -262,14 +262,14 @@ export class FeishuTasks {
         !this.authorized(source) ||
         channel.task!.requesterId !== source.event.actorId ||
         channel.conversationId !== source.event.conversationId ||
-        info?.binding?.personaId !== source.recipient.personaId
+        info?.binding?.roleId !== source.recipient.roleId
       ) {
         return false
       }
       const root = this.memory().inspect(rootId)?.binding
       return (
         root?.channel?.task?.rootSessionId === rootId &&
-        root.personaId === info.binding.personaId &&
+        root.roleId === info.binding.roleId &&
         root.channel.task.requesterId === channel.task!.requesterId
       )
     } catch {
@@ -286,7 +286,7 @@ export class FeishuTasks {
       )
     if (parent) {
       const info = this.memory().inspect(parent.id)!
-      this.memory().bind(agent.id, info.binding!.personaId, info.binding!.channel!, parent.id)
+      this.memory().bind(agent.id, info.binding!.roleId, info.binding!.channel!, parent.id)
     }
     const channel = this.memory().inspect(agent.id)?.binding?.channel
     if (channel?.provider !== 'feishu' || channel.accountId !== this.account.accountId || !channel.task) {

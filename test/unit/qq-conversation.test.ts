@@ -24,12 +24,12 @@ for (const [tool, args] of [
         ...DEFAULT_QQ_SETTINGS,
         accountId: '12001',
         authorizedUsers: ['23007'],
-        personaId: 'p'
+        roleId: 'p'
       }
       const session = { id: 'group', snapshotEvents: () => [{ type: 'turn/start', seq: 5 }] }
       const memory = {
         version: 1,
-        inspect: () => ({ binding: { personaId: 'p', channel: channelFor(settings, 'group:34007') } })
+        inspect: () => ({ binding: { roleId: 'p', channel: channelFor(settings, 'group:34007') } })
       }
       const policy = new QqSessionPolicy(
         {
@@ -121,7 +121,7 @@ test('explicit reply can stay silent or send only the intended text without an a
   assert.equal(calls.length, 1)
 })
 test('first-step authority describes the native claimed batch without borrowing a previous sender', async () => {
-  const settings = { ...DEFAULT_QQ_SETTINGS, accountId: '12001', authorizedUsers: ['23007'], personaId: 'p' }
+  const settings = { ...DEFAULT_QQ_SETTINGS, accountId: '12001', authorizedUsers: ['23007'], roleId: 'p' }
   const channel = channelFor(settings, 'group:34007')
   const memory = { version: 1, inspect: () => ({ binding: { channel } }) }
   const policy = new QqSessionPolicy(
@@ -229,10 +229,10 @@ test('image observation reads only the verified original media bytes and rejects
 })
 
 test('public expression uses the original outbound queue and canceled queued sends never dispatch', async () => {
-  const settings = { ...DEFAULT_QQ_SETTINGS, accountId: '12001', authorizedUsers: ['23007'], personaId: 'p' }
+  const settings = { ...DEFAULT_QQ_SETTINGS, accountId: '12001', authorizedUsers: ['23007'], roleId: 'p' }
   const memory = {
     version: 1,
-    inspect: () => ({ binding: { personaId: 'p', channel: channelFor(settings, 'group:34007') } })
+    inspect: () => ({ binding: { roleId: 'p', channel: channelFor(settings, 'group:34007') } })
   }
   const policy = new QqSessionPolicy(
     { get: (key: string) => (key === 'pxMemoryChannels' ? memory : undefined) },
@@ -439,11 +439,11 @@ test('QQ history reports missing APIs and canceled work without fabricating an e
 })
 
 test('public QQ conversation capabilities do not grant execution and reject stale owner identity', async () => {
-  const settings = { ...DEFAULT_QQ_SETTINGS, accountId: '12001', authorizedUsers: ['23007'], personaId: 'p' }
+  const settings = { ...DEFAULT_QQ_SETTINGS, accountId: '12001', authorizedUsers: ['23007'], roleId: 'p' }
   const bindings: any = {
-    group: { personaId: 'p', channel: channelFor(settings, 'group:34007') },
-    owner: { personaId: 'p', channel: channelFor(settings, 'private:23007') },
-    foreign: { personaId: 'p', channel: { ...channelFor(settings, 'group:34007'), accountId: '99999' } }
+    group: { roleId: 'p', channel: channelFor(settings, 'group:34007') },
+    owner: { roleId: 'p', channel: channelFor(settings, 'private:23007') },
+    foreign: { roleId: 'p', channel: { ...channelFor(settings, 'group:34007'), accountId: '99999' } }
   }
   const memory = { version: 1, inspect: (id: string) => ({ binding: bindings[id] }) }
   const policy = new QqSessionPolicy(

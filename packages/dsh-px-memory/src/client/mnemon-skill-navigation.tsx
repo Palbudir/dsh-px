@@ -38,7 +38,7 @@ function SkillPageRoute({
 }
 
 /** Let Mnemon consume its own pending anchor, then resolve named skills through the native Agent scope.
- * Its filesystem-only manager otherwise opens a same-name shared file instead of a persona-private provider.
+ * Its filesystem-only manager otherwise opens a same-name shared file instead of a role-private provider.
  * Non-name targets (reviews, evaluations and general browsing) retain the community component and capability.
  */
 export function registerMnemonSkillNavigation(

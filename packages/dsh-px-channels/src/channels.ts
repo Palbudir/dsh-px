@@ -128,7 +128,7 @@ export function registerChannels(ctxInput: unknown): void {
     [
       'configEditor',
       'pxMemoryChannels',
-      'pxPersonaResources',
+      'pxRoleResources',
       'agents',
       'agentPresets',
       'agentDefaultModel',
@@ -153,16 +153,16 @@ export function registerChannels(ctxInput: unknown): void {
         preset = await host.agentPresets.register({
           id: 'px-channel-public',
           name: '公共渠道交流（渠道管理）',
-          description: '由渠道创建，固定人格与聊天受众，普通新会话无需选择。',
+          description: '由渠道创建，固定角色与聊天受众，普通新会话无需选择。',
           plugins: [
             { id: 'px-channel-audience', name: 'dsh-px-channels', config: { publicChannel: true } },
             {
               id: 'persona',
               name: '@deepseek-ai/dsh-persona',
-              config: { prefix: 'Follow the configured persona and current conversation context.' }
+              config: { prefix: 'Follow the configured role and current conversation context.' }
             },
             { id: 'time-context', name: '@deepseek-ai/dsh-time-context' },
-            { id: 'persona-mail-jobs', name: '@deepseek-ai/dsh-tool-jobs' },
+            { id: 'role-mail-jobs', name: '@deepseek-ai/dsh-tool-jobs' },
             {
               id: 'compaction',
               name: 'cordis:group',
@@ -203,7 +203,7 @@ export function registerChannels(ctxInput: unknown): void {
             !latest?.enabled ||
             latest.fingerprint !== account.fingerprint ||
             latest.routeRevision !== account.routeRevision ||
-            latest.personaId !== account.personaId
+            latest.roleId !== account.roleId
           ) {
             throw new ChannelError('渠道配置已被后续修改取代', 409)
           }
