@@ -1,6 +1,7 @@
 import { cardStyle, controlStyle } from '../../shared/ui'
 import type { AccessPolicy } from './authorization'
 import type { EnvironmentSummary } from './environment-provider'
+import type { RoleVmHostStatus, RoleVmSummary } from '../../shared/role-vm-contract'
 import type { ActivityEntry } from './runtime'
 import type { ComputerSettings } from './settings'
 
@@ -15,6 +16,8 @@ interface SelectEvent {
 export interface View {
   settings: ComputerSettings
   environments?: EnvironmentSummary[]
+  vmHost?: RoleVmHostStatus
+  roleVm?: RoleVmSummary
   session: {
     policy?: AccessPolicy
     observedApps?: Array<{ key: string; label: string }>
@@ -71,7 +74,7 @@ export function ComputerSettingsCard({
 }: {
   view: View
   busy: boolean
-  onAct: (action: Record<string, unknown>) => Promise<void>
+  onAct: (action: Record<string, unknown>) => Promise<unknown>
 }): unknown {
   const s = view.settings
   return (
@@ -180,7 +183,7 @@ export function ComputerPermissionsSection({
 }: {
   view: View
   busy: boolean
-  onAct: (action: Record<string, unknown>) => Promise<void>
+  onAct: (action: Record<string, unknown>) => Promise<unknown>
 }): unknown {
   const s = view.settings
   const apps = view.session.observedApps ?? view.session.apps ?? []

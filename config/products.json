@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "protocolGeneration": 12,
+  "protocolGeneration": 13,
   "pack": {
-    "version": "0.12.0-alpha.1",
+    "version": "0.13.0-alpha.1",
     "dataSchemaVersion": 4,
     "hostVersions": ["0.2.2-rc.5"],
     "surfaces": ["web", "px-desktop"]
   },
   "desktop": {
-    "version": "0.12.0-alpha.1",
-    "packVersion": "0.12.0-alpha.1",
+    "version": "0.13.0-alpha.1",
+    "packVersion": "0.13.0-alpha.1",
     "hostVersion": "0.2.2-rc.5",
     "architecture": "official-derived"
   }

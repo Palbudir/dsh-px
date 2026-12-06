@@ -26,7 +26,7 @@ flowchart TD
 
     subgraph L4["第 4 层：具身环境操作与隔离层"]
         COMP["dsh-px-computer（默认关闭 · 权限审批 · 快照代次 · 前景租约 · EnvironmentProvider）"]
-        ENV["执行驱动：HostWindows（CUA + C#）· Playwright MCP · 预留 vm-guest"]
+        ENV["执行驱动：HostWindows（CUA + C#）· Playwright MCP · RoleVm（WSL2 隔离 vm-guest）"]
     end
 
     subgraph L5["第 5 层：基础底座、共享契约与宿主覆盖层"]
@@ -75,4 +75,4 @@ flowchart TD
 
 - **四类交互受众**：`本机私密会话`（完整用户权限）、`外部公开群聊`（使用受限公共预设 `px-channel-public`，禁止越权读写本机私有资料）、`明确授权成员`（可触发原群任务与私聊审批/提问回传）、`受控角色信箱`（仅允许显式授权的角色关系间有界交流，隔离双方私有会话与记忆）。
 - **电脑操作独立开关**：`dsh-px-computer` 默认按会话关闭桌面与浏览器控制；外部渠道消息绝不会自动打开电脑或浏览器权限；终端、凭据与系统安全窗口始终禁止操作。
-- **环境抽象预留**：[environment-provider.ts](../../packages/dsh-px-computer/src/environment-provider.ts) 将执行环境抽象为 `DesktopEnvironmentProvider`，当前内置 `HostWindowsEnvironmentProvider`（`host-windows`），为后续接入独立虚拟机客户机（`vm-guest`，不争抢宿主机键鼠焦点）预留标准契约。
+- **环境抽象与角色专属虚拟空间**：[environment-provider.ts](../../packages/dsh-px-computer/src/environment-provider.ts) 将执行环境抽象为 `DesktopEnvironmentProvider`，现已同时注册 `HostWindowsEnvironmentProvider`（`host-windows`）与基于 WSL2 隔离的 `RoleVmEnvironmentProvider`（`vm-guest`，强制关闭宿主机盘符自动挂载与 `.exe` 互操作，不争抢宿主机键鼠焦点），并通过 [role-vm-contract.ts](../../packages/shared/role-vm-contract.ts) 接入 `dsh-px-channels` 的 `vm-space` 渠道收件箱与 `dsh-px-memory` 环境自我认知。

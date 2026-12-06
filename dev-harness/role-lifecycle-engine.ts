@@ -155,19 +155,51 @@ export async function runRoleLifecycleEngine(workRoot: string): Promise<EngineRe
             String((await rig.executeTool('role_memory', { action: 'read' }, agentA2)).result)
           ) as { revision: number; memories: Array<{ id: string; text: string }> }
 
-          const forgetRes = await rig.executeTool(
+          // First verify saving an overlapping rule surfaces potentialConflicts hint.
+          const overlapSave = await rig.executeTool(
             'role_memory',
-            { action: 'forget', revision: readBefore.revision, id: oldHabitId },
+            {
+              action: 'save',
+              revision: readBefore.revision,
+              scope: 'role',
+              text: '汇报习惯：先给结论再列证据并附带状态摘要',
+              evidence: [{ sessionId: agentA2.id, seq: turn.seq }]
+            },
             agentA2
           )
-          assert.equal(forgetRes.blocked, false)
-          const afterForget = JSON.parse(String(forgetRes.result)) as { revision: number }
+          assert.equal(overlapSave.blocked, false)
+          const overlapPayload = JSON.parse(String(overlapSave.result)) as {
+            revision: number
+            potentialConflicts?: Array<{ id: string }>
+          }
+          assert.ok(
+            overlapPayload.potentialConflicts?.some((c) => c.id === oldHabitId),
+            `Expected overlap conflict referencing ${oldHabitId}, got ${JSON.stringify(overlapPayload)}`
+          )
+
+          // Forget the duplicate probe and use single-step atomic replacesId to supersede oldHabitId!
+          const readMid = JSON.parse(
+            String((await rig.executeTool('role_memory', { action: 'read' }, agentA2)).result)
+          ) as { revision: number; memories: Array<{ id: string; text: string }> }
+          const dup = readMid.memories.find((m) => m.text.includes('并附带状态摘要'))!
+          const forgetDup = JSON.parse(
+            String(
+              (
+                await rig.executeTool(
+                  'role_memory',
+                  { action: 'forget', revision: readMid.revision, id: dup.id },
+                  agentA2
+                )
+              ).result
+            )
+          ) as { revision: number }
 
           const saveNew = await rig.executeTool(
             'role_memory',
             {
               action: 'save',
-              revision: afterForget.revision,
+              revision: forgetDup.revision,
+              replacesId: oldHabitId,
               scope: 'role',
               text: `使用结构化核对表汇报结论（保留私有金丝雀 ${CANARY_TOKEN}）`,
               evidence: [{ sessionId: agentA2.id, seq: turn.seq }]
@@ -175,6 +207,8 @@ export async function runRoleLifecycleEngine(workRoot: string): Promise<EngineRe
             agentA2
           )
           assert.equal(saveNew.blocked, false)
+          const saveNewPayload = JSON.parse(String(saveNew.result)) as { supersededId?: string }
+          assert.equal(saveNewPayload.supersededId, oldHabitId)
 
           // Verify next turn / fresh session sees new rule and excludes forgotten rule.
           const agentA2Next = rig.createSession('sess-life-a2-next')

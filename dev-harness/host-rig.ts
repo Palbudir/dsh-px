@@ -466,7 +466,9 @@ export class DevHostRig {
     this.services.set('workspaceRegistry', { list: () => [] })
   }
 
-  async mountCorePlugins(options: { includePublicChannel?: boolean } = {}): Promise<void> {
+  async mountCorePlugins(
+    options: { includePublicChannel?: boolean; includeComputer?: boolean } = {}
+  ): Promise<void> {
     const [memoryPlugin, workspacePlugin, taskflowPlugin, channelsPlugin] = await Promise.all([
       loadBuiltPlugin('dsh-px-memory'),
       loadBuiltPlugin('dsh-px-workspace'),
@@ -476,6 +478,10 @@ export class DevHostRig {
     await memoryPlugin.apply(this.ctx)
     await workspacePlugin.apply(this.ctx)
     await taskflowPlugin.apply(this.ctx)
+    if (options.includeComputer) {
+      const computerPlugin = await loadBuiltPlugin('dsh-px-computer')
+      await computerPlugin.apply(this.ctx)
+    }
     await channelsPlugin.apply(this.ctx, {})
     if (options.includePublicChannel) {
       await channelsPlugin.apply(this.ctx, { publicChannel: true })

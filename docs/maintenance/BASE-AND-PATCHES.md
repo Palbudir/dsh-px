@@ -9,7 +9,7 @@
 | **上游仓库与版本**      | `deepseek-ai/deepseek-harness` `0.2.2-rc.5`                               | [native-desktop.json](../../config/native-desktop.json) · [native-pack.json](../../config/native-pack.json)  |
 | **精确上游提交**        | `9c2670d3bce5275e0d1610272958121af87787bb`                                | [native-desktop.json](../../config/native-desktop.json) · [release.yml](../../.github/workflows/release.yml) |
 | **插件内核与前端**      | `@deepseek-ai/cordis` `4.1.0` · `react` `18.3.1` · Electron `^44.7.0`     | [native-pack.json](../../config/native-pack.json)                                                            |
-| **兼容协议代际**        | `protocolGeneration: 12`（Pack `dataSchemaVersion: 4`）                   | [products.json](../../config/products.json)                                                                  |
+| **兼容协议代际**        | `protocolGeneration: 13`（Pack `dataSchemaVersion: 4`）                   | [products.json](../../config/products.json)                                                                  |
 | **内置 pnpm 入口**      | `runtime/primary-runtime/dependencies/pnpm/bin/pnpm.mjs`                  | [native-desktop-runtime.ts](../../src/shared/native-desktop-runtime.ts)                                      |
 | **运行时 Zod 安全基线** | `>= 4.6.6`（`0.2.2-rc.5` 已原生内置 `4.6.6`，覆盖 `GHSA-mrhx-c7xc-m3w5`） | [native-runtime-dependencies.mjs](../../scripts/native-runtime-dependencies.mjs)                             |
 

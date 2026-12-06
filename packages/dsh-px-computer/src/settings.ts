@@ -16,6 +16,8 @@ export interface ComputerSettings {
   desktopForeground?: boolean
   /** Opt in to application-local input bridges; ordinary windows are never converted. */
   independentInstances?: boolean
+  /** Opt in to per-role isolated WSL2 virtual spaces (`role_vm` tool). */
+  roleVm?: boolean
   browser: 'off' | BrowserMode
   headless: boolean
   alwaysAllowApps: AllowedApp[]
@@ -52,6 +54,7 @@ function valid(value: any): value is ComputerSettings {
     typeof value.desktop === 'boolean' &&
     (value.desktopForeground === undefined || typeof value.desktopForeground === 'boolean') &&
     (value.independentInstances === undefined || typeof value.independentInstances === 'boolean') &&
+    (value.roleVm === undefined || typeof value.roleVm === 'boolean') &&
     (value.browser === 'off' || BROWSER_MODES.includes(value.browser)) &&
     typeof value.headless === 'boolean' &&
     Array.isArray(value.alwaysAllowApps) &&

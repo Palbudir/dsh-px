@@ -23,6 +23,8 @@ export interface MemoryEntry {
   previous?: { entryRevision: number; updatedAt: string; provenance?: MemoryProvenance }
   /** Earliest retained source anchor; later manual edits must not erase the original event links. */
   origin?: { entryRevision: number; updatedAt: string; provenance?: MemoryProvenance }
+  /** Retained lineage when created via single-step atomic `replacesId` superseding. */
+  supersedes?: { id: string; entryRevision: number; updatedAt: string; provenance?: MemoryProvenance }
   /** Read projection only; never trusted from action payloads. */
   feedback?: { confirmed: boolean; disputed: boolean; strength: number; count: number; entries?: unknown[] }
   current?: boolean
@@ -155,7 +157,8 @@ export function buildMemoryEntry(
   old: MemoryEntry | undefined,
   content: string,
   project: string | null,
-  provenance?: MemoryProvenance
+  provenance?: MemoryProvenance,
+  superseded?: MemoryEntry
 ): MemoryEntry {
   return {
     id: old?.id ?? randomUUID(),
@@ -178,9 +181,19 @@ export function buildMemoryEntry(
                 updatedAt: old.updatedAt,
                 ...(old.provenance ? { provenance: old.provenance } : {})
               }
-          )
+          ),
+          ...(old.supersedes ? { supersedes: structuredClone(old.supersedes) } : {})
         }
-      : {})
+      : superseded
+        ? {
+            supersedes: {
+              id: superseded.id,
+              entryRevision: superseded.entryRevision ?? 1,
+              updatedAt: superseded.updatedAt,
+              ...(superseded.provenance ? { provenance: structuredClone(superseded.provenance) } : {})
+            }
+          }
+        : {})
   }
 }
 

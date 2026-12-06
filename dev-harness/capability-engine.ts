@@ -376,6 +376,100 @@ export async function runCapabilityEngine(workRoot: string): Promise<EngineRepor
           rmSync(rigHome, { recursive: true, force: false })
         }
       }
+    ),
+
+    await runCheck(
+      'capabilities',
+      'capabilities/role-vm-and-vm-space-channel',
+      'Role VM service, role_vm tool boundary, and px-vm-channel ChannelInbox round-trip cleanly with zero leaked handles',
+      async () => {
+        const rigHome = join(workRoot, 'cap-vm-space')
+        const rig = new DevHostRig(rigHome)
+        try {
+          await rig.mountCorePlugins({ includeComputer: true })
+          const privAgent = rig.createSession('sess-vm-priv-01')
+          const compInit = await rig.request('GET', `/dsh-px-computer?sessionId=${privAgent.id}`)
+          assert.equal(compInit.status, 200)
+          const compView = compInit.json as {
+            settings: { revision: number }
+            environments: Array<{ id: string; capabilities: { kind: string; sharesHostFocus: boolean } }>
+          }
+          assert.ok(
+            compView.environments.some(
+              (e) => e.id === 'vm-guest' && e.capabilities.sharesHostFocus === false
+            ),
+            'DesktopEnvironmentRegistry must expose vm-guest provider'
+          )
+
+          const enableRes = await rig.request('POST', `/dsh-px-computer?sessionId=${privAgent.id}`, {
+            action: 'settings',
+            revision: compView.settings.revision,
+            roleVm: true
+          })
+          assert.equal(enableRes.status, 200)
+
+          rig.startTurn(privAgent, '检查专属虚拟空间状态')
+          const statusRes = await rig.executeTool('role_vm', { action: 'status' }, privAgent)
+          assert.equal(statusRes.blocked, false)
+          const parsedStatus = JSON.parse(String(statusRes.result)) as { vm: { state: string } }
+          assert.equal(parsedStatus.vm.state, 'unprovisioned')
+
+          const roleId = 'default'
+          const dropRes = await rig.request('POST', '/dsh-px-vm-space', {
+            type: 'drop-note',
+            roleId,
+            fileName: 'handoff-note.txt',
+            text: '请处理这份隔离任务资料'
+          })
+          assert.equal(dropRes.status, 200)
+          const vmSpaceView = dropRes.json as {
+            pendingInboxCount: number
+            events: Array<{ kind: string; fileName?: string }>
+          }
+          assert.ok(vmSpaceView.pendingInboxCount >= 1)
+          assert.ok(
+            vmSpaceView.events.some((e) => e.kind === 'dropzone-arrival' && e.fileName === 'handoff-note.txt')
+          )
+
+          const badRoleRes = await rig.request('POST', '/dsh-px-vm-space', {
+            type: 'drop-note',
+            roleId: 'nonexistent-role-id',
+            text: '不应写入'
+          })
+          assert.equal(badRoleRes.status, 404)
+          const emptyNoteRes = await rig.request('POST', '/dsh-px-vm-space', {
+            type: 'drop-note',
+            roleId,
+            text: '   '
+          })
+          assert.equal(emptyNoteRes.status, 400)
+
+          const channelsSvc = rig.getService<ChannelsMemoryApi>('pxMemoryChannels')!
+          channelsSvc.bind('sess-vm-pub-01', roleId, {
+            provider: 'feishu',
+            access: 'public',
+            accountId: 'acc-vm-1',
+            conversationId: 'chat-vm-1',
+            publicInstructions: '公开群聊'
+          })
+          const pubAgent = rig.createSession('sess-vm-pub-01')
+          const pubDenied = rig.checkToolGuards('role_vm', { action: 'status' }, pubAgent)
+          assert.ok(pubDenied, 'Public channel must block role_vm tool')
+
+          return {
+            metrics: {
+              vmGuestRegistered: true,
+              vmSpacePendingEvents: vmSpaceView.pendingInboxCount,
+              publicRoleVmBlocked: Boolean(pubDenied)
+            },
+            details:
+              'Verified vm-guest provider, role_vm tool boundary, /dsh-px-vm-space ChannelInbox, and clean handle release'
+          }
+        } finally {
+          await rig.dispose()
+          rmSync(rigHome, { recursive: true, force: false })
+        }
+      }
     )
   ]
 
