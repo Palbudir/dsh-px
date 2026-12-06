@@ -30,7 +30,8 @@ export class AnswerRefusal extends ComputerUseRefusal {}
 export const CLOSED_MESSAGE: Record<Capability, string> = {
   desktop: '桌面应用操作已在「电脑操作」面板关闭，本次调用已中止。',
   browser: '浏览器操作已在「电脑操作」面板关闭，本次调用已中止。',
-  confirm: '电脑操作已在「电脑操作」面板关闭，本次调用已中止。'
+  confirm: '电脑操作已在「电脑操作」面板关闭，本次调用已中止。',
+  vm: '角色专属虚拟空间已在「电脑操作」面板关闭，本次调用已中止。'
 }
 
 export interface ComputerToolDefinition {
@@ -105,7 +106,7 @@ export interface ComputerHostContext {
   }
   logger?: { warn?: (...args: unknown[]) => void }
   inject: (services: string[], callback: (host: ComputerInjectedHost) => unknown) => unknown
-  on: (event: string, listener: (...args: unknown[]) => unknown) => unknown
+  on: (event: string, listener: (...args: unknown[]) => unknown, options?: { prepend?: boolean }) => unknown
   effect: (register: () => () => unknown, label: string) => unknown
 }
 
@@ -279,6 +280,9 @@ export function bindSettingsLifecycle(deps: {
     }
     if (before.desktop && !current.desktop) {
       states.revokeAll((key) => !key.startsWith('site|'))
+    }
+    if (before.roleVm && !current.roleVm) {
+      states.stop('vm', new ComputerUseRefusal(CLOSED_MESSAGE.vm))
     }
     if (!enabled(current)) {
       states.stop('confirm', new ComputerUseRefusal(CLOSED_MESSAGE.confirm))

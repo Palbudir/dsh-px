@@ -8,6 +8,7 @@ import {
   type HostToolsService
 } from '../../../shared/host-contracts'
 import {
+  isInternalSession,
   MemoryError,
   memoryContext,
   projectKey,
@@ -67,12 +68,27 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
     const binding = store.read().bindings[agent.session.id]
     const handoff = binding?.handoff
     let vmLine = ''
-    if (!publicSession(binding) && !binding?.purpose) {
+    if (
+      binding &&
+      !binding.pending &&
+      !binding.purpose &&
+      !publicSession(binding) &&
+      !isInternalSession(agent.session.id) &&
+      binding.channel?.provider !== 'role-mail' &&
+      !binding.channel?.task
+    ) {
       const vmService = getHostService<PxRoleVmService>(ctx, 'pxRoleVm')
       try {
         const vm = vmService?.inspect(role.id)
         if (vm && vm.state !== 'unprovisioned') {
-          vmLine = `\n当前角色专属虚拟空间（${vm.distroName}）状态：${vm.state}${vm.state === 'taken-over' ? '（用户正在人工接管，请等待交还后再通过 role_vm 操作）' : '（可通过 role_vm 在隔离环境中执行命令与交换区读写，不占用宿主机前台焦点）'}。`
+          const toolEnabled = vmService?.isToolEnabled?.() === true
+          const detail =
+            vm.state === 'taken-over'
+              ? '（用户正在人工接管，请等待交还后再操作）'
+              : toolEnabled
+                ? '（可通过 role_vm 在隔离环境中执行命令与交换区读写，不占用宿主机前台焦点）'
+                : '（当前尚未在电脑操作面板开启 role_vm 工具访问）'
+          vmLine = `\n当前角色专属虚拟空间（${vm.distroName}）状态：${vm.state}${detail}。`
         }
       } catch {
         /* optional VM environment status */
@@ -281,19 +297,30 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
           throw new MemoryError('操作无效')
         }
         const roleRecord = state.roles.find((v) => v.id === role.id)
-        const entry = roleRecord?.memories.find((m) => m.id === args.id)
-        if (args.id && (!entry || (entry.project !== null && entry.project !== project))) {
-          throw new MemoryError('该条目不属于当前可见记忆')
+        const activeMemories = selectedMemories(
+          hot.project(store.role(state, agent.session.id), 'model', true),
+          project
+        )
+        if (args.id !== undefined) {
+          const targetId = validId(args.id)
+          const entry = roleRecord?.memories.find((m) => m.id === targetId)
+          if (!entry || (entry.project !== null && entry.project !== project)) {
+            throw new MemoryError('该条目不属于当前可见记忆')
+          }
         }
-        const replaced = args.replacesId
-          ? roleRecord?.memories.find((m) => m.id === args.replacesId)
-          : undefined
-        if (args.replacesId && (!replaced || (replaced.project !== null && replaced.project !== project))) {
-          throw new MemoryError('待替换的旧条目不属于当前可见记忆')
+        if (args.replacesId !== undefined) {
+          const replaceId = validId(args.replacesId)
+          const activeTarget = activeMemories.find((m) => m.id === replaceId)
+          if (!activeTarget) {
+            throw new MemoryError('待替换的旧条目不存在、已退役或不属于当前可见记忆')
+          }
         }
         const potentialConflicts =
-          args.action === 'save' && !args.id && !args.replacesId && typeof args.text === 'string'
-            ? findOverlappingMemories(roleRecord?.memories ?? [], args.text, project)
+          args.action === 'save' &&
+          args.id === undefined &&
+          args.replacesId === undefined &&
+          typeof args.text === 'string'
+            ? findOverlappingMemories(activeMemories, args.text, project)
             : []
         const next =
           args.action === 'save'
@@ -309,7 +336,7 @@ export function registerMemoryContextAndTools(deps: MemoryToolsDeps): void {
           saved: true,
           revision: next.revision,
           applies: 'next-turn',
-          ...(args.replacesId ? { supersededId: args.replacesId } : {}),
+          ...(args.replacesId !== undefined ? { supersededId: args.replacesId } : {}),
           ...(potentialConflicts.length
             ? {
                 potentialConflicts,

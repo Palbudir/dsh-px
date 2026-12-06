@@ -46,7 +46,7 @@ export interface ActivityEntry {
 const LOG_LIMIT = 200
 
 /** The setting a tool call depends on; turning that setting off or changing it stops the call. */
-export type Capability = 'desktop' | 'browser' | 'confirm'
+export type Capability = 'desktop' | 'browser' | 'confirm' | 'vm'
 
 export class SessionStates {
   private readonly grants = new Map<string, Map<string, string>>()

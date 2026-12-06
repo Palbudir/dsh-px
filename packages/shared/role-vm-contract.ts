@@ -53,6 +53,7 @@ export interface VmSpaceEvent {
 
 export interface PxRoleVmService {
   readonly version: 1
+  isToolEnabled(): boolean
   hostStatus(): Promise<RoleVmHostStatus>
   list(): RoleVmSummary[]
   inspect(roleId: string): RoleVmSummary
@@ -79,11 +80,17 @@ export interface PxRoleVmService {
 }
 
 const SAFE_DROPZONE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
+const WINDOWS_RESERVED_NAME = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i
+
+export function isValidDropzoneBox(box: unknown): box is 'inbox' | 'outbox' {
+  return box === 'inbox' || box === 'outbox'
+}
 
 export function isValidDropzoneFileName(name: string): boolean {
   return (
     typeof name === 'string' &&
     SAFE_DROPZONE_NAME.test(name) &&
+    !WINDOWS_RESERVED_NAME.test(name) &&
     !name.includes('..') &&
     !name.includes('/') &&
     !name.includes('\\')

@@ -26,7 +26,11 @@ import {
 import { DESKTOP_TOOLS } from './desktop'
 import { DriverProcess } from './driver-process'
 import { DesktopEnvironmentRegistry, HostWindowsEnvironmentProvider } from './environment-provider'
-import { RoleVmEnvironmentProvider, createRoleVmTool } from './vm-environment-provider'
+import {
+  RoleVmEnvironmentProvider,
+  createRoleVmTool,
+  resolvePrivateRoleSessionId
+} from './vm-environment-provider'
 import { RoleVmManager } from './vm-wsl-manager'
 import { InputInstances, INSTANCE_TOOLS } from './instances'
 import { BrowserResourceWaits, ForegroundResourceWaits } from './resource-wait'
@@ -87,11 +91,14 @@ export function apply(ctx: ComputerHostContext): void {
   })
   const environments = new DesktopEnvironmentRegistry(hostProvider)
   const roleVmManager = new RoleVmManager(join(storage, 'vms'))
+  roleVmManager.setToolEnabled(settings.read().roleVm === true)
   const vmProvider = new RoleVmEnvironmentProvider(roleVmManager)
   environments.register(vmProvider)
   ctx.effect(() => {
+    const offVmSync = settings.subscribe((current) => roleVmManager.setToolEnabled(current.roleVm === true))
     const off = ctx.provide?.('pxRoleVm', roleVmManager)
     return () => {
+      offVmSync()
       if (typeof off === 'function') {
         off()
       }
@@ -137,7 +144,9 @@ export function apply(ctx: ComputerHostContext): void {
       ? windows && current.desktop
       : capability === 'browser'
         ? windows && current.browser !== 'off'
-        : enabled(current)
+        : capability === 'vm'
+          ? current.roleVm === true
+          : enabled(current)
 
   const { askOrRefuse, tool } = createToolRuntime({
     pluginName: name,
@@ -197,7 +206,7 @@ export function apply(ctx: ComputerHostContext): void {
         registered.push(host.tools!.register(browserResourceTool))
       }
       if (current.roleVm === true) {
-        registered.push(host.tools!.register(createRoleVmTool(ctx, roleVmManager)))
+        registered.push(host.tools!.register(createRoleVmTool(ctx, roleVmManager, { settings, states })))
       }
       if (enabled(current)) {
         registered.push(host.tools!.register(confirmTool))
@@ -216,6 +225,30 @@ export function apply(ctx: ComputerHostContext): void {
       'computer: tools'
     )
   })
+
+  ctx.effect(() => {
+    const off = ctx.on(
+      'system-prompt/assemble',
+      async (...args: unknown[]) => {
+        const context = args[1] as { agent?: { session?: { id?: string } } } | undefined
+        const next = args[2] as () => Promise<{ tools?: Array<{ name: string }> }>
+        const assembled = await next()
+        if (!assembled?.tools?.some((t) => t.name === 'role_vm')) {
+          return assembled
+        }
+        const sessionId = context?.agent?.session?.id
+        return resolvePrivateRoleSessionId(ctx, sessionId)
+          ? assembled
+          : { ...assembled, tools: assembled.tools.filter((t) => t.name !== 'role_vm') }
+      },
+      { prepend: true }
+    )
+    return () => {
+      if (typeof off === 'function') {
+        off()
+      }
+    }
+  }, 'computer: role_vm visibility')
 
   ctx.inject(['systemPrompt'], (host) =>
     host.effect(

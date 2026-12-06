@@ -22,7 +22,7 @@ export function ComputerVmSection({
   vmHost?: RoleVmHostStatus
   roleVm?: RoleVmSummary
   busy: boolean
-  onAct: (action: Record<string, unknown>) => Promise<void>
+  onAct: (action: Record<string, unknown>) => Promise<boolean | void>
 }): unknown {
   const [rootfsPath, setRootfsPath] = useState('')
   const [returnNote, setReturnNote] = useState('')
@@ -73,7 +73,7 @@ export function ComputerVmSection({
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
               <button
                 type="button"
-                disabled={busy || roleVm.state === 'running'}
+                disabled={busy || roleVm.state === 'running' || roleVm.state === 'taken-over'}
                 onClick={() => void onAct({ action: 'vm-start' })}
                 style={controlStyle}
               >
@@ -100,9 +100,11 @@ export function ComputerVmSection({
                     type="button"
                     disabled={busy}
                     onClick={() =>
-                      void onAct({ action: 'vm-return', note: returnNote.trim() || undefined }).then(() =>
-                        setReturnNote('')
-                      )
+                      void onAct({ action: 'vm-return', note: returnNote.trim() || undefined }).then((ok) => {
+                        if (ok !== false) {
+                          setReturnNote('')
+                        }
+                      })
                     }
                     style={controlStyle}
                   >

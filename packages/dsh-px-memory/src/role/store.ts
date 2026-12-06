@@ -361,34 +361,33 @@ export class MemoryStore {
           if (payload.scope === 'project' && !project) {
             throw new MemoryError('当前会话没有项目目录')
           }
-          if (payload.id && payload.replacesId) {
+          if (payload.id !== undefined && payload.replacesId !== undefined) {
             throw new MemoryError('编辑现有条目与原子替换旧条目不能同时指定')
           }
-          const old = payload.id ? p.memories.find((m) => m.id === validId(payload.id)) : undefined
-          if (payload.id && !old) {
+          const targetId = payload.id !== undefined ? validId(payload.id) : undefined
+          const old = targetId !== undefined ? p.memories.find((m) => m.id === targetId) : undefined
+          if (targetId !== undefined && !old) {
             throw new MemoryError('记忆已移除，请刷新', 409)
           }
           if (old?.project && old.project !== project) {
             throw new MemoryError('记忆不属于当前目录')
           }
-          const replacedIndex = payload.replacesId
-            ? p.memories.findIndex((m) => m.id === validId(payload.replacesId))
-            : -1
-          if (payload.replacesId && replacedIndex < 0) {
+          const replaceTargetId = payload.replacesId !== undefined ? validId(payload.replacesId) : undefined
+          const replacedIndex =
+            replaceTargetId !== undefined ? p.memories.findIndex((m) => m.id === replaceTargetId) : -1
+          if (replaceTargetId !== undefined && replacedIndex < 0) {
             throw new MemoryError('待替换的旧记忆已移除，请刷新', 409)
           }
-          if (
-            replacedIndex >= 0 &&
-            p.memories[replacedIndex].project &&
-            p.memories[replacedIndex].project !== project
-          ) {
+          const replacedEntry = replacedIndex >= 0 ? p.memories[replacedIndex] : undefined
+          if (replacedEntry?.project && replacedEntry.project !== project) {
             throw new MemoryError('待替换的旧记忆不属于当前目录')
           }
           const entry = buildMemoryEntry(
             old,
             content,
             payload.scope === 'project' ? project : null,
-            provenance
+            provenance,
+            replacedEntry
           )
           if (old) {
             p.memories[p.memories.indexOf(old)] = entry

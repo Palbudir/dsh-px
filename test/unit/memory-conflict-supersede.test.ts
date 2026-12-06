@@ -35,9 +35,14 @@ test('findOverlappingMemories detects topic-overlapping rules while isolating pr
 
   const crossProject = findOverlappingMemories(existing, '集成测试产物写入 build-test 隔离目录', 'c:/proj-b')
   assert.equal(crossProject.length, 0)
+
+  // Edge inputs must not throw or match falsely.
+  assert.deepEqual(findOverlappingMemories(existing, '', null), [])
+  assert.deepEqual(findOverlappingMemories(existing, '好', null), [])
+  assert.equal(findOverlappingMemories(existing, 'build-test 隔离目录测试产物', 'c:/proj-a').length, 1)
 })
 
-test('MemoryStore save with replacesId atomically retires old entry in one revision', () => {
+test('MemoryStore save with replacesId atomically retires old entry and persists supersedes lineage', () => {
   const dir = join(tmpdir(), `dsh-px-mem-supersede-${randomUUID()}`)
   const file = join(dir, 'memory.json')
   try {
@@ -52,6 +57,7 @@ test('MemoryStore save with replacesId atomically retires old entry in one revis
     const oldEntry = s1.roles[0].memories[0]
     assert.ok(oldEntry)
 
+    // Combining id + replacesId must fail.
     assert.throws(
       () =>
         store.action(
@@ -63,16 +69,70 @@ test('MemoryStore save with replacesId atomically retires old entry in one revis
       /不能同时指定/
     )
 
-    const s2 = store.action(
+    // Empty replacesId must fail validation instead of being silently ignored.
+    assert.throws(
+      () =>
+        store.action(
+          s1.revision,
+          { type: 'save', scope: 'role', replacesId: '', text: '空替换标识' },
+          'sess-sup-1',
+          null
+        ),
+      /标识无效/
+    )
+
+    // Stale revision must fail with 409 without corrupting state.
+    assert.throws(
+      () =>
+        store.action(
+          s1.revision - 1,
+          { type: 'save', scope: 'role', replacesId: oldEntry.id, text: '过期版本' },
+          'sess-sup-1',
+          null
+        ),
+      /变化|刷新/
+    )
+
+    // Project-scoped entry cannot be superseded from another project.
+    const sProj = store.action(
       s1.revision,
+      { type: 'save', scope: 'project', text: '仅项目 A 可见约定' },
+      'sess-sup-1',
+      'c:/proj-a'
+    )
+    const projEntry = sProj.roles[0].memories.find((m) => m.project === 'c:/proj-a')!
+    assert.throws(
+      () =>
+        store.action(
+          sProj.revision,
+          { type: 'save', scope: 'role', replacesId: projEntry.id, text: '越界替换' },
+          'sess-sup-1',
+          'c:/proj-b'
+        ),
+      /不属于当前目录/
+    )
+
+    const s2 = store.action(
+      sProj.revision,
       { type: 'save', scope: 'role', replacesId: oldEntry.id, text: '汇报风格：改用核对表加结论' },
       'sess-sup-1',
       null
     )
-    assert.equal(s2.revision, s1.revision + 1)
-    assert.equal(s2.roles[0].memories.length, 1)
-    assert.equal(s2.roles[0].memories[0].text, '汇报风格：改用核对表加结论')
-    assert.notEqual(s2.roles[0].memories[0].id, oldEntry.id)
+    assert.equal(s2.revision, sProj.revision + 1)
+    const replacement = s2.roles[0].memories.find((m) => m.text === '汇报风格：改用核对表加结论')!
+    assert.ok(replacement)
+    assert.notEqual(replacement.id, oldEntry.id)
+    assert.equal(replacement.supersedes?.id, oldEntry.id)
+    assert.equal(replacement.supersedes?.entryRevision, oldEntry.entryRevision ?? 1)
+    assert.equal(
+      s2.roles[0].memories.some((m) => m.id === oldEntry.id),
+      false
+    )
+
+    // Persisted supersedes lineage must survive fresh store reload & validation.
+    const reloaded = new MemoryStore(file).read()
+    const persisted = reloaded.roles[0].memories.find((m) => m.id === replacement.id)!
+    assert.equal(persisted.supersedes?.id, oldEntry.id)
   } finally {
     rmSync(dir, { recursive: true, force: false })
   }

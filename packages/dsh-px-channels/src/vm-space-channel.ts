@@ -110,32 +110,45 @@ export function registerVmSpaceChannel(ctx: {
                 return
               }
               try {
+                const roles = host.pxMemoryChannels.roles()
                 if (req.method === 'POST') {
                   if (req.headers['x-dsh-px-request'] !== '1') {
                     throw new ChannelError('请从虚拟空间面板提交操作', 403)
                   }
                   const body = (await readJsonBody(req as never, 128000)) as Record<string, unknown>
                   const roleId = typeof body.roleId === 'string' ? body.roleId : ''
+                  if (!roles.some((role) => role.id === roleId)) {
+                    throw new ChannelError('角色不存在或不可用', 404)
+                  }
                   if (body.type === 'takeover') {
-                    host.pxRoleVm.requestTakeover(roleId, String(body.reason ?? '用户接管虚拟空间'))
+                    if (body.reason !== undefined && typeof body.reason !== 'string') {
+                      throw new ChannelError('接管说明必须是文本')
+                    }
+                    const reason =
+                      typeof body.reason === 'string' && body.reason.trim()
+                        ? body.reason.trim()
+                        : '用户接管虚拟空间'
+                    host.pxRoleVm.requestTakeover(roleId, reason)
                   } else if (body.type === 'return-control') {
                     host.pxRoleVm.returnControl(
                       roleId,
                       typeof body.note === 'string' && body.note.trim() ? body.note.trim() : undefined
                     )
                   } else if (body.type === 'drop-note') {
+                    if (typeof body.text !== 'string' || !body.text.trim()) {
+                      throw new ChannelError('投递便签内容不能为空')
+                    }
                     const fileName =
                       typeof body.fileName === 'string' && body.fileName.trim()
                         ? body.fileName.trim()
                         : `note-${Date.now()}.txt`
-                    host.pxRoleVm.dropFile(roleId, 'inbox', fileName, String(body.text ?? ''))
+                    host.pxRoleVm.dropFile(roleId, 'inbox', fileName, body.text)
                   } else {
                     throw new ChannelError('未知的虚拟空间渠道操作')
                   }
                 } else if (req.method !== 'GET') {
                   return send(res, 405, { error: '请使用 GET 或 POST' })
                 }
-                const roles = host.pxMemoryChannels.roles()
                 const vms = roles.map((role) => ({
                   roleId: role.id,
                   roleName: role.name,
@@ -146,7 +159,7 @@ export function registerVmSpaceChannel(ctx: {
                   host: await host.pxRoleVm.hostStatus(),
                   roles: vms,
                   events: [...recent].reverse(),
-                  pendingInboxCount: inbox.pending(50).length
+                  pendingInboxCount: inbox.counts().inputs.received
                 })
               } catch (error: unknown) {
                 send(res, error instanceof ChannelError ? error.status : 400, {

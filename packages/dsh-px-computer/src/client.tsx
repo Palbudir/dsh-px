@@ -64,7 +64,7 @@ function ComputerPanel({ sessionId, visible }: { sessionId: string; visible: boo
     }
   }, [url, visible])
 
-  const act = async (action: Record<string, unknown>): Promise<void> => {
+  const act = async (action: Record<string, unknown>): Promise<boolean> => {
     setBusy(true)
     setError('')
     try {
@@ -75,8 +75,10 @@ function ComputerPanel({ sessionId, visible }: { sessionId: string; visible: boo
           body: JSON.stringify({ ...action, revision: view?.settings.revision })
         })
       )
+      return true
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
+      return false
     } finally {
       setBusy(false)
     }

@@ -431,6 +431,19 @@ export async function runCapabilityEngine(workRoot: string): Promise<EngineRepor
             vmSpaceView.events.some((e) => e.kind === 'dropzone-arrival' && e.fileName === 'handoff-note.txt')
           )
 
+          const badRoleRes = await rig.request('POST', '/dsh-px-vm-space', {
+            type: 'drop-note',
+            roleId: 'nonexistent-role-id',
+            text: '不应写入'
+          })
+          assert.equal(badRoleRes.status, 404)
+          const emptyNoteRes = await rig.request('POST', '/dsh-px-vm-space', {
+            type: 'drop-note',
+            roleId,
+            text: '   '
+          })
+          assert.equal(emptyNoteRes.status, 400)
+
           const channelsSvc = rig.getService<ChannelsMemoryApi>('pxMemoryChannels')!
           channelsSvc.bind('sess-vm-pub-01', roleId, {
             provider: 'feishu',

@@ -48,7 +48,7 @@ export function VmSpacePanel(): unknown {
     void refresh()
   }, [])
 
-  async function act(body: Record<string, unknown>): Promise<void> {
+  async function act(body: Record<string, unknown>): Promise<boolean> {
     setBusy(true)
     setError('')
     try {
@@ -58,8 +58,10 @@ export function VmSpacePanel(): unknown {
         body: JSON.stringify(body)
       })
       setView(data)
+      return true
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err))
+      return false
     } finally {
       setBusy(false)
     }
@@ -119,9 +121,11 @@ export function VmSpacePanel(): unknown {
               type="button"
               disabled={busy || !(noteText[row.roleId] ?? '').trim()}
               onClick={() =>
-                void act({ type: 'drop-note', roleId: row.roleId, text: noteText[row.roleId] }).then(() =>
-                  setNoteText((prev) => ({ ...prev, [row.roleId]: '' }))
-                )
+                void act({ type: 'drop-note', roleId: row.roleId, text: noteText[row.roleId] }).then((ok) => {
+                  if (ok) {
+                    setNoteText((prev) => ({ ...prev, [row.roleId]: '' }))
+                  }
+                })
               }
               style={controlStyle}
             >

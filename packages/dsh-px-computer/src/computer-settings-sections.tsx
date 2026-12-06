@@ -74,7 +74,7 @@ export function ComputerSettingsCard({
 }: {
   view: View
   busy: boolean
-  onAct: (action: Record<string, unknown>) => Promise<void>
+  onAct: (action: Record<string, unknown>) => Promise<unknown>
 }): unknown {
   const s = view.settings
   return (
@@ -183,7 +183,7 @@ export function ComputerPermissionsSection({
 }: {
   view: View
   busy: boolean
-  onAct: (action: Record<string, unknown>) => Promise<void>
+  onAct: (action: Record<string, unknown>) => Promise<unknown>
 }): unknown {
   const s = view.settings
   const apps = view.session.observedApps ?? view.session.apps ?? []

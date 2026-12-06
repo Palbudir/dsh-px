@@ -162,6 +162,21 @@ export function validateMemoryState(s: MemoryState): void {
           validateMemoryProvenance(m.origin.provenance)
         }
       }
+      if (m.supersedes !== undefined) {
+        if (
+          !m.supersedes ||
+          typeof m.supersedes !== 'object' ||
+          validId(m.supersedes.id) === m.id ||
+          !Number.isSafeInteger(m.supersedes.entryRevision) ||
+          m.supersedes.entryRevision < 1 ||
+          !Number.isFinite(Date.parse(m.supersedes.updatedAt))
+        ) {
+          throw new MemoryError('记忆替换链路无效', 503)
+        }
+        if (m.supersedes.provenance) {
+          validateMemoryProvenance(m.supersedes.provenance)
+        }
+      }
       entries.add(m.id)
     }
     if (p.memories.reduce((n, m) => n + m.text.length, 0) > 8000) {

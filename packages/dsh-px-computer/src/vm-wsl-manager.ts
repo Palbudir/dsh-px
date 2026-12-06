@@ -16,7 +16,8 @@ import type {
 import { ComputerUseRefusal } from './runtime'
 import {
   defaultWslRunner,
-  ISOLATED_WSL_CONF,
+  enforceWslIsolationConfig,
+  fallbackWslHostStatus,
   listDropzoneFiles,
   MAX_EXEC_OUTPUT_BYTES,
   MAX_EXEC_TIMEOUT_MS,
@@ -55,6 +56,15 @@ export class RoleVmManager implements PxRoleVmService {
   private readonly records = new Map<string, PersistedVmRecord>()
   private hostStatusCache?: { value: RoleVmHostStatus; at: number }
   private hostStatusPending?: Promise<RoleVmHostStatus>
+  private toolEnabled = false
+
+  setToolEnabled(enabled: boolean): void {
+    this.toolEnabled = enabled
+  }
+
+  isToolEnabled(): boolean {
+    return this.toolEnabled
+  }
 
   constructor(
     private readonly rootDir: string,
@@ -159,21 +169,7 @@ export class RoleVmManager implements PxRoleVmService {
   }
 
   cachedHostStatus(): RoleVmHostStatus {
-    if (this.hostStatusCache) {
-      return this.hostStatusCache.value
-    }
-    if (this.platform !== 'win32') {
-      return {
-        platformSupported: false,
-        wslInstalled: false,
-        detail: '角色专属虚拟空间（WSL2）仅支持 Windows 宿主'
-      }
-    }
-    return {
-      platformSupported: true,
-      wslInstalled: false,
-      detail: '尚未完成 WSL2 宿主检测'
-    }
+    return this.hostStatusCache?.value ?? fallbackWslHostStatus(this.platform)
   }
 
   async hostStatus(force = false): Promise<RoleVmHostStatus> {
@@ -203,18 +199,8 @@ export class RoleVmManager implements PxRoleVmService {
     return this.toSummary(roleId)
   }
 
-  private async enforceIsolationConfig(distroName: string): Promise<void> {
-    const res = await this.runner(
-      ['-d', distroName, '-u', 'root', '--', 'sh', '-lc', 'cat > /etc/wsl.conf'],
-      {
-        input: Buffer.from(ISOLATED_WSL_CONF, 'utf8'),
-        timeoutMs: 15_000
-      }
-    )
-    if (res.code !== 0) {
-      throw new Error(`写入虚拟空间隔离配置失败：${res.stderr.trim() || res.stdout.trim()}`)
-    }
-    await this.runner(['--terminate', distroName], { timeoutMs: 15_000 })
+  private enforceIsolationConfig(distroName: string): Promise<void> {
+    return enforceWslIsolationConfig(this.runner, distroName)
   }
 
   async provision(roleId: string, rootfsArchivePath: string): Promise<RoleVmSummary> {
@@ -232,12 +218,19 @@ export class RoleVmManager implements PxRoleVmService {
     const distroName = roleVmDistroName(valid)
     const imported = await this.runner(
       ['--import', distroName, vhdxDir, rootfsArchivePath, '--version', '2'],
-      { timeoutMs: MAX_EXEC_TIMEOUT_MS }
+      { timeoutMs: MAX_EXEC_TIMEOUT_MS, utf16Output: true }
     )
     if (imported.code !== 0) {
       throw new Error(`导入角色虚拟空间失败：${imported.stderr.trim() || imported.stdout.trim()}`)
     }
-    await this.enforceIsolationConfig(distroName)
+    try {
+      await this.enforceIsolationConfig(distroName)
+    } catch (error) {
+      await this.runner(['--unregister', distroName], { timeoutMs: 30_000, utf16Output: true }).catch(
+        () => {}
+      )
+      throw error
+    }
     this.saveRecord({
       schemaVersion: 1,
       roleId: valid,
@@ -251,11 +244,18 @@ export class RoleVmManager implements PxRoleVmService {
 
   async start(roleId: string): Promise<RoleVmSummary> {
     const { valid, saved } = this.requireRecord(roleId)
+    if (saved.state === 'taken-over') {
+      throw new ComputerUseRefusal('当前虚拟空间处于人工接管状态，请先交还控制权后再启动。')
+    }
     const res = await this.runner(['-d', saved.distroName, '--', 'true'], {
       timeoutMs: 15_000
     })
     if (res.code !== 0) {
       throw new Error(`启动角色虚拟空间失败：${res.stderr.trim() || res.stdout.trim()}`)
+    }
+    const current = this.records.get(valid)
+    if (current?.state === 'taken-over') {
+      throw new ComputerUseRefusal('用户正在接管此角色的专属虚拟空间，已取消启动切换。')
     }
     this.saveRecord({
       ...saved,
@@ -268,7 +268,13 @@ export class RoleVmManager implements PxRoleVmService {
 
   async stop(roleId: string): Promise<RoleVmSummary> {
     const { valid, saved } = this.requireRecord(roleId)
-    await this.runner(['--terminate', saved.distroName], { timeoutMs: 15_000 })
+    const terminated = await this.runner(['--terminate', saved.distroName], {
+      timeoutMs: 15_000,
+      utf16Output: true
+    })
+    if (terminated.code !== 0) {
+      throw new Error(`停止角色虚拟空间失败：${terminated.stderr.trim() || terminated.stdout.trim()}`)
+    }
     this.saveRecord({
       ...saved,
       state: 'stopped',
@@ -294,12 +300,26 @@ export class RoleVmManager implements PxRoleVmService {
     if (typeof command !== 'string' || !command.trim() || command.length > 8000) {
       throw new Error('虚拟空间命令无效或超过长度限制')
     }
+    if (options.cwd !== undefined) {
+      if (
+        typeof options.cwd !== 'string' ||
+        !options.cwd.startsWith('/') ||
+        options.cwd.length > 512 ||
+        /[\x00-\x1f\x7f]/.test(options.cwd)
+      ) {
+        throw new Error('虚拟空间工作目录必须是合法的 Linux 绝对路径')
+      }
+    }
     if (saved.state === 'stopped') {
       await this.start(valid)
     }
+    const latest = this.records.get(valid)
+    if (!latest || latest.state === 'taken-over') {
+      throw new ComputerUseRefusal('用户正在接管此角色的专属虚拟空间，请等待交还后再继续操作。')
+    }
     const args: string[] = []
-    args.push('-d', saved.distroName)
-    if (options.cwd && options.cwd.startsWith('/')) {
+    args.push('-d', latest.distroName)
+    if (options.cwd) {
       args.push('--cd', options.cwd)
     }
     args.push('--', 'sh', '-lc', command)
@@ -307,7 +327,10 @@ export class RoleVmManager implements PxRoleVmService {
       signal: options.signal,
       timeoutMs: options.timeoutMs
     })
-    const truncated = out.stdout.length > MAX_EXEC_OUTPUT_BYTES || out.stderr.length > MAX_EXEC_OUTPUT_BYTES
+    const truncated =
+      out.truncated === true ||
+      out.stdout.length > MAX_EXEC_OUTPUT_BYTES ||
+      out.stderr.length > MAX_EXEC_OUTPUT_BYTES
     return {
       code: out.code,
       stdout: out.stdout.slice(0, MAX_EXEC_OUTPUT_BYTES),
