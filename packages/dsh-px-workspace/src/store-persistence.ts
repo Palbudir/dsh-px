@@ -1,5 +1,7 @@
-import { readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
-import { createHash, randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { createHash } from 'node:crypto'
+import { writeAtomic as sharedWriteAtomic, type AtomicOperations } from '../../shared/atomic-fs'
 import type { Dispatch, Schedule, Timing, WorkspaceState } from './model'
 
 export class InputError extends Error {
@@ -169,20 +171,9 @@ export function readState(path: string): WorkspaceState {
   return state
 }
 
-export function writeAtomic(path: string, value: string): void {
-  const temporary = path + '.' + randomUUID() + '.tmp'
-  try {
-    writeFileSync(temporary, value, { mode: 0o600, flag: 'wx', flush: true })
-    renameSync(temporary, path)
-  } finally {
-    try {
-      unlinkSync(temporary)
-    } catch (error: unknown) {
-      if (errorCode(error) !== 'ENOENT') {
-        throw error
-      }
-    }
-  }
+export function writeAtomic(path: string, value: string, operations?: AtomicOperations): void {
+  mkdirSync(dirname(path), { recursive: true })
+  sharedWriteAtomic(path, value, operations)
 }
 
 export interface StorageStatus {

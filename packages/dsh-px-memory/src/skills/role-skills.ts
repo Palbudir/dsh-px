@@ -292,8 +292,18 @@ export function installRoleSkillProviders(ctx: unknown, store: MemoryStore, home
         { prepend: true }
       )
       yield host.on('agent/disposed', (({ agent }: { agent: RoleSkillAgent }) => {
+        const fiber = mounted.get(agent)
         mounted.delete(agent)
         controls.delete(agent)
+        if (fiber) {
+          try {
+            void Promise.resolve(fiber.dispose()).catch((error) => {
+              hostCtx.logger?.warn?.('角色技能提供器卸载异常：%s', String(error))
+            })
+          } catch (error) {
+            hostCtx.logger?.warn?.('角色技能提供器卸载异常：%s', String(error))
+          }
+        }
       }) as (...args: never[]) => unknown)
       for (const agent of host.agents.list()) {
         mount(agent)
