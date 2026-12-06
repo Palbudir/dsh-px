@@ -1,6 +1,7 @@
 /** Computer-use settings, persisted under the DSH home. Everything starts disabled. */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { writeAtomic, type AtomicOperations } from '../../shared/atomic-fs'
 import { BROWSER_MODES, type BrowserMode } from './browser'
 
 export interface AllowedApp {
@@ -82,7 +83,11 @@ export class SettingsStore {
   }
 
   /** Apply one change against the revision the caller saw. */
-  change(revision: unknown, edit: (next: ComputerSettings) => void): ComputerSettings {
+  change(
+    revision: unknown,
+    edit: (next: ComputerSettings) => void,
+    operations?: AtomicOperations
+  ): ComputerSettings {
     const current = this.read()
     if (revision !== current.revision) throw new SettingsError('设置已在其他窗口修改，请刷新后再试', 409)
     const next: ComputerSettings = structuredClone(current)
@@ -90,9 +95,7 @@ export class SettingsStore {
     next.revision = current.revision + 1
     if (!valid(next)) throw new SettingsError('设置无效')
     mkdirSync(dirname(this.file), { recursive: true })
-    const temporary = `${this.file}.${process.pid}.tmp`
-    writeFileSync(temporary, JSON.stringify(next, null, 2) + '\n')
-    renameSync(temporary, this.file)
+    writeAtomic(this.file, JSON.stringify(next, null, 2) + '\n', operations)
     this.current = next
     for (const listener of this.listeners) listener(next)
     return next

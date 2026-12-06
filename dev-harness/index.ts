@@ -14,6 +14,7 @@ import { runSoakEngine } from './soak-engine'
 import { runCapabilityEngine } from './capability-engine'
 import { runRoleLifecycleEngine } from './role-lifecycle-engine'
 import { runReproExtractorEngine } from './repro-extractor'
+import { runLiveEvalEngine } from './live-eval-engine'
 import { printHarnessSummary, writeHarnessReport } from './report'
 
 function defaultRepoRoot(): string {
@@ -24,7 +25,12 @@ export async function runDevHarness(options: HarnessRunOptions = {}): Promise<Ha
   const startedIso = new Date().toISOString()
   const startedMs = performance.now()
   const suites: HarnessSuiteName[] =
-    options.suites && options.suites.length > 0 ? options.suites : [...ALL_HARNESS_SUITES]
+    options.suites && options.suites.length > 0
+      ? [...options.suites]
+      : [...ALL_HARNESS_SUITES, ...(options.live ? (['live-eval'] as const) : [])]
+  if (options.live && !suites.includes('live-eval')) {
+    suites.push('live-eval')
+  }
   const stamp = startedIso.replace(/[:.]/g, '-')
   const shortId = randomUUID().slice(0, 8)
   const outputDir =
@@ -45,6 +51,8 @@ export async function runDevHarness(options: HarnessRunOptions = {}): Promise<Ha
         engines.push(await runRoleLifecycleEngine(suiteDir))
       } else if (suite === 'repro-extractor') {
         engines.push(await runReproExtractorEngine(suiteDir))
+      } else if (suite === 'live-eval') {
+        engines.push(await runLiveEvalEngine(suiteDir))
       }
     }
   } finally {

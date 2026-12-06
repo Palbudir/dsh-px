@@ -1,7 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
-import { mkdirSync, existsSync, renameSync } from 'node:fs'
+import { mkdirSync, existsSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { renameWithRetry } from '../../../shared/atomic-fs'
 import { conversationalSource } from '../../../shared/channel-source'
 import { roleMailOrigin } from '../../../shared/role-mail-policy'
 import { controlAudit } from '../../../shared/channel-control'
@@ -300,7 +301,7 @@ export function openHistoryDatabase(path: string): DatabaseSync {
     const suffix = '.invalid-' + Date.now()
     for (const ext of ['', '-wal', '-shm']) {
       if (existsSync(path + ext)) {
-        renameSync(path + ext, path + ext + suffix)
+        renameWithRetry(path + ext, path + ext + suffix)
       }
     }
     opened = new DatabaseSync(path)

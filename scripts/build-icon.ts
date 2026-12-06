@@ -36,7 +36,7 @@ const SOURCE = {
   license: 'MIT（仓库）；美术素材来源与署名见 NOTICE.md'
 }
 
-const log = (m) => process.stdout.write(`[icon] ${m}\n`)
+const log = (m: string) => process.stdout.write(`[icon] ${m}\n`)
 
 /** sharp 从随附的 dsh 运行时借用，避免为构建再装一个原生依赖。 */
 function loadSharp() {
@@ -53,7 +53,7 @@ function loadSharp() {
   return createRequire(import.meta.url)('sharp')
 }
 
-async function fetchSource(localPath) {
+async function fetchSource(localPath: string | null) {
   if (localPath) {
     log(`使用本地素材：${localPath}`)
     return readFileSync(localPath)
