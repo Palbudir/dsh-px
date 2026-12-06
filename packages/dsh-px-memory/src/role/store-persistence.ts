@@ -1,17 +1,6 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  openSync,
-  writeFileSync,
-  fsyncSync,
-  closeSync,
-  statSync
-} from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { writeAtomic, type AtomicOperations } from '../../../shared/atomic-fs'
 import { parseRoleExpression } from '../../../shared/role-expression'
 import { parseRoleResources } from './role-resources-schema'
 import { validateSessionChannel } from '../../../shared/subject-context'
@@ -316,26 +305,12 @@ export function readMemoryStateFile(path: string): MemoryState {
   return state
 }
 
-export function writeMemoryStateFile(path: string, state: MemoryState): void {
+export function writeMemoryStateFile(path: string, state: MemoryState, operations?: AtomicOperations): void {
   validateMemoryState(state)
   const serialized = JSON.stringify(state, null, 2)
   if (serialized.length > 12_000_000) {
     throw new MemoryError('角色配置已达到容量限制')
   }
   mkdirSync(dirname(path), { recursive: true })
-  const tmp = path + '.' + randomUUID() + '.tmp'
-  try {
-    const fd = openSync(tmp, 'wx')
-    try {
-      writeFileSync(fd, serialized, 'utf8')
-      fsyncSync(fd)
-    } finally {
-      closeSync(fd)
-    }
-    renameSync(tmp, path)
-  } finally {
-    if (existsSync(tmp)) {
-      unlinkSync(tmp)
-    }
-  }
+  writeAtomic(path, serialized, operations)
 }

@@ -35,10 +35,13 @@ npm run build
 npm run format
 npm run typecheck
 npm run test
+npm run dev:verify
 npm run check:repo
 npm run build
 node scripts/release-quality.mjs
 ```
+
+`dev:verify`（及高密度压测 `npm run dev:soak`、只读现场脱敏提取 `npm run dev:repro`）运行仓库内建的四引擎开发期验证框架（`dev-harness/`），用于核对内存/句柄/SQLite/原子写入、提示词与工具技能边界、跨会话角色记忆生命周期及隐私零泄露，详细说明见 [开发期验证与诊断](docs/maintenance/DEV-VERIFICATION.md)；该框架不随 Pack 或 Desktop 发行。
 
 `check:repo` 包含插件清单、架构与代码健康门禁、产品与原生宿主锁定交叉校验、文档、密钥扫描和格式检查。`release-quality.mjs` 是 CI 与发布共用的门禁：运行上述检查、确认构建后工作树无差异，再构建候选 Pack 到临时目录并核对 `artifact.json` 与归档内清单。它会联网下载固定来源的侧栏归档。
 

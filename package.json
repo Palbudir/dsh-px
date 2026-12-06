@@ -24,13 +24,16 @@
     "icon": "node scripts/run.mjs build-icon",
     "check:plugins": "node scripts/check-plugins.mjs",
     "check:health": "node scripts/check-code-health.mjs",
-    "format": "prettier --write src packages scripts test config .github docs \"*.json\" \"*.md\"",
-    "format:check": "prettier --check src packages scripts test config .github docs \"*.json\" \"*.md\"",
+    "format": "prettier --write src packages scripts dev-harness test config .github docs \"*.json\" \"*.md\"",
+    "format:check": "prettier --check src packages scripts dev-harness test config .github docs \"*.json\" \"*.md\"",
     "check:repo": "npm run check:plugins && npm run check:health && npm run check:docs && npm run check:secrets && npm run format:check",
     "check:secrets": "node scripts/check-secrets.mjs",
     "check:docs": "node scripts/check-docs.mjs",
     "quality": "node scripts/release-quality.mjs",
-    "check:roadmap": "node scripts/check-roadmap.mjs"
+    "check:roadmap": "node scripts/check-roadmap.mjs",
+    "dev:verify": "npm run build:plugins && node --expose-gc scripts/run.mjs dev-verify",
+    "dev:soak": "npm run build:plugins && node --expose-gc scripts/run.mjs dev-verify --suite=soak --sessions=200",
+    "dev:repro": "node scripts/run.mjs dev-repro"
   },
   "overrides": {
     "zod@4.4.3": "4.6.7",

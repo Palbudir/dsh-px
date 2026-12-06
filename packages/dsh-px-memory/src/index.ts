@@ -288,6 +288,7 @@ export function apply(ctxInput: unknown): void {
     }
   })
   ctx.on('agent/disposed', ({ agent }: { agent: HostAgentHandle }) => {
+    contracts.delete(agent.session.id)
     segments.cancel(agent.session.id, '来源会话已卸载')
     try {
       store.releaseInternalBindings([agent.session.id])

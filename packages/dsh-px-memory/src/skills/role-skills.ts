@@ -292,6 +292,7 @@ export function installRoleSkillProviders(ctx: unknown, store: MemoryStore, home
         { prepend: true }
       )
       yield host.on('agent/disposed', (({ agent }: { agent: RoleSkillAgent }) => {
+        mounted.get(agent)?.dispose()
         mounted.delete(agent)
         controls.delete(agent)
       }) as (...args: never[]) => unknown)
