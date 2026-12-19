@@ -126,8 +126,22 @@ test('installer recovery always explains a silent failure and records why the ap
     join(app, 'installer/lifecycle.nsh'),
     'Function .onInstFailed\n  SetErrorLevel 2\n  Quit\nFunctionEnd\n'
   )
+  writeFileSync(join(app, 'scripts/command-path.ps1'), '# command path helper\n')
+  writeFileSync(join(app, 'scripts/uninstall-registration.ps1'), '# uninstall registration helper\n')
+  writeFileSync(
+    join(app, 'installer/uninstall.nsh'),
+    [
+      'Function un.RunRegistrationCleanup',
+      '  File /oname=$PLUGINSDIR\\command-path.ps1 "${__FILEDIR__}\\..\\scripts\\command-path.ps1"',
+      '  File /oname=$PLUGINSDIR\\uninstall-registration.ps1 "${__FILEDIR__}\\..\\scripts\\uninstall-registration.ps1"',
+      'FunctionEnd',
+      ''
+    ].join('\n')
+  )
   prepareInstallerRecovery(app, output)
   assert.equal(existsSync(join(output, 'scripts/restart-banner.nsh')), true)
+  assert.equal(existsSync(join(output, 'scripts/command-path.ps1')), true)
+  assert.equal(existsSync(join(output, 'scripts/uninstall-registration.ps1')), true)
   const main = readFileSync(join(output, 'scripts/installer.nsh'), 'utf8')
   assert.match(main, /\$\{If\} \$R1 >= 240/)
   assert.match(
@@ -159,7 +173,13 @@ test('installer recovery always explains a silent failure and records why the ap
     quiet,
     /\$\{GetOptions\} \$R0 "--px-quiet-failure" \$R1\s+\$\{If\} \$\{Errors\}\s+System::Call 'user32::MessageBoxW/
   )
-  // Missing local NSIS includes must fail staging immediately rather than at makensis time.
+  // Missing local NSIS includes and File payloads must fail staging immediately rather than at makensis time.
+  writeFileSync(
+    join(app, 'installer/uninstall.nsh'),
+    'File /oname=$PLUGINSDIR\\missing-helper.ps1 "${__FILEDIR__}\\..\\scripts\\missing-helper.ps1"\n'
+  )
+  assert.throws(() => prepareInstallerRecovery(app, join(root, 'out-missing-file')), /missing-helper\.ps1/)
+  writeFileSync(join(app, 'installer/uninstall.nsh'), '')
   writeFileSync(
     join(app, 'scripts/installer.nsh'),
     '!include "${__FILEDIR__}\\missing-helper.nsh"\n' +

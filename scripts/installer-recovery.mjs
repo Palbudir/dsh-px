@@ -1,5 +1,5 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 const recovery = readFileSync(new URL('./installer-recovery.nsh', import.meta.url), 'utf8')
 
@@ -66,28 +66,71 @@ export function prepareInstallerRecovery(app, output) {
     writeFileSync(join(output, relative), text)
   }
   writeFileSync(join(output, 'scripts/px-recovery.nsh'), recovery)
-  verifyStagedNsisIncludes(output)
+  stageAndVerifyNsisReferences(app, output)
   return join(output, 'scripts/installer.nsh')
 }
 
-function verifyStagedNsisIncludes(output) {
-  const installerDir = join(output, 'installer')
+function withinRoot(root, candidate) {
+  const rel = relative(root, candidate)
+  if (
+    !rel ||
+    rel === '..' ||
+    rel.startsWith('..' + sep) ||
+    isAbsolute(rel) ||
+    resolve(root, rel) !== candidate
+  ) {
+    throw Error(`Installer reference escapes staging root: ${candidate}`)
+  }
+  return rel
+}
+
+function stageAndVerifyNsisReferences(app, output) {
+  const appRoot = resolve(app)
+  const outputRoot = resolve(output)
+  const installerDir = join(outputRoot, 'installer')
   const files = [
-    ...readdirSync(join(output, 'scripts'))
+    ...readdirSync(join(outputRoot, 'scripts'))
       .filter((name) => name.endsWith('.nsh'))
-      .map((name) => join(output, 'scripts', name)),
+      .map((name) => join(outputRoot, 'scripts', name)),
     ...readdirSync(installerDir)
       .filter((name) => name.endsWith('.nsh'))
       .map((name) => join(installerDir, name))
   ]
+  const filePattern = /^\s*File\b[^\r\n]*?"(\$\{__FILEDIR__\}|\$\{INSTALLER_SOURCE_DIR\})\\([^"\r\n]+)"/gm
   const includePattern = /^\s*!include\s+"(\$\{__FILEDIR__\}|\$\{INSTALLER_SOURCE_DIR\})\\([^"\r\n]+)"/gm
+  for (const file of files) {
+    const content = readFileSync(file, 'utf8')
+    for (const match of content.matchAll(filePattern)) {
+      const base = match[1] === '${__FILEDIR__}' ? dirname(file) : installerDir
+      const stagedTarget = resolve(base, ...match[2].split(/[\\/]+/))
+      const rel = withinRoot(outputRoot, stagedTarget)
+      if (!existsSync(stagedTarget)) {
+        const sourceTarget = resolve(appRoot, rel)
+        withinRoot(appRoot, sourceTarget)
+        if (!existsSync(sourceTarget)) {
+          throw Error(`Staged installer script ${file} references missing file: ${match[2]}`)
+        }
+        mkdirSync(dirname(stagedTarget), { recursive: true })
+        cpSync(sourceTarget, stagedTarget)
+      }
+    }
+  }
   for (const file of files) {
     const content = readFileSync(file, 'utf8')
     for (const match of content.matchAll(includePattern)) {
       const base = match[1] === '${__FILEDIR__}' ? dirname(file) : installerDir
-      const target = join(base, ...match[2].split(/[\\/]+/))
+      const target = resolve(base, ...match[2].split(/[\\/]+/))
+      withinRoot(outputRoot, target)
       if (!existsSync(target)) {
         throw Error(`Staged installer script ${file} references missing include: ${match[2]}`)
+      }
+    }
+    for (const match of content.matchAll(filePattern)) {
+      const base = match[1] === '${__FILEDIR__}' ? dirname(file) : installerDir
+      const target = resolve(base, ...match[2].split(/[\\/]+/))
+      withinRoot(outputRoot, target)
+      if (!existsSync(target)) {
+        throw Error(`Staged installer script ${file} references missing file: ${match[2]}`)
       }
     }
   }
