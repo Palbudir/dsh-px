@@ -46,7 +46,8 @@ test('DSH 0.3.0-rc.4 SystemPrompt.assemble (no assembly.tools) works with instal
   registerSimple(tools, 'blocked_tool', 'Blocked tool')
 
   const store = new MemoryStore(join(dir, 'memory.json'))
-  const identity = new TurnIdentity(store)
+  let currentTurn = 1
+  const identity = new TurnIdentity(store, () => ({ lastTurn: currentTurn }))
   const access = new RoleResourceAccess(store, identity)
   access.save('default', 0, {
     tools: { mode: 'selected', names: ['allowed_tool'] },
@@ -81,6 +82,38 @@ test('DSH 0.3.0-rc.4 SystemPrompt.assemble (no assembly.tools) works with instal
     assembled.tools.map((entry: { name: string }) => entry.name),
     ['allowed_tool']
   )
+
+  // Registering a second denied tool later (`tools/change`) must keep BOTH previously and newly denied tools hidden.
+  registerSimple(tools, 'blocked_tool_2', 'Second blocked tool')
+  const assembledAfterRegister = await systemPrompt.assemble({ agent, scope: agent })
+  assert.deepEqual(
+    assembledAfterRegister.tools.map((entry: { name: string }) => entry.name),
+    ['allowed_tool']
+  )
+
+  // Mid-turn save granting blocked_tool keeps monotonic turn-1 restriction (new grants apply on next turn).
+  const roleResources = app.get('pxRoleResources')
+  roleResources.save('default', 1, {
+    tools: { mode: 'selected', names: ['allowed_tool', 'blocked_tool'] },
+    channels: { mode: 'native', accounts: [] }
+  })
+  const assembledMidTurn = await systemPrompt.assemble({ agent, scope: agent })
+  assert.deepEqual(
+    assembledMidTurn.tools.map((entry: { name: string }) => entry.name),
+    ['allowed_tool']
+  )
+
+  // On the next turn, saving/re-syncing policy unmasks newly granted blocked_tool while keeping blocked_tool_2 hidden.
+  currentTurn = 2
+  roleResources.save('default', 2, {
+    tools: { mode: 'selected', names: ['allowed_tool', 'blocked_tool'] },
+    channels: { mode: 'native', accounts: [] }
+  })
+  const assembledNextTurn = await systemPrompt.assemble({ agent, scope: agent })
+  assert.deepEqual(assembledNextTurn.tools.map((entry: { name: string }) => entry.name).sort(), [
+    'allowed_tool',
+    'blocked_tool'
+  ])
 
   // Scoped preset/child native tool allowlist via presentNativeTools(tools, allow) works without presentAs().
   const childAgent: any = {

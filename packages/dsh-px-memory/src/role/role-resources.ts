@@ -175,32 +175,47 @@ export function installRoleResourceAccess(ctx: unknown, access: RoleResourceAcce
   })
   const injection = pluginCtx.inject(['tools'], (host) =>
     host.effect(function* () {
-      const masks = new Map<object, { key: string; dispose: () => void }>()
+      const masks = new Map<object, { key: string; denied: string[]; dispose: () => void }>()
       let syncing = false
       const syncAgent = (agent: AgentIdentity & { ctx?: unknown }) => {
         if (!agent?.ctx) {
           return
         }
-        const candidates = listRegisteredTools(host.tools, agent)
+        const old = masks.get(agent)
+        const byName = new Map<string, { name: string }>()
+        for (const tool of listRegisteredTools(host.tools, agent)) {
+          byName.set(tool.name, tool)
+        }
+        for (const name of old?.denied ?? []) {
+          if (!byName.has(name)) {
+            byName.set(name, { name })
+          }
+        }
+        const candidates = [...byName.values()]
         const allowed = new Set(access.filter(agent, candidates).map((tool) => tool.name))
         const denied = candidates
           .map((tool) => tool.name)
           .filter((name) => !allowed.has(name) && name !== 'run_code')
           .sort()
         const key = denied.join(',')
-        const old = masks.get(agent)
         if (old?.key === key) {
           return
         }
-        if (old) {
-          masks.delete(agent)
-          old.dispose()
-        }
-        if (denied.length > 0) {
-          const dispose = restrictAgentTools(agent.ctx, denied)
-          if (dispose) {
-            masks.set(agent, { key, dispose })
+        const wasSyncing = syncing
+        syncing = true
+        try {
+          if (old) {
+            masks.delete(agent)
+            old.dispose()
           }
+          if (denied.length > 0) {
+            const dispose = restrictAgentTools(agent.ctx, denied)
+            if (dispose) {
+              masks.set(agent, { key, denied, dispose })
+            }
+          }
+        } finally {
+          syncing = wasSyncing
         }
       }
       const syncAll = () => {

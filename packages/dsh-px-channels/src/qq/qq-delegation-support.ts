@@ -393,7 +393,7 @@ export function handleQqAgentCreated(runtime: QqPolicyRuntime, rawAgent: unknown
   }
   runtime.memory().bind(agent.session.id, binding.roleId, binding.channel)
   runtime.groupTasks.created(agent)
-  installGroupTaskAudience(agent.ctx, binding.channel, role?.name ?? '', role?.expression)
+  installGroupTaskAudience(agent.ctx, binding.channel, role?.name ?? '', role?.expression, agent)
   runtime.bridge?.scope?.(agent.ctx, agent.session.id, binding.channel.conversationId)
 }
 

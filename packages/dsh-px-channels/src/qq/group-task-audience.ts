@@ -129,7 +129,8 @@ export function installGroupTaskAudience(
   ctxInput: unknown,
   channel: SessionChannel,
   roleName: string,
-  expression?: RoleExpression
+  expression?: RoleExpression,
+  agent?: object
 ): void {
   const ctx = ctxInput as AudienceContext
   const refreshInputBoundary = publicInputBoundary(ctx)
@@ -177,7 +178,13 @@ export function installGroupTaskAudience(
   ctx.effect(() => {
     const denied = listRegisteredTools(ctx.tools)
       .map((tool) => tool.name)
-      .filter((name) => excluded(name))
+      .filter(
+        (name) =>
+          excluded(name) ||
+          (name === 'ask_user_question' &&
+            agent !== undefined &&
+            !publicTaskCanAsk(agent, getService(ctx, 'agents')))
+      )
     return restrictAgentTools(ctx, denied) ?? (() => {})
   }, 'qq: group task tool visibility')
   ctx.on(
