@@ -1,10 +1,11 @@
 /**
  * Shared host-context types, tool-wrapper runtime (pause/audit/projection), and settings lifecycle.
  */
+import type { BrowserUseProviderName } from '@deepseek-ai/dsh-browser-use/types'
+import type { ToolGuard } from '@deepseek-ai/dsh-tools'
 import type { HostAuthentication } from '../../shared/request-trust'
 import { accessPolicy } from './authorization'
 import type { BrowserSessions } from './browser'
-import { driverSession, type DesktopDriver } from './desktop'
 import type { InputInstances } from './instances'
 import {
   askUser,
@@ -31,7 +32,8 @@ export const CLOSED_MESSAGE: Record<Capability, string> = {
   desktop: '桌面应用操作已在「电脑操作」面板关闭，本次调用已中止。',
   browser: '浏览器操作已在「电脑操作」面板关闭，本次调用已中止。',
   confirm: '电脑操作已在「电脑操作」面板关闭，本次调用已中止。',
-  vm: '角色专属虚拟空间已在「电脑操作」面板关闭，本次调用已中止。'
+  vm: '角色专属虚拟空间已在「电脑操作」面板关闭，本次调用已中止。',
+  instance: '独立应用输入桥已在「电脑操作」面板关闭，本次调用已中止。'
 }
 
 export interface ComputerToolDefinition {
@@ -76,7 +78,14 @@ export type AskOrRefuse = (
 ) => Promise<void>
 
 export interface ComputerInjectedHost {
-  tools?: { register: (definition: RegisteredComputerTool | Record<string, unknown>) => () => void }
+  tools?: {
+    register: (definition: RegisteredComputerTool | Record<string, unknown>) => () => void
+    guard?: (guard: ToolGuard) => () => void
+  }
+  browserUse?: {
+    readonly providerName?: BrowserUseProviderName | string
+    register: (name: BrowserUseProviderName) => () => Promise<void>
+  }
   systemPrompt?: {
     section: (definition: {
       name: string
@@ -93,6 +102,7 @@ export interface ComputerInjectedHost {
       handler: (req: unknown, res: unknown) => Promise<void>
     }) => () => void
   }
+  on?: (event: string, listener: (...args: unknown[]) => unknown, options?: { prepend?: boolean }) => unknown
   effect: (register: () => () => unknown, label: string) => unknown
 }
 
@@ -110,19 +120,12 @@ export interface ComputerHostContext {
   effect: (register: () => () => unknown, label: string) => unknown
 }
 
-const errorField = (error: unknown, key: 'code' | 'nativeDetail'): unknown =>
-  typeof error === 'object' && error !== null && key in error
-    ? (error as Record<string, unknown>)[key]
-    : undefined
-
 export interface ToolRuntimeDeps {
   pluginName: string
   ctx: ComputerHostContext
   settings: SettingsStore
   states: SessionStates
   observedAgents: Map<string, Agent>
-  snapshots: Map<string, Map<string, string>>
-  cursors: Set<string>
   available: (capability: Capability, current: ComputerSettings) => boolean
 }
 
@@ -130,7 +133,7 @@ export function createToolRuntime(deps: ToolRuntimeDeps): {
   askOrRefuse: AskOrRefuse
   tool: ToolBuilder
 } {
-  const { pluginName, ctx, settings, states, observedAgents, snapshots, cursors, available } = deps
+  const { pluginName, ctx, settings, states, observedAgents, available } = deps
   const projections = new WeakMap<object, ContentBlock[]>()
   const approval = (): unknown => ctx.get?.('approval') ?? ctx.approval
 
@@ -151,7 +154,7 @@ export function createToolRuntime(deps: ToolRuntimeDeps): {
     if (policy === 'never' || policy === 'full') {
       throw new AnswerRefusal(
         ordinary
-          ? `${subject}尚未授权，且本会话关闭了确认提示。请用户在「电脑操作 → 应用与网站授权」中允许该应用或网站；前台窗口需切换到可询问的会话权限后重试。未执行，不要反复申请。`
+          ? `${subject}尚未授权，且本会话关闭了确认提示。请用户在「电脑操作 → 应用与网站授权」中允许该应用或网站；需要确认时请切换到可询问的会话权限后重试。未执行，不要反复申请。`
           : `${subject}需要单独确认，但本会话关闭了确认提示。请用户切换到可询问的会话权限后重新申请，或亲自完成这一步。未执行，不要反复申请。`
       )
     }
@@ -201,16 +204,6 @@ export function createToolRuntime(deps: ToolRuntimeDeps): {
         })
         return { text: result.text }
       } catch (error) {
-        const endedCode = String(errorField(error, 'code'))
-        if (
-          capability === 'desktop' &&
-          ['driver_session_ended', 'driver_unexpected_foreground'].includes(endedCode)
-        ) {
-          states.pause(session.id)
-          snapshots.delete(session.id)
-          cursors.delete(driverSession(session.id))
-          ctx.logger?.warn?.('dsh-px-computer: session ended: %s', errorField(error, 'nativeDetail'))
-        }
         const message = error instanceof Error ? error.message : String(error)
         states.record(session.id, {
           at: Date.now(),
@@ -240,14 +233,15 @@ export function createToolRuntime(deps: ToolRuntimeDeps): {
 
 /** Stop in-flight calls and revoke grants when capability settings change. */
 export function bindSettingsLifecycle(deps: {
+  ctx: ComputerHostContext
   settings: SettingsStore
   states: SessionStates
-  driver: DesktopDriver
   browsers: BrowserSessions
   instances: InputInstances
+  observedAgents: Map<string, Agent>
   enabled: (current: ComputerSettings) => boolean
 }): void {
-  const { settings, states, driver, browsers, instances, enabled } = deps
+  const { ctx, settings, states, browsers, instances, observedAgents, enabled } = deps
   let previous = settings.read()
   settings.subscribe((current) => {
     const before = previous
@@ -263,23 +257,20 @@ export function bindSettingsLifecycle(deps: {
     if (current.browser !== before.browser) {
       states.revokeAll((key) => key.startsWith('site|'))
     }
-    const desktopChanged =
-      (before.desktop && !current.desktop) ||
-      before.desktopForeground !== current.desktopForeground ||
-      before.independentInstances !== current.independentInstances
-    if (desktopChanged) {
-      states.clearForeground()
-      driver.foreground.reset()
-      instances.forget()
-      states.stop(
-        'desktop',
-        new ComputerUseRefusal(
-          current.desktop ? '桌面操作模式已更改，本次调用已停止。' : CLOSED_MESSAGE.desktop
-        )
-      )
-    }
     if (before.desktop && !current.desktop) {
+      states.stop('desktop', new ComputerUseRefusal(CLOSED_MESSAGE.desktop))
       states.revokeAll((key) => !key.startsWith('site|'))
+      const cuaPrograms = ctx.get?.('cuaPrograms') as
+        { release?: (agent: Agent) => Promise<void> } | undefined
+      if (typeof cuaPrograms?.release === 'function') {
+        for (const agent of observedAgents.values()) {
+          void cuaPrograms.release(agent).catch(() => undefined)
+        }
+      }
+    }
+    if (before.independentInstances && !current.independentInstances) {
+      instances.forget()
+      states.stop('instance', new ComputerUseRefusal(CLOSED_MESSAGE.instance))
     }
     if (before.roleVm && !current.roleVm) {
       states.stop('vm', new ComputerUseRefusal(CLOSED_MESSAGE.vm))
@@ -287,24 +278,19 @@ export function bindSettingsLifecycle(deps: {
     if (!enabled(current)) {
       states.stop('confirm', new ComputerUseRefusal(CLOSED_MESSAGE.confirm))
     }
-    if (!current.desktop) {
-      void driver.close().catch(() => undefined)
-    }
   })
 }
 
-/** Release browser, driver and foreground resources when a session closes or a turn ends. */
+/** Release browser, input-bridge and CUA guard resources when a session closes. */
 export function bindSessionLifecycle(deps: {
   ctx: ComputerHostContext
-  driver: DesktopDriver
   browsers: BrowserSessions
   instances: InputInstances
   states: SessionStates
-  snapshots: Map<string, Map<string, string>>
-  cursors: Set<string>
   observedAgents: Map<string, Agent>
+  onSessionClosed?: (sessionId: string) => void
 }): void {
-  const { ctx, driver, browsers, instances, states, snapshots, cursors, observedAgents } = deps
+  const { ctx, browsers, instances, states, observedAgents, onSessionClosed } = deps
   ctx.on('agent/created', (payload: unknown) => {
     const agent = (
       payload as {
@@ -315,31 +301,12 @@ export function bindSessionLifecycle(deps: {
       () => async () => {
         const id = agent.session.id
         await browsers.close(id).catch(() => undefined)
-        const label = driverSession(id)
-        if (cursors.delete(label) && driver.loaded) {
-          await driver
-            .call('end_session', { session: label }, AbortSignal.timeout(5000), id)
-            .catch(() => undefined)
-        }
-        await driver.releaseSession(id).catch(() => undefined)
-        snapshots.delete(id)
         instances.forget(id)
+        onSessionClosed?.(id)
         states.forget(id)
         observedAgents.delete(id)
       },
       'computer: session'
     )
-  })
-  ctx.on('agent/turn-stopping', (payload: unknown) => {
-    const agentId = (payload as { agent?: { id?: string } })?.agent?.id
-    if (agentId) {
-      driver.foreground.cancelOwner(agentId)
-    }
-  })
-  ctx.on('session/event', (session: unknown, event: unknown) => {
-    const id = (session as { id?: string })?.id
-    if ((event as { type?: string })?.type === 'turn/end' && id) {
-      driver.foreground.cancelOwner(id)
-    }
   })
 }

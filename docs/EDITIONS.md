@@ -4,7 +4,7 @@ DSH-PX 使用同一套插件整合包提供 Agent 工作能力。Pack 是统一�
 
 ## 当前状态
 
-两个产品都基于锁定的官方宿主 DSH 0.2.1-rc.3（上游提交见 [native-desktop.json](../config/native-desktop.json)）。旧的 Electron 外壳已经退役：源码、装配与发布流程已从仓库移除，已发布的旧版本及其资产保持原样，旧客户端不会收到新产品的更新。
+两个产品都基于锁定的官方宿主 DSH 0.3.0-rc.4（兼容代际 14，上游提交见 [native-desktop.json](../config/native-desktop.json)）。旧的 Electron 外壳已经退役：源码、装配与发布流程已从仓库移除，已发布的旧版本及其资产保持原样，旧客户端不会收到新产品的更新。
 
 [产品清单](../config/products.json) 记录 Pack、Desktop、接口代际、宿主范围和已验证的入口；`desktop.architecture` 只接受 `official-derived`。[native-pack.json](../config/native-pack.json) 与 [native-desktop.json](../config/native-desktop.json) 是宿主版本与上游提交的唯一来源，`npm run check:plugins` 交叉校验三者的版本与提交一致。[插件清单](../config/plugins.json) 记录自制插件与待迁移的社区插件。
 
@@ -14,7 +14,7 @@ DSH-PX 使用同一套插件整合包提供 Agent 工作能力。Pack 是统一�
 
 双方使用 `0.x.y`，可附加 `-alpha.N` 等预览标识。`x` 是 PX 接口兼容代际，`y` 是各产品的独立迭代次数。同一代际中，Pack 与满足能力要求的 Desktop 可以独立迭代；Desktop 每次构建锁定一个确切 Pack 版本。0.3 引入基础部署及多功能包安装协议；0.4 改为由签名 Pack 清单声明可选功能，不再把功能数量固定在客户端。0.5 的组合清单支持社区原包的独立名称、版本和来源摘要，保留原生配置页，并区分 PX 受管与用户自管安装。升级清单明确允许旧代际先更新 Desktop，再更新配套 Pack。
 
-0.6 新增 PX 四范围知识默认装配标记，以及 Desktop 与 Host 之间的具体任务诊断。先升级 Desktop，随后同代际 Pack 可独立更新。原生 DSH 核心不随该代际变化升级。
+0.6 新增 PX 四范围知识默认装配标记，以及 Desktop 与 Host 之间的具体任务诊断。0.14（兼容代际 14）将宿主基座升级至 DSH 0.3.0-rc.4（React 19、官方 CUA、`dsh-im-bundle` / `dsh-feishu`、`connection.admit()`），并退役 `dsh-px-schedules`、`dsh-px-artifacts` 及 `@xmanrui/dsh-im`；先升级 Desktop，随后同代际 Pack 可独立更新。
 
 需要双方配合的破坏性接口变化提升共同代际。新增兼容功能、修复或桌面资源调整可独立提升版本。共同代际是版本约束，不替代接口能力检测。官方 DSH 版本独立锁定，不跟随上游的后续预览版本，也不通过 PX 的版本号推断兼容性。
 

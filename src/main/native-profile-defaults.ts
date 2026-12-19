@@ -74,12 +74,14 @@ export function prepareNativeProfileDefaults(profile: string, documentsDirectory
   return changed
 }
 
-// Ids and module names from the pinned upstream bundles (web-app and base cordis.patch.yml).
-// session-telemetry-otel exports Session logs over OTLP to the official collector.
+// Ids and module names from the pinned upstream bundles (web-app, base, and desktop-host cordis.patch.yml).
+// session-telemetry-otel exports Session logs over OTLP to the official collector; remote-config fetches
+// official feature flags from harness.deepseek.com with anonymous/account identity headers.
 const telemetryRows = [
   { id: 'desktop-product-telemetry', name: '@deepseek-ai/dsh-host-product-telemetry-otel' },
   { id: 'product-analytics', name: '@deepseek-ai/dsh-client-product-analytics' },
-  { id: 'session-telemetry-otel', name: '@deepseek-ai/dsh-session-telemetry-otel' }
+  { id: 'session-telemetry-otel', name: '@deepseek-ai/dsh-session-telemetry-otel' },
+  { id: 'remote-config', name: '@deepseek-ai/dsh-remote-config' }
 ]
 
 /**

@@ -64,11 +64,12 @@ const HOST_PROVIDED = [
   'react-dom',
   'react-dom/client',
   '@deepseek-ai/cordis',
+  'zod',
+  '@tanstack/react-virtual',
   '@deepseek-ai/dsh-client-store',
   '@deepseek-ai/dsh-client-ui-slots',
   '@deepseek-ai/dsh-client-ui-primitives',
-  '@deepseek-ai/dsh-client-ui-dockkit',
-  '@deepseek-ai/dsh-client-locale'
+  '@deepseek-ai/dsh-client-ui-dockkit'
 ]
 
 const result = await build({

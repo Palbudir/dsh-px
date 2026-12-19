@@ -235,9 +235,10 @@ export function QqSettingsPanel(): unknown {
 
   return (
     <div style={{ minWidth: 0, overflowWrap: 'anywhere', paddingBottom: 24 }}>
-      <h3 style={{ marginTop: 0 }}>QQ 账号</h3>
+      <h3 style={{ marginTop: 0 }}>个人 QQ 号（NapCat / OneBot 11）</h3>
       <p style={{ lineHeight: 1.7, opacity: 0.75 }}>
-        使用普通 QQ 账号，按固定角色交流。消息模式决定关注哪些聊天；只有授权成员能安排本机任务或访问私有资料。
+        通过 dsh-onebot-qq@0.12.1-px.1 连接个人 QQ 号，支持旁听模式、表情与文件收发及 OneBot
+        控制。消息模式决定关注哪些聊天；只有授权成员能安排本机任务或访问私有资料。
       </p>
       <section className="px-card" aria-label="QQ 连接状态">
         <strong>{statusHeading()}</strong>

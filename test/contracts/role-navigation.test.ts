@@ -456,7 +456,16 @@ function browserFixture() {
       }
     },
     creationFailureMessage: (error: Error) => error.message,
-    sessionCreateErrorOf: (error: Error) => (error.name === 'SessionCreateError' ? error : undefined)
+    sessionCreateErrorOf: (error: Error) => (error.name === 'SessionCreateError' ? error : undefined),
+    RecentSessionViews: class {
+      start() {
+        return () => {}
+      }
+      select() {}
+      show() {}
+      remove() {}
+      clear() {}
+    }
   })
   let selection = 'A',
     pending: Array<{ payload: any; resolve: (v: any) => void }> = [],
@@ -496,6 +505,7 @@ function browserFixture() {
           })
         }),
         effect() {},
+        uiSession: { sessionStatus: {} },
         layout: {
           beginNavigation: () => {
             controller.abort()

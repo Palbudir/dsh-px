@@ -1,4 +1,4 @@
-/** Computer-use settings, persisted under the DSH home. Everything starts disabled. */
+/** Computer-use settings, persisted under the DSH home. Desktop CUA guard defaults ON; browser/VM/bridge start off. */
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { writeAtomic, type AtomicOperations } from '../../shared/atomic-fs'
@@ -27,7 +27,7 @@ export interface ComputerSettings {
 export const DEFAULT_SETTINGS: ComputerSettings = {
   schemaVersion: 1,
   revision: 0,
-  desktop: false,
+  desktop: true,
   browser: 'off',
   headless: true,
   alwaysAllowApps: [],
@@ -75,13 +75,17 @@ export class SettingsStore {
   read(): ComputerSettings {
     if (this.current) return this.current
     let parsed: unknown
+    let missing = false
     try {
       parsed = JSON.parse(readFileSync(this.file, 'utf8'))
     } catch (error: any) {
-      // A missing file is the normal first run; a corrupt one also falls back to everything off.
-      parsed = error?.code === 'ENOENT' ? DEFAULT_SETTINGS : undefined
+      // A missing file is the normal first run (default ON for desktop CUA guard); a corrupt one fails closed.
+      missing = error?.code === 'ENOENT'
+      parsed = missing ? DEFAULT_SETTINGS : undefined
     }
-    this.current = valid(parsed) ? parsed : { ...DEFAULT_SETTINGS }
+    this.current = valid(parsed)
+      ? structuredClone(parsed)
+      : { ...DEFAULT_SETTINGS, ...(missing ? {} : { desktop: false }) }
     return this.current
   }
 

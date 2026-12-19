@@ -63,10 +63,11 @@ export interface Schedule {
 export interface WorkspaceState {
   version: 1
   annotations: Annotation[]
-  schedules: Schedule[]
+  /** Retained optional on disk for backward-compatible reads of pre-0.14 workspace.json files. */
+  schedules?: Schedule[]
 }
 
-export type WorkspaceFeature = 'artifacts' | 'annotations' | 'schedules'
+export type WorkspaceFeature = 'annotations'
 
 export interface WorkspaceFeatureContext {
   effect: (fn: () => () => void, label: string) => void
@@ -251,34 +252,6 @@ export function validNoteDraft(value: { source: unknown; editing: unknown }): bo
       typeof editing.note === 'string' &&
       finite(editing.updatedAt))
   )
-}
-
-export function validScheduleDraft(value: { editing: unknown; kind: string }): boolean {
-  if (!['once', 'interval', 'daily'].includes(value.kind)) {
-    return false
-  }
-  const editing = value.editing
-  if (editing === null) {
-    return true
-  }
-  if (
-    !record(editing) ||
-    typeof editing.id !== 'string' ||
-    typeof editing.sessionId !== 'string' ||
-    typeof editing.title !== 'string' ||
-    typeof editing.prompt !== 'string' ||
-    typeof editing.enabled !== 'boolean' ||
-    !finite(editing.updatedAt) ||
-    !record(editing.timing)
-  ) {
-    return false
-  }
-  const rule = editing.timing
-  return rule.kind === 'once'
-    ? finite(rule.at)
-    : rule.kind === 'interval'
-      ? finite(rule.minutes)
-      : rule.kind === 'daily' && typeof rule.time === 'string'
 }
 
 /** A mutation outlives its panel. Remounts share this state until it settles. */

@@ -570,7 +570,7 @@ const originalFactory = readFileSync(factoryPath, 'utf8')
 assertDigest(originalFactory, pin.builderFactorySha256, 'Builder factory')
 let factory = replaceOnce(
   originalFactory,
-  'const policy = packagesMacOS && unsigned ? undefined : resolveDesktopPolicyEnvironment(env)',
+  'const policy = !packagesWindows && unsigned ? undefined : resolveDesktopPolicyEnvironment(env)',
   'const policy = undefined'
 )
 factory = factory
@@ -584,13 +584,36 @@ factory = factory.replace(
   (_m, _q, spec) => 'import(' + JSON.stringify(new URL(spec, factoryUrl).href) + ')'
 )
 writeFileSync(join(output, 'factory.mjs'), factory)
+// Pack PNG-entry Windows tray icon from PX's tracked bitmaps so resources/tray.ico uses PX branding.
+const trayPngs = [
+  { size: 16, png: readFileSync(join(root, 'build/tray-16.png')) },
+  { size: 32, png: readFileSync(join(root, 'build/tray-32.png')) },
+  { size: 256, png: readFileSync(join(root, 'build/icon-256.png')) }
+]
+const trayHeader = Buffer.alloc(6 + 16 * trayPngs.length)
+trayHeader.writeUInt16LE(0, 0)
+trayHeader.writeUInt16LE(1, 2)
+trayHeader.writeUInt16LE(trayPngs.length, 4)
+let trayOffset = trayHeader.length
+trayPngs.forEach((entry, index) => {
+  const at = 6 + 16 * index
+  trayHeader.writeUInt8(entry.size % 256, at)
+  trayHeader.writeUInt8(entry.size % 256, at + 1)
+  trayHeader.writeUInt16LE(1, at + 4)
+  trayHeader.writeUInt16LE(32, at + 6)
+  trayHeader.writeUInt32LE(entry.png.length, at + 8)
+  trayHeader.writeUInt32LE(trayOffset, at + 12)
+  trayOffset += entry.png.length
+})
+const trayIconPath = join(output, 'tray.ico')
+writeFileSync(trayIconPath, Buffer.concat([trayHeader, ...trayPngs.map((entry) => entry.png)]))
 const cfg = `import {createElectronBuilderConfig} from './factory.mjs';
 process.env.ELECTRON_BUILDER_7Z_FILTER ??= 'BCJ';
 const config=createElectronBuilderConfig({...process.env,DSH_DESKTOP_UNSIGNED:'1',DSH_DESKTOP_TARGET_PLATFORM:'win32',DSH_DESKTOP_TARGET_ARCH:'x64',DSH_DESKTOP_APP_ID:${JSON.stringify(appId)},DSH_DESKTOP_BUILD_COMMIT:${JSON.stringify(ownHead)},DSH_DESKTOP_BUILD_DIRTY:${JSON.stringify(ownDirty ? '1' : '0')}},process.platform,process.arch,${JSON.stringify(pxRuntime)});
 config.appId=${JSON.stringify(appId)};config.productName='DSH-PX Desktop';config.protocols=[{name:'DSH-PX Desktop',schemes:['dsh-px']}];
 config.extraMetadata={...config.extraMetadata,name:'dsh-px-desktop',version:${JSON.stringify(products.desktop.version)},main:'lib/px-bootstrap.cjs',dshDesktopAppId:config.appId,dshPx:{packVersion:${JSON.stringify(products.pack.version)},protocolGeneration:${products.protocolGeneration},upstreamCommit:${JSON.stringify(expected)},upstreamVersion:${JSON.stringify(pin.version)},candidate:${candidate},sourceCommit:${JSON.stringify(ownHead)},sourceDirty:${ownDirty}}};
 config.files=config.files.filter(f=>f!=='lib/main.js');config.files.push('lib/px-main.mjs','lib/px-bootstrap.cjs','lib/px-updates.mjs','lib/px-update-preload.cjs','lib/px-updates.html','lib/px-updates-renderer.js',${brandedPreloads.map((n) => JSON.stringify('lib/px-' + n)).join(',')});
-config.win.icon=${JSON.stringify(join(root, 'build/icon.png'))};config.extraResources=config.extraResources.map(r=>r.to==='icon.png'?{...r,from:${JSON.stringify(join(root, 'build/icon.png'))}}:r);
+config.win.icon=${JSON.stringify(join(root, 'build/icon.png'))};config.extraResources=config.extraResources.map(r=>r.to==='icon.png'?{...r,from:${JSON.stringify(join(root, 'build/icon.png'))}}:r.to==='tray.ico'?{...r,from:${JSON.stringify(trayIconPath)}}:r);
 config.extraResources.push({from:${JSON.stringify(packArchive)},to:'px-pack.tgz'});
 config.extraResources.push({from:${JSON.stringify(distributionDir)},to:'px-distribution',filter:['distribution.json','distribution/*.tgz']});
 config.files=config.files.map(f=>typeof f==='object'&&f.to==='dsh'?{...f,from:${JSON.stringify(pxRuntime)}}:typeof f==='object'&&f.to==='dsh/node_modules'?{...f,from:${JSON.stringify(join(pxRuntime, 'node_modules'))}}:f);

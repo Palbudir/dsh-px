@@ -138,8 +138,7 @@ export function verifyPackOutput(directory, { products, nativePack, communityPin
         pins.some((pin) => {
           const included = community.get(pin.name)
           if (pin.compatibility !== undefined) {
-            const adapter =
-              pin.compatibility === 'qq-v1' ? 'qq' : pin.compatibility === 'im-mode-v1' ? 'im' : null
+            const adapter = pin.compatibility === 'qq-v1' ? 'qq' : null
             if (!adapter) return true
             const source = JSON.parse(
               readFileSync(new URL(`../config/${adapter}-community.json`, import.meta.url), 'utf8')

@@ -1,20 +1,28 @@
+import type { ImMessage } from '@deepseek-ai/dsh-im'
 import type { ChannelAttentionMessage } from './channel-attention'
+import type { ChannelInboxEvent } from './channel-inbox'
+import { isOfficialImProvider, type ChannelProvider } from '../channel-settings'
+import { splitImKey } from './official-im'
 
 export interface FeishuAccountBinding {
   botId: string
   fingerprint: string
+  provider?: ChannelProvider
+  satoriId?: string
 }
 export interface FeishuReplyRoute {
   messageId: string
   conversationId: string
   actorId: string
+  chatKey?: string
+  messageKey?: string
   threadId?: string
   rootId?: string
   parentId?: string
 }
 export interface FeishuTextEvidence {
   version: 1
-  channel: 'feishu'
+  channel: ChannelProvider
   botId: string
   fingerprint: string
   eventId: string
@@ -40,17 +48,19 @@ export function feishuEvidence(
   messageKey: string
 } {
   const e = value as FeishuTextEvidence
+  const expectedProvider = account?.provider ?? 'feishu'
   if (
     !account ||
+    !isOfficialImProvider(expectedProvider) ||
     !identifier(account.botId) ||
     !/^[a-f0-9]{64}$/.test(account.fingerprint) ||
     !e ||
     e.version !== 1 ||
-    e.channel !== 'feishu' ||
+    e.channel !== expectedProvider ||
     e.botId !== account.botId ||
     e.fingerprint !== account.fingerprint
   )
-    throw Error('飞书收件账号身份不匹配')
+    throw Error('渠道收件账号身份不匹配')
   if (
     !identifier(e.eventId) ||
     !identifier(e.messageId) ||
@@ -79,7 +89,7 @@ export function feishuEvidence(
     throw Error('飞书原消息回复路由不匹配')
   const event: FeishuTextEvidence = {
     version: 1,
-    channel: 'feishu',
+    channel: expectedProvider,
     botId: e.botId,
     fingerprint: e.fingerprint,
     eventId: e.eventId,
@@ -113,11 +123,105 @@ export function feishuEvidence(
     },
     // Provider redelivery and history:<id> observations share one message identity.
     messageKey: JSON.stringify([
-      'feishu',
+      expectedProvider,
       account.botId,
       account.fingerprint,
       event.conversation.id,
       event.messageId
     ])
+  }
+}
+
+/** Validate and normalize an admitted `@deepseek-ai/dsh-im` message for PX channel intake. */
+export function officialImEvidence(
+  message: ImMessage,
+  account: FeishuAccountBinding
+):
+  | {
+      envelope: ChannelInboxEvent
+      attention: ChannelAttentionMessage
+      messageKey: string
+    }
+  | undefined {
+  const provider = account?.provider ?? 'feishu'
+  const expectedBot = account?.satoriId ?? account?.botId
+  if (
+    !account ||
+    !isOfficialImProvider(provider) ||
+    !identifier(account.botId) ||
+    !identifier(expectedBot) ||
+    !/^[a-f0-9]{64}$/.test(account.fingerprint)
+  ) {
+    throw Error('渠道收件账号身份不匹配')
+  }
+  if (!message || message.chat?.bot !== expectedBot) {
+    throw Error('渠道收件账号身份不匹配')
+  }
+  if (message.sender?.self === true) {
+    return undefined
+  }
+  const text = typeof message.text === 'string' ? message.text : ''
+  if (!text.trim()) {
+    return undefined
+  }
+  if (text.length > 16000) {
+    throw Error('渠道收件正文超出容量限制')
+  }
+  const messageId = splitImKey(String(message.key ?? '')).id
+  const conversationId = message.chat.ref?.id
+  const actorId = message.sender?.id
+  const chatKey = String(message.chat.key ?? '')
+  const messageKeyRaw = String(message.key ?? '')
+  if (
+    !identifier(messageId) ||
+    !identifier(conversationId) ||
+    !identifier(actorId) ||
+    !identifier(chatKey) ||
+    !identifier(messageKeyRaw) ||
+    !['direct', 'group', 'topic'].includes(String(message.chat.ref?.type))
+  ) {
+    throw Error('官方 IM 收件证据格式无效')
+  }
+  if (
+    (message.thread?.id !== undefined && !identifier(message.thread.id)) ||
+    (message.thread?.root !== undefined && !identifier(message.thread.root))
+  ) {
+    throw Error('官方 IM 话题回复路由无效')
+  }
+  const kind: 'direct' | 'group' = message.chat.ref.type === 'direct' ? 'direct' : 'group'
+  const mentioned = Boolean(message.mentions?.self)
+  const at = new Date(Number.isFinite(message.time) ? message.time : Date.now()).toISOString()
+  const reply: Record<string, string> = {
+    chatKey,
+    messageKey: messageKeyRaw,
+    messageId,
+    conversationId,
+    actorId,
+    ...(message.thread?.id ? { threadId: message.thread.id } : {}),
+    ...(message.thread?.root ? { rootId: message.thread.root } : {})
+  }
+  const envelope: ChannelInboxEvent = {
+    provider,
+    accountId: account.botId,
+    fingerprint: account.fingerprint,
+    eventId: messageKeyRaw,
+    messageId,
+    conversationId,
+    actorId,
+    kind,
+    mentioned,
+    at,
+    text,
+    reply
+  }
+  return {
+    envelope,
+    attention: {
+      conversationId,
+      kind,
+      mentioned,
+      self: false
+    },
+    messageKey: JSON.stringify([provider, account.botId, account.fingerprint, conversationId, messageId])
   }
 }

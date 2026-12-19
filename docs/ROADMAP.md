@@ -6,18 +6,18 @@
 
 ## 当前基线与维护重点
 
-当前源码目标是 Pack / Desktop `0.13.0-alpha.1`，兼容代际为 13，需先升级 Desktop，基于锁定的 DSH `0.2.2-rc.5`；可下载安装的版本以 Releases 为准。长期维护与升级规范见 [维护手册](maintenance/README.md)。产品形态为插件整合包与预装整合包的官方源码衍生 Desktop；浏览器复用同一套插件。旧外壳的历史功能和发布记录不代表当前宿主职责，当前边界以 [STATUS.md](STATUS.md) 为准。
+当前源码目标是 Pack / Desktop `0.14.0-alpha.1`，兼容代际为 14，需先升级 Desktop，基于锁定的 DSH `0.3.0-rc.4`；可下载安装的版本以 Releases 为准。长期维护与升级规范见 [维护手册](maintenance/README.md)。产品形态为插件整合包与预装整合包的官方源码衍生 Desktop；浏览器复用同一套插件。旧外壳的历史功能和发布记录不代表当前宿主职责，当前边界以 [STATUS.md](STATUS.md) 为准。
 
-| 工作               | 归属                     | 当前行为与持续验收边界                                                             |
-| ------------------ | ------------------------ | ---------------------------------------------------------------------------------- |
-| 定时任务与完成通知 | workspace / 原生 DSH     | 保留入队与原生终态关联；验证慢投递、取消、恢复与重复执行                           |
-| 活动诊断与宿主退出 | workbench / 官方 Desktop | 插件仅提供已观察范围的活动快照；退出和重启归宿主，观测为零不代表空闲               |
-| 安装与升级恢复     | Desktop 装配             | 核对真实安装器、来源与 Pack 清单；保留用户声明、禁用项和损坏原件，限制恢复副本数量 |
-| 两种产品的更新     | Desktop / updater        | Desktop 优先差分并验证完整结果；整个 Pack 独立更新，启动失败回退前一组合           |
-| 长历史与存储故障   | taskflow / workspace     | 分页读取有界；插件存储故障不牵连正文，恢复不重复执行任务                           |
-| 工具栏、草稿与侧栏 | 客户端插件               | 切换保留输入；多窗口冲突明确提示；缺少依赖时显示实际限制                           |
-| 显示与交互         | 客户端插件               | Web 与 Desktop 分别检查缩放、窄窗口、键盘、主题与减少动态效果                      |
-| 审查与发布         | CI / 维护者              | 候选提交做一次独立 DS Flash 审查；普通 CI、来源校验、实际安装与更新验收            |
+| 工作               | 归属                     | 当前行为与持续验收边界                                                                               |
+| ------------------ | ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| 官方定时与产物视图 | DSH 原生                 | `dsh-px-schedules` 与 `dsh-px-artifacts` 已于 0.14 退役，回归原生 `dsh-schedule` / `ui-deliverables` |
+| 活动诊断与宿主退出 | workbench / 官方 Desktop | 插件仅提供已观察范围的活动快照；退出和重启归宿主，观测为零不代表空闲                                 |
+| 安装与升级恢复     | Desktop 装配             | 核对真实安装器、来源与 Pack 清单；保留用户声明、禁用项和损坏原件，限制恢复副本数量                   |
+| 两种产品的更新     | Desktop / updater        | Desktop 优先差分并验证完整结果；整个 Pack 独立更新，启动失败回退前一组合                             |
+| 长历史与存储故障   | taskflow / workspace     | 分页读取有界；插件存储故障不牵连正文，恢复不重复执行任务                                             |
+| 工具栏、草稿与侧栏 | 客户端插件               | 切换保留输入；多窗口冲突明确提示；缺少依赖时显示实际限制                                             |
+| 显示与交互         | 客户端插件               | Web 与 Desktop 分别检查缩放、窄窗口、键盘、主题与减少动态效果                                        |
+| 审查与发布         | CI / 维护者              | 候选提交做一次独立 DS Flash 审查；普通 CI、来源校验、实际安装与更新验收                              |
 
 已确认 P0、P1、P2 问题须先修复并复核。验证环境限制和未复现的历史现象单独列入后续验证，不写成已解决缺陷或通过结论。
 
@@ -31,7 +31,8 @@
 2. **Phase 1（分层纠偏与基础包瘦身，已完成）**：将飞书渠道与跨渠道协调从不可卸载的基础包 `dsh-px-workbench` 迁出为独立可选功能包 `dsh-px-channels`；将 `packages/shared/` 中仅服务单个插件的模块归还各自所属包，保持共享层精简纯正。
 3. **Phase 2（渠道合并与巨石模块拆解，已完成）**：合并原 `dsh-px-qq` 与飞书渠道及角色通信至 `dsh-px-channels`，提供统一渠道内核与多标签配置页；按领域重组 `dsh-px-memory` 并拆分全仓超长文件与巨石 React 组件，建立 DSH 宿主共享合约并系统压降 `any`，同时为 `dsh-px-computer` 引入面向未来虚拟机沙箱的桌面环境提供器抽象（`DesktopEnvironmentProvider`）。
 4. **Phase 3（上游补丁收敛、测试分层与 0.10.0 / 0.11.0 / 0.12.0 基座收口，已完成）**：将上游兼容补丁统一隔离至 `src/patches/`，整理 `test/` 目录为 `contracts/`、`integration/`、`unit/` 三层结构；完成 `0.10.0-alpha.1` 与 `0.11.0-alpha.1`（DSH `0.2.2-rc.5` + 全套社区插件 + 维护手册）发布；并在 `0.12.0-alpha.1`（兼容代际 12）完成全仓“人格 → 角色（Role）”彻底统一、全栈 Windows 原子落盘加固与仓库内建开发期四引擎验证框架 [`dev-harness/`](maintenance/DEV-VERIFICATION.md)。
-5. **Phase 4（独立长期助理核心演进，`0.13.0-alpha.1` 进行中）**：在整洁架构与 `0.2.2-rc.5` 基座上落地基于 WSL2 隔离的角色专属虚拟空间（`px-vm-wsl` + `RoleVmEnvironmentProvider` + `role_vm`）与虚拟空间渠道（`px-vm-channel` 接入 `ChannelInbox`），并在 `dsh-px-memory` 中上线记忆冲突重叠检测、单步 `replacesId` 原子替换与虚拟空间环境自我认知。
+5. **Phase 4（独立长期助理核心演进，`0.13.0-alpha.1` 已完成）**：在整洁架构与 `0.2.2-rc.5` 基座上落地基于 WSL2 隔离的角色专属虚拟空间（`px-vm-wsl` + `RoleVmEnvironmentProvider` + `role_vm`）与虚拟空间渠道（`px-vm-channel` 接入 `ChannelInbox`），并在 `dsh-px-memory` 中上线记忆冲突重叠检测、单步 `replacesId` 原子替换与虚拟空间环境自我认知。
+6. **Phase 5（DSH `0.3.0-rc.4` 架构收敛与原生能力对接，`0.14.0-alpha.1` 进行中）**：升级基座至 `dsh-v0.3.0-rc.4`（Cordis 4.2.1、React 19、`connection.admit()`、Node 26 / JDK 25）；电脑操作全面转向官方原生 `@deepseek-ai/dsh-cua` 默认开启（后台优先）并叠加 PX 硬禁止/确认护栏、独占 `ctx.browserUse` 三模式 Edge 与 WSL2 `role_vm`；飞书渠道全面迁移至官方 `@deepseek-ai/dsh-im-bundle` + `@deepseek-ai/dsh-feishu`，QQ 升级为官方扫码 Bot + `dsh-onebot-qq@0.12.1-px.1` 双模式；退役与官方重叠的 `dsh-px-schedules`、`dsh-px-artifacts` 及 `@xmanrui/dsh-im`，并升级 `dsh-better-sidebar@0.35.1`、`dsh-mnemon@0.5.72` 与 `dsh-context@0.97.0`。
 
 ### 既有能力收口与验收边界
 

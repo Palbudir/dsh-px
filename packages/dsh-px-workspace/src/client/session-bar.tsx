@@ -15,9 +15,7 @@ const panels = [
 const emptyPanel = { activePanelId: null }
 const defaultPanel = { getSnapshot: () => emptyPanel, subscribe: () => () => {} }
 const featureIcons: Record<string, string> = {
-  'px-artifacts': 'artifact',
   'px-notes': 'note',
-  'px-schedules': 'schedule',
   'dsh-px-taskflow': 'ledger',
   'dsh-px-memory': 'role',
   'dsh-px-computer': 'computer'
@@ -88,8 +86,8 @@ export function SessionBar({ ctx }: { ctx: Client }): unknown {
   const primaryPanels = primary.flatMap((type) => panelStates.filter((p) => p.type === type))
   const secondaryPanels = panelStates.filter((p) => !primary.includes(p.type))
   const groups = [
-    { label: '工作区', types: ['terminal', 'git', 'px-artifacts'] },
-    { label: '会话', types: ['subagent', 'px-notes', 'px-schedules'] },
+    { label: '工作区', types: ['terminal', 'git'] },
+    { label: '会话', types: ['subagent', 'px-notes'] },
     { label: '能力', types: ['dsh-px-memory', 'dsh-px-computer'] }
   ]
   const known = groups.flatMap((group) => group.types)

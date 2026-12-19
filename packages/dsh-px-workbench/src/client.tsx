@@ -31,7 +31,7 @@ const dependencyLabels: Record<string, string> = {
   sessions: '会话状态',
   uiWorkspace: '会话与工作区操作',
   conversation: '会话输入与引用',
-  betterSidebar: '侧边卡片（文件、产物、批注、定时任务、执行记录）',
+  betterSidebar: '侧边卡片（文件、批注、执行记录）',
   sidebarRight: '原生终端容器'
 }
 type CapabilityStore = ReturnType<typeof createCapabilities<Record<string, boolean>>>
@@ -126,7 +126,7 @@ function Workbench({ capabilities }: { capabilities: CapabilityStore }): unknown
           web）持有。重启、退出与客户端更新请使用宿主自身的入口；本整合包不控制这些操作，也不据此判断宿主状态。
         </p>
         <p style={{ fontSize: 12, opacity: 0.65 }}>
-          会话标签随当前服务保存；未保存的批注和定时草稿只保留在当前窗口，关闭前请保存。
+          会话标签随当前服务保存；未保存的批注草稿只保留在当前窗口，关闭前请保存。
         </p>
         {data?.activity.observedKnown ? (
           <p>

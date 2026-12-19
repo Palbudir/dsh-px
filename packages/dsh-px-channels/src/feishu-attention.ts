@@ -2,6 +2,7 @@ import { ChannelAttentionObserver } from './core/channel-attention-observer'
 import { analyzeChannelNotices } from './core/channel-attention-analysis'
 import { decideChannelAttention } from './core/channel-attention'
 import type { ChannelInbox } from './core/channel-inbox'
+import { providerDisplayName } from './core/official-im'
 import { ChannelError, channelRoute, type ChannelAccount } from './channel-settings'
 
 type Notice = ReturnType<ChannelInbox['notices']>[number]
@@ -39,8 +40,8 @@ export class FeishuAttention {
         return analyzeChannelNotices(
           this.host,
           {
-            provider: 'feishu',
-            label: '飞书',
+            provider: c.provider,
+            label: providerDisplayName(c.provider),
             roleId: rows[0].recipient.roleId,
             workspace: c.workspace,
             attention: c.attention

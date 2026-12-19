@@ -20,11 +20,11 @@ export function patchNativeRoleController(source: string): string {
   // Accept the original pinned artifact or exactly the existing PX model-selection overlay.
   if (
     ![
-      'c6ce8f8014d943c8f2dceaf7a9b184a56b2de757de6097938646549d2d2a9087',
-      'c5fd4ea46cb8bd40cf5c04de2c7dd8b8dfaa4a68c425e92555a96c9e17bbdf76'
+      'b01d403a8519fe3f1b18fd7f4a1733b345c0465582776f594d8d13b3b0310c28',
+      '65bd28996b0db1e9971f05a418526c6bb9fa5b4764218903cd498460888e398f'
     ].includes(digest(source))
   ) {
-    throw Error('Native role controller differs from pinned 0.2.2-rc.5')
+    throw Error('Native role controller differs from pinned 0.3.0-rc.4')
   }
   const patch = editor(source)
   const replace = patch.replace
@@ -96,8 +96,8 @@ export function patchNativeRoleController(source: string): string {
 
 /** Optional transport still passes through native placeholder, error and draft-address bookkeeping. */
 export function patchNativeRoleSessionClient(source: string): string {
-  if (digest(source) !== 'e9af25a01168a8405730c107471cbd6befccfab3294e793b10e1467c57255852') {
-    throw Error('Native session client differs from pinned 0.2.2-rc.5')
+  if (digest(source) !== '342d90e4843ff89d91e6fba1d7ad9749f102bb375480667a6197025466230054') {
+    throw Error('Native session client differs from pinned 0.3.0-rc.4')
   }
   const patch = editor(source)
   patch.replace('async create(opts={}){', 'async create(opts={},transport){', 2)
@@ -124,9 +124,9 @@ export function patchNativeRoleWorkspaceClient(source: string): string {
     !source.includes('id:`@deepseek-ai/dsh-client-ui-workspace`') ||
     start < 0 ||
     end < start ||
-    digest(source.slice(start, end)) !== 'ab0227d493c5fd53d44b61f70d63356e8a40d5f2af1f0741d50e791f5576e625'
+    digest(source.slice(start, end)) !== '41f8ab73ec04adf5507bea5f01d42b24278bcdc64835f95d674dc2bfcd5a6bd8'
   ) {
-    throw Error('Native workspace navigation differs from pinned 0.2.2-rc.5')
+    throw Error('Native workspace navigation differs from pinned 0.3.0-rc.4')
   }
   const patch = editor(source)
   patch.replace('super(ctx,`uiWorkspace`);', 'super(ctx,`uiWorkspace`);this.pxRoleNavigationVersion=1;')

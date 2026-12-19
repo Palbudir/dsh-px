@@ -4,7 +4,14 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore from '@deepseek-ai/dsh-session'
+import { checkSessionLog, SessionId, type SessionHeader } from '@deepseek-ai/dsh-session'
+import {
+  ArraySessionData,
+  SessionDataService,
+  type SessionData,
+  type SessionDataCreateOptions
+} from '@deepseek-ai/dsh-session-data'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import type { UserMessage } from '@deepseek-ai/dsh-llm'
 import { ChannelInbox } from '../../packages/dsh-px-channels/src/core/channel-inbox'
 import {
@@ -15,16 +22,35 @@ import { recoverStoredAdmission } from '../../packages/dsh-px-channels/src/core/
 
 async function fixture(t: any) {
   const root = mkdtempSync(join(tmpdir(), 'px-channel-admit-')),
-    app: any = new Context(),
-    fiber = app.plugin(SessionStore)
+    app: any = new Context()
+  class TestSessionData extends SessionDataService {
+    protected override async createData(
+      header: SessionHeader,
+      options: SessionDataCreateOptions
+    ): Promise<SessionData> {
+      return new ArraySessionData(
+        checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, 'snapshot'),
+        this
+      )
+    }
+    override open(): Promise<never> {
+      throw new Error('unused')
+    }
+  }
+  const dataFiber = app.plugin(TestSessionData)
+  const fiber = app.plugin(SessionStore)
+  await dataFiber.await()
   await fiber.await()
   let host: any
-  const scope = app.inject(['sessions'], (ctx: any) => {
+  const scope = app.inject(['sessions', 'sessionData'], (ctx: any) => {
     host = ctx
   })
   await scope.await()
-  const session = host.sessions.create('native-channel'),
-    owner = { provider: 'feishu', accountId: 'bot', fingerprint: 'a'.repeat(64) },
+  const sessionData = await host.sessionData.create(SessionId('native-channel'), {})
+  const session = host.sessions.prepare(sessionData, { mode: 'create' })
+  const detachSession = host.sessions.enter(session)
+  host.sessions.announce(session)
+  const owner = { provider: 'feishu', accountId: 'bot', fingerprint: 'a'.repeat(64) },
     inbox = new ChannelInbox(join(root, 'inbox.sqlite'), owner),
     recipient = { roleId: 'role-a', routeRevision: 1 },
     claim = { ...recipient, epoch: 'epoch', sessionId: session.id, requestId: 'request' }
@@ -67,8 +93,10 @@ async function fixture(t: any) {
   t.after(async () => {
     inbox.close()
     detach()
+    detachSession()
     await scope.dispose()
     await fiber.dispose()
+    await dataFiber.dispose()
     assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep))
     rmSync(root, { recursive: true, force: true })
   })

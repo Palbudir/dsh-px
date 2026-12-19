@@ -46,7 +46,14 @@ export function patchQqRegistryModule(original: string): string {
         await this.saveMapping();
     }`
   )
-  for (const kind of ['mapping', 'retired', 'switchable']) {
+  code = replaceExactCount(
+    code,
+    "await readFile(this.mappingPath(), 'utf8')",
+    "await this.pxRead(this.mappingPath(), 'mapping')",
+    2,
+    'QQ compatibility anchor mismatch: registry.js: mapping read'
+  )
+  for (const kind of ['retired', 'switchable']) {
     replace(
       'await readFile(this.' + kind + "Path(), 'utf8')",
       'await this.pxRead(this.' + kind + "Path(), '" + kind + "')"
@@ -64,8 +71,8 @@ export function patchQqRegistryModule(original: string): string {
     )
   }
   replace(
-    "await writeFile(this.mappingPath(), JSON.stringify(mapping, null, 2), 'utf8');",
-    'await qqAtomicText(this.mappingPath(), JSON.stringify(mapping, null, 2));'
+    "await writeFile(this.mappingPath(), serialized, 'utf8');",
+    'await qqAtomicText(this.mappingPath(), serialized);'
   )
   replace(
     "const tmpPath = this.retiredPath() + '.tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);\n            await writeFile(tmpPath, JSON.stringify(Array.from(this.retiredSessionIds), null, 2), 'utf8');\n            await rename(tmpPath, this.retiredPath());",

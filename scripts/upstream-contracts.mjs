@@ -20,12 +20,12 @@ import { gunzipSync } from 'node:zlib'
 export const UPSTREAM_LOCK = deepFreeze({
   schemaVersion: 1,
   registry: 'https://registry.npmjs.org',
-  hosts: ['0.2.2-rc.5'],
+  hosts: ['0.3.0-rc.4'],
   packages: {
     '@deepseek-ai/dsh-client-connection': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-XviNsfgW+N/HB9sHZCw2IjdJ1emDL7yK76s8+J/DJV/fdv8i/L8OOnZwsNHtPkeCO3QQYOV26OnoYnQYV6SqHg=='
+        '0.3.0-rc.4':
+          'sha512-UVvZcL+t3vnPVTediusW7YnTc9Q9DtDEHSNsduDDVnrW78OjoPflG/So9nB2Xfwloclm9cq5z72DuHV0G2Z5ww=='
       },
       files: [
         'package.json',
@@ -34,42 +34,42 @@ export const UPSTREAM_LOCK = deepFreeze({
         'lib/types/rpc.d.ts',
         'lib/types/rpc-host.d.ts',
         'lib/types/api-request-trust.d.ts',
-        'lib/types/browser-auth.d.ts',
+        'lib/types/authentication.d.ts',
         'lib/types/client/connection.d.ts'
       ],
       slices: [
         {
           file: 'lib/index.js',
-          anchor: 'requestRejection(request) {',
-          before: 30,
-          after: 30
+          anchor: 'admit(request) {',
+          before: 10,
+          after: 25
         }
       ]
     },
     '@deepseek-ai/dsh-host-webserver': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-eVfh6NE6j2C9ETGUFvM/z5+7GqbGLVysrINXLfofd2JM3QKbN/Qa4gZYNHwDQkR1gm6uG61s4OqrKcTa3kEGfQ=='
+        '0.3.0-rc.4':
+          'sha512-t5a96KQqvO3edhWT3005XU+2DvsRRa9wwhcOF9HtAH3NBHwFyUYYnOATIiTq7xkCoKdCGGHSRS2IMu7MMTmCXQ=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/index.d.ts']
     },
     '@deepseek-ai/dsh-client-ui-slots': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-gplorEkuJP+XA6PqyiVwMCSI+pPgXqE20bv9zT590oMm0AU1IBhpgonGPt+xQBmuTaQ/WeLfC8vkDt4/9BgiBA=='
+        '0.3.0-rc.4':
+          'sha512-NjJmId0TbdIcs0SPhpPxm7m9mPzqp3A3QXpjDLzXJYZ5lDiUBQGihJBHD2K/PHUaRQwbirHNHH3o28NdP/87Ug=='
       },
       files: [
         'package.json',
         'LICENSE',
-        'lib/types/index.d.ts',
-        'lib/types/renderer.d.ts',
-        'lib/types/store.d.ts'
+        'lib/types/client/index.d.ts',
+        'lib/types/client/renderer.d.ts',
+        'lib/types/client/store.d.ts'
       ]
     },
     '@deepseek-ai/dsh-client-ui-layout': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-BMLa9hsbhx6Jf6gYIvAyrtdt75yFETQP7WVTtHbDmvJ6S1KvhzHnowpchoJYV3VQHW4ZRJ3It45bjccSPVvWqw=='
+        '0.3.0-rc.4':
+          'sha512-OIZ7wOKCRz+CWehZCkpQ4KS2IkKcERcpw6SRnjs4x7evjGmwEmmsQywctd9RXjp0G/uuNj3Htu9rHor78OwgvQ=='
       },
       files: [
         'package.json',
@@ -82,8 +82,8 @@ export const UPSTREAM_LOCK = deepFreeze({
     },
     '@deepseek-ai/dsh-client-ui-sidebar': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-zG0uh7gPhAy8LUX/71uca8Exm8itMVz1SEWvoYsI34sHQuU6ufRwk4k9KEWZFhLhlZEcs8MSgUFJv2M4JrqOGQ=='
+        '0.3.0-rc.4':
+          'sha512-6/u2pBivXEjAq/wspL+xJd43u4X1/y3oaJBqXcGrJMqrIW3hk19XPAkAf5mW4DPyzu/nUv6DIKUZ6TzbShxJqA=='
       },
       files: [
         'package.json',
@@ -94,8 +94,8 @@ export const UPSTREAM_LOCK = deepFreeze({
     },
     '@deepseek-ai/dsh-client-ui-sidebar-right': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-tdkC2f4lzyn8QHXDEuAyvmB+XEezrRtXu09r1B4cnX2ouKy30iLkjrvyxF5NQIJrLDTUM5EQkAuRl10/WyiOwA=='
+        '0.3.0-rc.4':
+          'sha512-E9r1cJ767nAoYZmk0BaBzvQqsR9RA6JGARy3zv17VBIkS+l/RM6bRLwi0DYB34xOYYre4yPRmJwh1KbYVGpm0A=='
       },
       files: [
         'package.json',
@@ -111,8 +111,8 @@ export const UPSTREAM_LOCK = deepFreeze({
     },
     '@deepseek-ai/dsh-client-modules': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-cUfbUnVZcNNqwUUHccd6ocRzhL/OYiT86ETtUnrR9ktph7/KGAAyRktM419Cc7Xi1Qx4tKhs36G6iFPcdHVucA=='
+        '0.3.0-rc.4':
+          'sha512-tx/R6wvOZAcmEVT+s71S82PXTzpmMvKkfJBC+yoAsFyBgUaQLTeiRZHzGP0gUYXkvH3hRdC67q/vM5Qk22W37Q=='
       },
       files: [
         'package.json',
@@ -125,8 +125,8 @@ export const UPSTREAM_LOCK = deepFreeze({
     },
     '@deepseek-ai/dsh-app-boot': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-aGB6eK2UrmD64mXScIGqic5QtCNep9J/t7oAnCQIC9wFNhOm23hf/L8emNGofGLfZt4HBFLD3ZdceBgYCBb0ng=='
+        '0.3.0-rc.4':
+          'sha512-omNGDt9ASG++NbKPl1/lavpeHuQiipQwCWl/e3ZGgjb0Fx0aULRKVYwNX179Cpn5oGT+ObiVickEx+d9xqvWfQ=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/index.d.ts'],
       slices: [
@@ -140,22 +140,22 @@ export const UPSTREAM_LOCK = deepFreeze({
     },
     '@deepseek-ai/dsh-client-locale': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-4fz84aGUv2U7300PxkrKOu8lBKDlF88dan2icBtUcmDCIGrUL2UKGjDZYHv5gSQLNGvCjlecDcPPJ6IcPYeObQ=='
+        '0.3.0-rc.4':
+          'sha512-8otc4qF57i6/YpBvYjigTz2jwAvCA7h3Yt9sdNE+zbmgYMub+eQ7cTIPomu4CqhD395NYIjOy+DD0+Dkf2wdQw=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/client/index.d.ts']
     },
     '@deepseek-ai/dsh-client-ui-settings': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-4yyASIRM0tkDCeblxVeTsaJ5cGNZ9SMcgeHvjLDfWFK5WpasZHkHKp7rvu5Oil1qsQenLy1Y0nZCl99EvGP5Jw=='
+        '0.3.0-rc.4':
+          'sha512-VdCxsUj7eVN3BIrJdTJFKuL1GKAod5bugSzDEpXlLXi3JQUgNLwAqzis0x2yThTkNqSxqlxOoNdRBWzjth0Ddw=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/client/index.d.ts']
     },
     '@deepseek-ai/dsh-api-session-controller': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-LFCjaLsKMXnbnc4Rkdgu6bBS+vaFZ+kmPr1xMYw3OyHCoraA9x35ahHmurwHOnEi9KDh/nfdlrBDGButxdMhBQ=='
+        '0.3.0-rc.4':
+          'sha512-7zk89mwlce1THbk65GkWNUczkbNlsInNfUrdc8QWFTlX1KVFyOCxppWWpkDKTyLejrLFb75cPi1hoANPbvxn3A=='
       },
       files: [
         'package.json',
@@ -167,101 +167,136 @@ export const UPSTREAM_LOCK = deepFreeze({
     },
     '@deepseek-ai/dsh-client-ui-workspace': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-A4JdPuxOZ7fY/tF9YZ2lO/Ooc1oz5MugaBq4OoDvr4glBxU0qEVTfLulOxns/zUBHIms5a0hyHOBG62mYPElMQ=='
+        '0.3.0-rc.4':
+          'sha512-EPnQSugqwQuB3qxr6JiNR1szMQ7orSQqsGPJa/VvUM/439EX4+dMT+RwniBJ5xCy4d+81/g36Hn7TpIzNrw+9A=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/client/navigation.d.ts']
     },
     '@deepseek-ai/dsh-client-ui-session': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-j8KfzQKVn8lYOCaONPHW6Hw5wtfzuuPD30ZvE7pwF62bZDLaXfU4td5lWw+dgSu6OUIs2tl9jGe1chzdBCn9ag=='
+        '0.3.0-rc.4':
+          'sha512-AOBcd34TCz7xEV1hJ1vaArZ/do7jvrU3FH3kGdiLdoMcmCLy9shyzERq54g5jOdL9tv06TPhWMdlVlWQlHUXBg=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/client/index.d.ts']
     },
+    '@deepseek-ai/dsh-client-ui-session-status': {
+      integrity: {
+        '0.3.0-rc.4':
+          'sha512-r9V4zVrcWoEhKrWNr7OQMA1al+trMFGvIOKzM47H0n9A/1aslpPzyMEv8Xn2g3xRMH9BVNEd2ZRZiOOueyW7Yg=='
+      },
+      files: ['package.json', 'LICENSE', 'lib/types/client/index.d.ts', 'lib/types/client/status.d.ts']
+    },
     '@deepseek-ai/dsh-client-ui-sidebar-files': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-3wREcLf34kgC0xeZjZV3NCUMh1kwPa+l+ol5QPrV4Ed1JgcTgTY6TV3m2x8KE2YgVL1lw+Rf4E9bKfz3y1Id8w=='
+        '0.3.0-rc.4':
+          'sha512-ERZXtXKhALMWRuFs1LTf7yFc+Yfc0BU22wtwwn6efAcrZHuHLlJWEIOPWkVuWXnYiMVi1rW3vhkvUgJCwijI2A=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/client/definition.d.ts', 'lib/types/client/index.d.ts']
     },
     '@deepseek-ai/dsh-util-workspace-path': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-PoYHkzmq9hlyXb5W6ITxi0K4l7bo7+GJLvCVN5CeWAP2JJZwRxdFFdfbzW2CZvEGPq1DQZpVv7hbDbM8z5a+kg=='
+        '0.3.0-rc.4':
+          'sha512-XgpRkMBGAEyjHrFpgKdjgDw7Afww81mm2YJqRS3D9mjfUiFpAs0rZ70PYJkEUj62EZlvUr8GjV8EIWBB476Nzw=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/file-address.d.ts', 'lib/index.js']
     },
     '@deepseek-ai/dsh-client-ui-renderer': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-uHUtl/ACIOAajiNW0A6VFmRkn86Vw+Uu4um4dJESMpcpjmKASK3IuSCb2jGG9fL1RQ9tNEsMhGi42C22vtAesA=='
+        '0.3.0-rc.4':
+          'sha512-I59Mj47QALCTGqI2NRIYx6c1cs6XoLUmr1Is1xv+I/MR/j3exUAjUugr80FFUDReZymew4YsYmmvztBJaQyhNQ=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/client/index.d.ts']
     },
     '@deepseek-ai/dsh-client-ui-conversation': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-WDmtmnpdsoleopdilRi6P7N5VjCaH+Hs2s2xRqr6OG+wYDp2FyWSNPV8zIA6I9iyPVnv8WoPc8Xr9V9Xb/BsiA=='
+        '0.3.0-rc.4':
+          'sha512-ioeslUNMnaKn11gzs2BeOJ6dgpJAL/u3nokV9+FpzUG5dcFBEV6jvC5Z1m9VX0k+mQ1kCn5/2o2K3EvpNBmcyw=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/client/index.d.ts']
     },
     '@deepseek-ai/dsh-session': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-77+MOBnQgwjfR1yPkLrnS2nlRECa0gfUt0jwMuTg9FniTz5ca8854m2jmi2F3iHDnQUt3lTwzmy0BLIrok+lZA=='
+        '0.3.0-rc.4':
+          'sha512-vlkSh3jp57+Goshcqkqu8J8aLp0PEGR2XIJr+6SRAL6lcZ6KFtG/dHHkI3PoPNSHDSkrhwm3gzWpd9qjtiQvjw=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/index.d.ts']
     },
     '@deepseek-ai/dsh-session-persistence': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-YqvB0p4VbHol+CDxH5ZOOd0qwzJL69MgbaF+srobkvq7Mu8IF0Q7lBLIYSMfeFvmrZgKwsKMV9YJjdAJl25yRQ=='
+        '0.3.0-rc.4':
+          'sha512-yfP0QqyUGbCTK6jTuSCWPM3kgE3j0+g79eUk74B0y3hi9LePHd+0294ARtgrdpcIZlU41BsiTUP8TaRPIKPjjg=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/index.d.ts']
     },
     '@deepseek-ai/dsh-api-workspace-controller': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-Z3E/MKGGwhVn7jToxQKrZ45C9SZkNciYhxtWxwJUyyieoTUmOW3OuCfPdmau12y7MRtdx5W6blXKmz/xbR+0WQ=='
+        '0.3.0-rc.4':
+          'sha512-U8JXGeuZhGxTUeZUkvryNkG0JOD5BJyqz2+Ux5cocXkDNJL4dNac2BotsLphwkj85JY1ANYMm9bdLiPSpnYO4A=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/index.d.ts']
     },
     '@deepseek-ai/dsh-web': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-qH9Hut1lh0DQ3OV5HoCQadyUYChe3iWkx+MCCmpDVbbFYIxtpK8ZD9OyPvK/JAB/KXb9RM54tPRFyLsUfkPK/w=='
+        '0.3.0-rc.4':
+          'sha512-NrNhC61Ur1XvkGKno/kzcQLlRvTz4hfxZ/PSjPXUpQvXHv/LxJX2DREf7rimHBN19Sn4W1nPil7FXseqtYBFRA=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/index.d.ts']
     },
     '@deepseek-ai/dsh-jobs': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-UBJGkH2d2Ur5Z1ICkB86zz2xJbujW/WipoP+UVnXW3FGcr1DReLVCmJvL3hMGKtggmofCnoZeayqqzaofuAmkQ=='
+        '0.3.0-rc.4':
+          'sha512-PwnFq87YmIAeEbTdQcoUs2OEk13iUOdZTDXW9YoNoy47kssG5+6THDMIJHXFc9cUNLuAzjTSr6SB+jcIrSgkvw=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/index.d.ts']
     },
     '@deepseek-ai/dsh-agent': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-nT7dv7OyNmtkGe50RfSlNp8QwbaP66LHr83sZ3wb9J6LJQINZHPhjxVamQ1h2JhnFfi8RSkajl6l2Kdp6GCGqw=='
+        '0.3.0-rc.4':
+          'sha512-Qlhtl2cExNJfN+Zd5HMtHHkknbQzrNDr0G9rwip3ZfLrfw2q4w6RWg5iFp6Dn0+gdY1Y/OGU4VnWxFwGi1/tug=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/index.d.ts']
     },
     '@deepseek-ai/dsh-system-prompt': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-XeKC54+m2N/euS/PoHpkTpE2Hp32NkFd+nlNeUzoyC+SKdIvo1RTcTQWY6DZcJm51znnd8B92V+mhfnppGbb6Q=='
+        '0.3.0-rc.4':
+          'sha512-b1Z7YzA/J9puF9dMRxA6uV96Olz15stIelecH4tQmjrhWzmn1ulmuQJC00K108BcByXTv5F9hsHniS+X6z+5Vg=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/index.d.ts']
     },
     '@deepseek-ai/dsh-tools': {
       integrity: {
-        '0.2.2-rc.5':
-          'sha512-Zowk7V8KjdJBaE9d6l7q782lre69SI29XP8/ZloVhbyo9+3CH/U7LRmEECDXA3OFN3O0abwm1aZEOAcRGEh4mg=='
+        '0.3.0-rc.4':
+          'sha512-EuEe1gULlq9SfKAmFnptEJ/XCBTDZLmMrtNjieQIzexnk/v3LCZTaerfArYh/g69/qoJ0yil8FR9OP7oGY6HLQ=='
       },
       files: ['package.json', 'LICENSE', 'lib/types/index.d.ts']
+    },
+    '@deepseek-ai/dsh-cua': {
+      integrity: {
+        '0.3.0-rc.4':
+          'sha512-X9L2MSgjb6Tsi1Nkxsx5dxOOE4vg9tYQz9e+Kr3EwrZGIwpCZyZQJnxSCElVTp0WTlv3t4gl/yv5925rwoplig=='
+      },
+      files: ['package.json', 'LICENSE', 'lib/types/index.d.ts', 'lib/types/protocol.d.ts']
+    },
+    '@deepseek-ai/dsh-browser-use': {
+      integrity: {
+        '0.3.0-rc.4':
+          'sha512-iapTOogcAkh9josKUCc5D4zVq+1y7cliFamncF1TW6bjDX11ukTqbWc2ckIm4W8o1BnjH5KOchucasu4Ssab5Q=='
+      },
+      files: ['package.json', 'LICENSE', 'lib/types/index.d.ts']
+    },
+    '@deepseek-ai/dsh-im': {
+      integrity: {
+        '0.3.0-rc.4':
+          'sha512-wJfuD1AOWs564HH89ZN1vowqV6Ybia+TPDrBE1FpAsonoWvoEGokj7dDDjWgsPfqcNN3W54G+Fj3Rkgm2zE1EA=='
+      },
+      files: ['package.json', 'LICENSE', 'lib/types/index.d.ts', 'lib/types/api.d.ts']
+    },
+    '@deepseek-ai/dsh-im-connector': {
+      integrity: {
+        '0.3.0-rc.4':
+          'sha512-2qn2V6fIb9aGXl+F9qdkzL3FfiCbfeCubg/oOb1QBH0rECBi+4swYEAddGxoOeZ2yIvT0ie/WwWGSNP8Ca75mA=='
+      },
+      files: ['package.json', 'LICENSE', 'lib/types/index.d.ts', 'lib/types/types.d.ts']
     }
   },
   services: {
@@ -278,7 +313,8 @@ export const UPSTREAM_LOCK = deepFreeze({
     sessions: [
       '@deepseek-ai/dsh-session',
       '@deepseek-ai/dsh-api-session-controller',
-      '@deepseek-ai/dsh-client-ui-session'
+      '@deepseek-ai/dsh-client-ui-session',
+      '@deepseek-ai/dsh-client-ui-session-status'
     ],
     sessionController: ['@deepseek-ai/dsh-api-session-controller'],
     sessionPersistence: ['@deepseek-ai/dsh-session-persistence'],
@@ -290,6 +326,10 @@ export const UPSTREAM_LOCK = deepFreeze({
     agents: ['@deepseek-ai/dsh-agent'],
     systemPrompt: ['@deepseek-ai/dsh-system-prompt'],
     tools: ['@deepseek-ai/dsh-tools'],
+    cua: ['@deepseek-ai/dsh-cua'],
+    browserUse: ['@deepseek-ai/dsh-browser-use'],
+    im: ['@deepseek-ai/dsh-im'],
+    imConnector: ['@deepseek-ai/dsh-im-connector'],
     settings: ['@deepseek-ai/dsh-client-ui-settings'],
     locale: ['@deepseek-ai/dsh-client-locale']
   },

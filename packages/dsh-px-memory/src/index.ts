@@ -238,7 +238,7 @@ export function apply(ctxInput: unknown): void {
       'memory: native segment job controller'
     )
   )
-  ctx.inject(['llm', 'tokenMeter', 'sessionProjections', 'agents'], (host) => {
+  ctx.inject(['llm', 'tokenMeter', 'sessions', 'sessionProjections', 'agents'], (host) => {
     host.effect(() => registerSegmentBoundary(host), 'memory: native stable segment cursor')
     void segments
       .ready()

@@ -1,10 +1,10 @@
 {
   "name": "dsh-onebot-qq",
-  "version": "0.11.2",
-  "derivedVersion": "0.11.2-px.1",
-  "url": "https://registry.npmjs.org/dsh-onebot-qq/-/dsh-onebot-qq-0.11.2.tgz",
-  "integrity": "sha512-fkEn2ioLSgECZa13CAW+T+eUKlM1rciiIck1Wqx9jPJkXcMMJIU+V7iewXfDzNEwnHY3EkQYGREfHseIp2atMA==",
-  "sourceCommit": "a6ab55b1102ecd633240e857b28426e21d34069c",
+  "version": "0.12.1",
+  "derivedVersion": "0.12.1-px.1",
+  "url": "https://registry.npmjs.org/dsh-onebot-qq/-/dsh-onebot-qq-0.12.1.tgz",
+  "integrity": "sha512-ftfx+zQ5T1TH5Q57lR0WcfBnkzAEeUELf3+Oc7y2X+riY+O+1g7JuU4DmFBFfG6rV/dmSljdhOkjL5JjefSrEw==",
+  "sourceCommit": "db4bfe4222adafad7b96dc2c7928e6ab44246731",
   "source": "https://github.com/mario841859784/dsh-onebot",
   "license": "BSD-3-Clause",
   "dependencies": {
@@ -15,9 +15,9 @@
     "ws": "8.22.0"
   },
   "files": {
-    "index.js": "2bb709a15976622790fed3a478d840948f0604f72c5f16aa6c8c232618fd8bcb",
-    "bridge.js": "59e5bbe9c038f5175a4b5b9f61efcfb117798df9232ae8ec597426486860810f",
-    "registry.js": "03c6bb8b459e9bbb822a3355f50b354d36058c2f2a45ba5e8e4cc097689d9a73",
+    "index.js": "c0e760873f60a4344cb50b63adbc2d34aa9c28a851d27a9ee07e0c0a4236ac6e",
+    "bridge.js": "73e38170c975640bed471c13e14a990220f81ff45e25e67ad07168db1c170cb3",
+    "registry.js": "515b14e7cea2ff8b4cd1dcad588d785e2f8765e3b327a91c6f8f9926f586b2ef",
     "commands.js": "5ca1999ff7b57dab3efd5295935db8d205aff7505ae0045347c378d238f8833e",
     "split.js": "455c77dbc2e996defa5ee718b9bfd17318f41515dfca1cf21338b65c678558c7",
     "prompt.js": "53634ad16898701c3c9c5dc63bc2cd76911d3a9d7a541d2cbaca0a371caaa1ab",

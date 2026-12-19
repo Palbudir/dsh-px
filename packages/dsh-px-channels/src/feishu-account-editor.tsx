@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestJson } from '../../shared/client-http'
+import { providerDisplayName } from './core/channel-provider'
 import type { ChannelAccount, ChannelConfiguration } from './channel-settings'
 
 type ValueChangeEvent = { target: { value: string } }
@@ -125,16 +126,18 @@ export function FeishuAccountEditor({
     setMembers((value) => [...new Set([...splitLines(value), memberId])].join('\n'))
   }
 
+  const channelLabel = providerDisplayName(draft.provider)
+
   return (
     <section className="px-card" aria-label="渠道设置草稿">
-      <h3>飞书账号设置</h3>
+      <h3>{channelLabel}账号设置</h3>
       <p className="px-muted">{draft.accountId} · 刷新状态不会覆盖这份草稿。</p>
       {error && <p role="alert">{error}</p>}
       <fieldset disabled={busy} style={{ border: 0, padding: 0, display: 'grid', gap: 12 }}>
         <label>
           任务授权成员（每行一个接收记录中的 ID，最多 32 个）
           <textarea
-            aria-label="飞书任务授权成员"
+            aria-label={`${channelLabel}任务授权成员`}
             value={members}
             onChange={(e: ValueChangeEvent) => setMembers(e.target.value)}
             rows={3}
@@ -281,7 +284,7 @@ export function FeishuAccountEditor({
         </label>
         <p>
           消息模式会即时生效。更换角色或目录会停止相关处理，新消息使用新会话，旧记录保留。启用后由 PX
-          接收文字，原生 IM 的独立聊天、卡片与命令流程不再同时运行；可在原生 IM 设置中恢复。
+          接管该官方 IM 机器人的角色与注意力路由，避免官方默认调度重复回复；关闭后立即恢复官方 IM 默认处理。
         </p>
         <div className="px-actions">
           <button className="px-primary" onClick={() => void save()}>

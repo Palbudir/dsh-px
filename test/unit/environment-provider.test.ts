@@ -5,23 +5,9 @@ import {
   HostWindowsEnvironmentProvider,
   type DesktopEnvironmentProvider
 } from '../../packages/dsh-px-computer/src/environment-provider'
-import { DesktopDriver, type LoadDriver } from '../../packages/dsh-px-computer/src/desktop-driver'
 
-function createMockDriverLoader(calls: string[]): LoadDriver {
-  return async () => ({
-    callTool: async (name: string) => {
-      calls.push(`call:${name}`)
-      return { rawJson: JSON.stringify({ content: [], structuredContent: {} }) }
-    },
-    shutdown: async () => {
-      calls.push('shutdown')
-    }
-  })
-}
-
-test('HostWindowsEnvironmentProvider exposes host-windows capabilities and manages driver lifecycle', async () => {
-  const calls: string[] = []
-  const provider = new HostWindowsEnvironmentProvider(createMockDriverLoader(calls))
+test('HostWindowsEnvironmentProvider exposes official native host-windows capabilities and scrubs browser env', async () => {
+  const provider = new HostWindowsEnvironmentProvider()
 
   assert.equal(provider.id, 'host-windows')
   assert.equal(provider.capabilities.kind, 'host-windows')
@@ -35,17 +21,12 @@ test('HostWindowsEnvironmentProvider exposes host-windows capabilities and manag
   const envNode = provider.browserLaunchEnv({ PATH: 'C:\\Windows', ELECTRON_RUN_AS_NODE: '1' }, false)
   assert.equal(envNode.ELECTRON_RUN_AS_NODE, undefined)
 
-  const driver = provider.createDesktopDriver()
-  assert.ok(driver instanceof DesktopDriver)
-  await driver.call('ping', {}, new AbortController().signal)
-  await provider.dispose()
-  assert.deepEqual(calls, ['call:ping', 'shutdown'])
+  await assert.doesNotReject(() => provider.dispose())
 })
 
 test('DesktopEnvironmentRegistry lists default host provider and supports registering a vm-guest provider', async () => {
-  const hostCalls: string[] = []
   const vmDisposed: string[] = []
-  const host = new HostWindowsEnvironmentProvider(createMockDriverLoader(hostCalls))
+  const host = new HostWindowsEnvironmentProvider()
   const registry = new DesktopEnvironmentRegistry(host)
 
   assert.equal(registry.defaultProvider(), host)
@@ -61,9 +42,6 @@ test('DesktopEnvironmentRegistry lists default host provider and supports regist
       isolatedFilesystem: true,
       isolatedNetwork: true,
       supportsBoundedInput: true
-    },
-    createDesktopDriver() {
-      return new DesktopDriver(createMockDriverLoader(vmDisposed))
     },
     browserLaunchEnv(hostEnv) {
       return { PATH: hostEnv.PATH ?? '', DSH_PX_SANDBOX: 'vm-win11' }

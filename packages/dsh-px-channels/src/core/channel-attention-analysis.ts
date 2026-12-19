@@ -3,7 +3,7 @@ import { renderRoleExpression, type RoleExpression } from '../../../shared/role-
 import type { ChannelNotice, AttentionDecision } from './channel-attention-observer'
 
 export interface ChannelAnalysisSettings {
-  provider: 'qq' | 'feishu'
+  provider: 'qq' | 'feishu' | 'qq-official'
   label: string
   roleId: string
   workspace: string

@@ -5,9 +5,7 @@
     "dsh-px-workbench",
     "dsh-px-taskflow",
     "dsh-px-workspace",
-    "dsh-px-artifacts",
     "dsh-px-annotations",
-    "dsh-px-schedules",
     "dsh-px-memory",
     "dsh-px-computer",
     "dsh-px-channels"

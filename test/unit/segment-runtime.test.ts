@@ -6,7 +6,9 @@ import { join, resolve, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Context } from '@deepseek-ai/cordis'
 import { createScope } from '@deepseek-ai/dsh-scope'
-import SessionStore from '@deepseek-ai/dsh-session'
+import { buildSessionHeader } from '@deepseek-ai/dsh-session'
+import SessionStore, { Session } from '@deepseek-ai/dsh-session-store'
+import { ArraySessionData, SessionDataService } from '@deepseek-ai/dsh-session-data'
 import SessionProjections from '@deepseek-ai/dsh-session-projection'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
 import Jobs from '@deepseek-ai/dsh-jobs-local'
@@ -70,41 +72,51 @@ async function fixture(t: any, capacity: number | null = 32768) {
   })
   app.provide('agents', { get: (id: string) => agents.get(id), list: () => [...agents.values()] })
   app.provide('pxContextPolicy', { describe: async () => ({ capacity: capacity ?? undefined }) })
-  for (const plugin of [SessionStore, SessionProjections, TokenMeter, Jobs, BasicCompactionEngine]) {
+  for (const plugin of [
+    SessionDataService,
+    SessionStore,
+    SessionProjections,
+    TokenMeter,
+    Jobs,
+    BasicCompactionEngine
+  ]) {
     const fiber = app.plugin(plugin, plugin === BasicCompactionEngine ? { auto: false } : {})
     fibers.push(fiber)
     await fiber.await()
   }
   let host: any
-  const feature = app.inject(['sessions', 'sessionProjections', 'tokenMeter', 'jobs'], (value: any) => {
-    host = value
-    registerSegmentBoundary(host)
-    host.jobs.attachController('segment-fixture')
-    // Only the Agent loop is simulated; sessions, metering, Jobs, Documents and compaction are native.
-    host.sessionProjections.register({
-      key: 'turnBoundary',
-      stateVersion: 1,
-      stateSchema: z.any(),
-      init: () => ({ openTurnStartSeq: null, lastStepBoundary: null }),
-      apply: (state: any, event: any) =>
-        event.type === 'turn/start'
-          ? { ...state, openTurnStartSeq: event.seq }
-          : event.type === 'turn/end'
-            ? { ...state, openTurnStartSeq: null }
-            : event.type === 'step/start'
-              ? { ...state, lastStepBoundary: { kind: 'start', seq: event.seq } }
-              : event.type === 'step/end'
-                ? { ...state, lastStepBoundary: { kind: 'end', seq: event.seq } }
-                : state
-    })
-    host.sessionProjections.register({
-      key: 'modelSelection',
-      stateVersion: 1,
-      stateSchema: z.any(),
-      init: () => ({ pending: null }),
-      apply: (state: any) => state
-    })
-  })
+  const feature = app.inject(
+    ['sessionData', 'sessions', 'sessionProjections', 'tokenMeter', 'jobs'],
+    (value: any) => {
+      host = value
+      registerSegmentBoundary(host)
+      host.jobs.attachController('segment-fixture')
+      // Only the Agent loop is simulated; sessions, metering, Jobs, Documents and compaction are native.
+      host.sessionProjections.register({
+        key: 'turnBoundary',
+        stateVersion: 1,
+        stateSchema: z.any(),
+        init: () => ({ openTurnStartSeq: null, lastStepBoundary: null }),
+        apply: (state: any, event: any) =>
+          event.type === 'turn/start'
+            ? { ...state, openTurnStartSeq: event.seq }
+            : event.type === 'turn/end'
+              ? { ...state, openTurnStartSeq: null }
+              : event.type === 'step/start'
+                ? { ...state, lastStepBoundary: { kind: 'start', seq: event.seq } }
+                : event.type === 'step/end'
+                  ? { ...state, lastStepBoundary: { kind: 'end', seq: event.seq } }
+                  : state
+      })
+      host.sessionProjections.register({
+        key: 'modelSelection',
+        stateVersion: 1,
+        stateSchema: z.any(),
+        init: () => ({ pending: null }),
+        apply: (state: any) => state
+      })
+    }
+  )
   await feature.await()
   const identities = new MemoryStore(join(root, 'memory.json')),
     history = new HistoryIndex(join(root, 'history.sqlite'), identities)
@@ -114,8 +126,14 @@ async function fixture(t: any, capacity: number | null = 32768) {
   let runtime = new SegmentRuntime(app, identities, bank, history, join(root, 'segments.sqlite'))
   await runtime.ready()
   const create = (id: string, singleTurn = false, sized = false, enable = true) => {
-    const session = host.sessions.create(id, { meta: { cwd: root } }),
-      agent: any = { id, session, options: { provider: 'fixture', model: 'fixture' } }
+    const data = new ArraySessionData(
+      { header: buildSessionHeader(id as any, { cwd: root }), events: [], inheritedEventCount: 0 as any },
+      host.sessionData
+    )
+    const session: any = Session.fromData(data, { mode: 'create' })
+    host.sessions.enter(session)
+    host.sessions.announce(session)
+    const agent: any = { id, session, options: { provider: 'fixture', model: 'fixture' } }
     const scope = createScope(app, agent)
     agent.ctx = scope.ctx
     scopes.push(scope)

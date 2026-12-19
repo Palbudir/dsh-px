@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "repository": "https://github.com/deepseek-ai/deepseek-harness.git",
-  "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
-  "version": "0.2.2-rc.5",
-  "compiledMainSha256": "837418111658dcc404ab991957dc3143af4c25dacf2781362a8785ee368fbb25",
-  "compiledHostSha256": "a0615d7ff792eda4dbd576dd4d0996ee150dd875d9dead8d72f1e9f1cd02fdb0",
-  "builderFactorySha256": "73608915307d975d582a93f434b2a00491c0cd219c8140af98ef614a19ebe6d2",
+  "commit": "22a53e17f6b4c38096bfa655da76c46f2f9887b3",
+  "version": "0.3.0-rc.4",
+  "compiledMainSha256": "51e29e769a85d4ff5181d9e9d838d981b98f292844ba690da335a8a1733c7b10",
+  "compiledHostSha256": "9026e66da6ea13b8e96ee28f91adc29000409b5a1816a193474622cc4dcd7c4a",
+  "builderFactorySha256": "34689073a4efcbf82ca34691793e6540798e421c6ac378f6697351f0be440f81",
   "preloadSha256": {
-    "preload-app.cjs": "cca56f6da8272f4b78b708a285816fcfd567e701f1248eab777d3943c50e233e",
-    "preload-welcome.cjs": "2d220e580102b6ffc2ce89e86ad4ee9041ef2745a06c372c0b33f8dc1d10a52d"
+    "preload-app.cjs": "2e6c749ec60ff7109dcd344f673d29457d57fb83acfa4a7ded94bb68e775b358",
+    "preload-welcome.cjs": "6da9eb0d69c38b5b91db5730ee9b4cf0f7fd63f2a9022469d8ec1fc0abc03cd3"
   }
 }

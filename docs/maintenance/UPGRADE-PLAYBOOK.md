@@ -2,7 +2,7 @@
 
 本规程将 DSH 基座升级、社区包派生升级、协议代际提升、全量验收与离线签名发版固化为可重复的工程步骤。正式发布策略与不变量同时受 [RELEASING.md](../RELEASING.md) 与 [PACKAGING.md](../PACKAGING.md) 约束。
 
-## 1. 升级 DSH 基座运行时（例如 `0.2.1-rc.3` → `0.2.2-rc.5`）
+## 1. 升级 DSH 基座运行时（例如 `0.2.2-rc.5` → `0.3.0-rc.4`）
 
 1. **拉取锁定提交并在隔离目录执行官方构建**：
    - 将目标 tag 浅克隆到忽略目录 `build-test/upstream-<ver>`，核对精确 40 位提交 SHA。
@@ -11,7 +11,7 @@
    - [native-desktop.json](../../config/native-desktop.json)：更新 `commit`、`version` 以及刚编译出的 `compiledMainSha256`、`compiledHostSha256`、`builderFactorySha256`、`preloadSha256`。
    - [release.yml](../../.github/workflows/release.yml)：同步更新 `UPSTREAM_COMMIT`（CI 会严格比对两者一致）。
    - [native-pack.json](../../config/native-pack.json)：同步 `hostVersion`、`upstreamCommit`、`@deepseek-ai/cordis`、全部 `@deepseek-ai/dsh-*` 与 `react` peer 版本。
-   - [upstream-contracts.mjs](../../scripts/upstream-contracts.mjs)：更新 `hosts` 与全部 25 个上游 npm 包的 SHA-512 SRI，运行 `projectTarball` 确认所有 `.d.ts` 与代码切片完整存在。
+   - [upstream-contracts.mjs](../../scripts/upstream-contracts.mjs)：更新 `hosts` 与全部 30 个上游 npm 包的 SHA-512 SRI，运行 `node scripts/verify-upstream-lock.mjs` 确认所有 `.d.ts` 与代码切片完整存在。
    - 根 [package.json](../../package.json) 与各 `packages/*/package.json`：更新 `@deepseek-ai/*` 版本并重新生成 `package-lock.json`（确认 `npm audit` 为 0 漏洞）。
 3. **逐一审计上游补丁与图标复现**：
    - 核对 `src/patches/native-*.ts` 与 `scripts/prepare-native-desktop.mjs` 的每个 SHA-256 与锚点；优先退役已被上游原生修复的补丁。
@@ -20,12 +20,11 @@
 
 ## 2. 升级社区原包与受管派生包
 
-| 类别                                      | 更新位置                                                                                                                                                                                            | 必做核验                                                                                                                     |
-| :---------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
-| 原样社区包（`dsh-context`、`dsh-mnemon`） | [community-plugins.json](../../config/community-plugins.json) · 根与 `dsh-px-memory` `package.json`                                                                                                 | 校验 npm SHA-512 SRI、`peerDependencies` 与新宿主兼容、验证 `px-knowledge-v2` 默认配置与子包（`documents`/`skills`）版本对齐 |
-| 侧栏内置包（`dsh-better-sidebar`）        | [sidebar-auth-compatibility.ts](../../src/patches/sidebar-auth-compatibility.ts) · [native-pack.json](../../config/native-pack.json)                                                                | 逐项检查 6 类旧补丁哪些已被上游吸收、更新 `sourceSha256`/`patchedSha256` 并用 `node --check` 验语法                          |
-| IM 兼容派生（`@xmanrui/dsh-im`）          | [im-community.json](../../config/im-community.json) · [im-compatibility.ts](../../src/patches/im-compatibility.ts)                                                                                  | 核对 8 个文件 SHA-256、更新压缩版 `lib/index.js` 标识符映射并运行 `verify-im-community`                                      |
-| QQ 兼容派生（`dsh-onebot-qq`）            | [qq-community.json](../../config/qq-community.json) · [qq-compatibility.ts](../../src/patches/qq-compatibility.ts) · [qq-compatibility-registry.ts](../../src/patches/qq-compatibility-registry.ts) | 核对全部受补丁文件与新增依赖（如 `silk-wasm`）、确认文件上传限制与模型守卫有效并运行 `verify-qq-community`                   |
+| 类别                                                                                                    | 更新位置                                                                                                                                                                                            | 必做核验                                                                                                                     |
+| :------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
+| 原样官方/社区包（`@deepseek-ai/dsh-im-bundle`、`@deepseek-ai/dsh-feishu`、`dsh-context`、`dsh-mnemon`） | [community-plugins.json](../../config/community-plugins.json) · 根与 `dsh-px-memory` `package.json`                                                                                                 | 校验 npm SHA-512 SRI、`peerDependencies` 与新宿主兼容、验证 `px-knowledge-v2` 默认配置与子包（`documents`/`skills`）版本对齐 |
+| 侧栏内置包（`dsh-better-sidebar`）                                                                      | [sidebar-auth-compatibility.ts](../../src/patches/sidebar-auth-compatibility.ts) · [native-pack.json](../../config/native-pack.json)                                                                | 逐项检查既有补丁哪些已被上游吸收、更新 `sourceSha256`/`patchedSha256` 并用 `node --check` 验语法                             |
+| QQ 兼容派生（`dsh-onebot-qq`）                                                                          | [qq-community.json](../../config/qq-community.json) · [qq-compatibility.ts](../../src/patches/qq-compatibility.ts) · [qq-compatibility-registry.ts](../../src/patches/qq-compatibility-registry.ts) | 核对全部受补丁文件与新增依赖（如 `silk-wasm`）、确认文件上传限制与模型守卫有效并运行 `verify-qq-community`                   |
 
 > 同步更新 [BASE-AND-PATCHES.md](BASE-AND-PATCHES.md)、[PLUGINS-MAP.md](PLUGINS-MAP.md)、[PLUGINS.md](../PLUGINS.md) 与 [NOTICE.md](../../NOTICE.md)。
 

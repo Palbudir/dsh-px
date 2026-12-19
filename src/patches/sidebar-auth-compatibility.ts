@@ -2,24 +2,24 @@ import { replaceExactOnce, sha256Hex, verifySourceSha256 } from './patch-primiti
 
 export const SIDEBAR_AUTH_SOURCE = {
   name: 'dsh-better-sidebar',
-  version: '0.33.0',
+  version: '0.35.1',
   integrity:
-    'sha512-ZWiFCkFe9dgl9YvzQSACs+N0stvdyx5SmDFeVrVSs7xQnbtEX78Z/55tmBDvcluBzNPiM5SS4hfa7Q8DgQDxsQ==',
-  sourceSha256: '85c0a7dc950f0b671aed06559f29cda357317c730addffea83017769f78cb6a6',
-  patchedSha256: '85c0a7dc950f0b671aed06559f29cda357317c730addffea83017769f78cb6a6',
-  patchId: 'px-sidebar-native-auth-v2'
+    'sha512-rpAIr0m0sAMsH4ZnxDM8qoHbOmzc4DbpjGxr6kk497eyZsVmhH8hsn4kSUT8L96fTJ45aeHHZ8peWeTDFSJPXw==',
+  sourceSha256: 'cd8c7a1b91a5069ef68e3dcdaf502462b09015257e9ed5c6fc9e33e9ea991cb0',
+  patchedSha256: 'cd8c7a1b91a5069ef68e3dcdaf502462b09015257e9ed5c6fc9e33e9ea991cb0',
+  patchId: 'px-sidebar-native-auth-v3'
 } as const
 
 /** Applied only to a private copied payload, never to an installed package or pnpm's shared store. */
 export function patchSidebarAuthentication(source: string): { code: string; sha256: string } {
   verifySourceSha256(source, SIDEBAR_AUTH_SOURCE.sourceSha256, '侧栏来源与已核验版本不一致，拒绝应用认证补丁')
   if (
-    !source.includes('const requestRejection = connection.requestRejection;') ||
+    !source.includes('const call = connection.admit;') ||
     !source.includes('async function sessionRootOf(base)')
   ) {
     throw new Error('侧栏认证或目录合约已变化，拒绝应用补丁')
   }
-  // Upstream 0.33.0 natively preserves session cwd via sessionRootOf/isAdoptableTop and checks native auth.
+  // Upstream 0.35.1 natively uses connection.admit and preserves session cwd via sessionRootOf/isAdoptableTop.
   const sha256 = sha256Hex(source)
   if (sha256 !== SIDEBAR_AUTH_SOURCE.patchedSha256) {
     throw Error('侧栏服务端摘要不一致：' + sha256)
@@ -28,9 +28,9 @@ export function patchSidebarAuthentication(source: string): { code: string; sha2
 }
 
 export const SIDEBAR_CLIENT_SOURCE = {
-  sourceSha256: 'ec71e4668fecdf8aead458c855aee092737e9f2e4387c1cc495cf6a41233f923',
-  patchedSha256: '181ecfa6efbbedab57975e0ede3e01d905aa0e25c7a07251d48c7ce6f9202f14',
-  patchId: 'px-sidebar-native-client-v6'
+  sourceSha256: 'c91bea861fff855799c1f5c436eff5939f1656d2d01913b90c741e0227fab678',
+  patchedSha256: '439b1b573da25340184467e6bc13b57b0799bafbf7d8326717757770b0a98dc5',
+  patchId: 'px-sidebar-native-client-v7'
 } as const
 
 /** Native shell owns transport/auth; HTML receives an absolute path before the upstream URL codec. */
@@ -82,9 +82,9 @@ export function patchSidebarHtmlViewer(source: string): string {
 }
 
 export const SIDEBAR_EDITOR_SOURCE = {
-  sourceSha256: '82af61620c0d5469197e45019dcf2161b23f95c93f8af61a31df1ec80435642a',
-  patchedSha256: 'fc7eec6786d6ca4ed9862205bb56360e65bd9fb7334ce11b50ff8177fabe92b1',
-  patchId: 'px-sidebar-native-html-v5'
+  sourceSha256: 'c55b0a9e83d00b9e28cd1fe6e868017a2513e5004ce81514c833b2391a546b18',
+  patchedSha256: '8d5ae7a149046ef00a818c54bdbe968b7e1a4465b47c7bd425a25da1cb75f35b',
+  patchId: 'px-sidebar-native-html-v6'
 } as const
 
 /** Retain the upstream editor/draft/save controls; delegate preview bytes to the PX native-file renderer. */
@@ -92,17 +92,17 @@ export function patchSidebarHtmlRenderer(source: string): { code: string; sha256
   verifySourceSha256(source, SIDEBAR_EDITOR_SOURCE.sourceSha256, '侧栏编辑器来源与固定版本不一致')
   const start =
     'html && mode === "preview" && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: ['
-  const end = '})] }),\n\t\t\tselectionPopup.popup !== null'
+  const end = '})] }),\n\t\t\tselectionSettings.enabled && selectionPopup.popup !== null'
   let code = replaceExactOnce(
     source,
     start,
-    'html && mode === "preview" && (ctx.get("pxHtmlPreview") ? (0, react.createElement)(ctx.get("pxHtmlPreview").component, {scope, path, content: draft ?? content, dirty, truncated: readOnly, className: sidebar_module_css_default.editorHtml}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [',
+    'html && mode === "preview" && (ctx.get("pxHtmlPreview") ? (0, react.createElement)(ctx.get("pxHtmlPreview").component, {scope, path, content: draft ?? content, dirty, truncated: readOnly, className: editor_module_css_default.editorHtml}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [',
     '侧栏 HTML 渲染合约已变化'
   )
   code = replaceExactOnce(
     code,
     end,
-    '})] })),\n\t\t\tselectionPopup.popup !== null',
+    '})] })),\n\t\t\tselectionSettings.enabled && selectionPopup.popup !== null',
     '侧栏 HTML 渲染合约已变化'
   )
   // Upstream 0.33.0 natively preserves in-flight draft edits on save and resolves document Markdown images via pathImages.

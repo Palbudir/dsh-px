@@ -1,6 +1,5 @@
 import { isValidDropzoneBox, type PxRoleVmService } from '../../shared/role-vm-contract'
 import { audienceOf, type SessionChannel } from '../../shared/subject-context'
-import { DesktopDriver } from './desktop-driver'
 import type { DesktopEnvironmentProvider, EnvironmentCapabilities } from './environment-provider'
 import { ComputerUseRefusal, type SessionStates } from './runtime'
 import type { ComputerHostContext } from './computer-tool-runtime'
@@ -27,14 +26,6 @@ export class RoleVmEnvironmentProvider implements DesktopEnvironmentProvider {
   }
 
   constructor(readonly manager: PxRoleVmService & { dispose: () => Promise<void> }) {}
-
-  createDesktopDriver(): DesktopDriver {
-    return new DesktopDriver(async () => {
-      throw new ComputerUseRefusal(
-        '角色专属虚拟空间请使用 role_vm 工具执行命令与交换区操作，不占用宿主机前台窗口。'
-      )
-    })
-  }
 
   browserLaunchEnv(): Record<string, string> {
     return {}

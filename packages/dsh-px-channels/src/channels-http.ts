@@ -3,6 +3,7 @@ import { rejectUnauthenticatedRequest, type HostAuthentication } from '../../sha
 import type { SessionChannel } from '../../shared/subject-context'
 import { readJsonBody } from './http'
 import type { ChannelSupervisor } from './core/channel-supervisor'
+import { findConnectorBot, officialImBotSummary, type OfficialImConnectorService } from './core/official-im'
 import {
   ChannelError,
   channelRoute,
@@ -15,21 +16,6 @@ import type { FeishuTasks } from './feishu-tasks'
 export interface ChannelsHttpResponse {
   writeHead(status: number, headers: Record<string, string>): unknown
   end(body: string): unknown
-}
-export interface ChannelsImService {
-  pxModeControlVersion?: number
-  listBots(): Promise<unknown[]>
-  describeBot(id: string): Promise<
-    | {
-        botId?: string
-        channel?: string
-        connected?: boolean
-        capabilities?: string[]
-        reception?: unknown
-        account?: { name?: unknown; fingerprint?: string }
-      }
-    | undefined
-  >
 }
 export interface ChannelsMemoryService {
   inspect(
@@ -62,7 +48,7 @@ export interface ChannelsHttpDeps {
   routeKey: (account: string, chat: string) => string
   getSettings: () => NativeChannelSettings | undefined
   getAvailable: () => boolean
-  getIm: () => ChannelsImService | undefined
+  getImConnector: () => OfficialImConnectorService | undefined
   getMemory: () => ChannelsMemoryService | undefined
   getSupervisor: () => ChannelSupervisor<ChannelAccount, FeishuChannel> | undefined
   synchronise: () => void
@@ -101,7 +87,7 @@ export function registerChannelsHttp(deps: ChannelsHttpDeps): void {
           }
           try {
             const settings = deps.getSettings()
-            const im = deps.getIm()
+            const imConnector = deps.getImConnector()
             const memory = deps.getMemory()
             const supervisor = deps.getSupervisor()
             if (!settings) {
@@ -110,39 +96,50 @@ export function registerChannelsHttp(deps: ChannelsHttpDeps): void {
             const parsedUrl = new URL(req.url ?? '/', 'http://127.0.0.1')
             if (req.method === 'GET' && parsedUrl.searchParams.has('describe')) {
               const id = parsedUrl.searchParams.get('describe')
-              if (!id || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) {
+              if (!id || !/^[A-Za-z0-9_.:-]{1,128}$/.test(id)) {
                 throw new ChannelError('机器人标识无效')
               }
-              if (!im) {
-                throw new ChannelError('原生 IM 服务未就绪', 503)
+              if (!imConnector) {
+                throw new ChannelError('官方 IM 连接器服务未就绪', 503)
               }
-              const description = await im.describeBot(id)
-              if (
-                description?.botId !== id ||
-                description.channel !== 'feishu' ||
-                !/^[a-f0-9]{64}$/.test(description.account?.fingerprint ?? '')
-              ) {
-                throw new ChannelError('账号身份无法确认', 409)
+              const bot = findConnectorBot(imConnector, id)
+              const summary = bot ? officialImBotSummary(bot, imConnector.state(bot.id)) : undefined
+              if (!summary) {
+                throw new ChannelError('未在官方 IM 连接器中找到该机器人或平台暂不支持', 404)
               }
               return sendJson(res, 200, {
-                accountId: id,
-                name:
-                  typeof description.account?.name === 'string' ? description.account.name.slice(0, 200) : id,
-                fingerprint: description.account!.fingerprint,
-                connected: description.connected === true,
-                supported:
-                  im.pxModeControlVersion === 1 &&
-                  description.capabilities?.includes('consumer-mode-control-px1') === true,
-                reception: description.reception ?? null
+                accountId: summary.botId,
+                connectorId: summary.connectorId,
+                provider: summary.channel,
+                platform: summary.platform,
+                name: summary.label.slice(0, 200) || summary.botId,
+                appId: summary.appId,
+                fingerprint: summary.fingerprint,
+                enabled: summary.enabled,
+                connected: summary.connected,
+                stateKind: summary.stateKind,
+                supported: true,
+                reception: {
+                  mode: 'im-waterfall',
+                  active: runtimes.get(summary.botId)?.connected() === true
+                }
               })
             }
             if (req.method === 'GET') {
-              let accounts: unknown[] = []
+              let accounts: Array<NonNullable<ReturnType<typeof officialImBotSummary>>> = []
               let discoveryError: string | undefined
               try {
-                accounts = im ? await im.listBots() : []
+                accounts = imConnector
+                  ? imConnector
+                      .list()
+                      .map((bot) => officialImBotSummary(bot, imConnector.state(bot.id)))
+                      .filter(
+                        (item): item is NonNullable<ReturnType<typeof officialImBotSummary>> =>
+                          item !== undefined
+                      )
+                  : []
               } catch (error) {
-                discoveryError = error instanceof Error ? error.message : '无法读取原生账号列表'
+                discoveryError = error instanceof Error ? error.message : '无法读取官方 IM 机器人列表'
               }
               const currentSettings = settings.read()
               return sendJson(res, 200, {
@@ -162,7 +159,7 @@ export function registerChannelsHttp(deps: ChannelsHttpDeps): void {
                         row
                       ])
                     )
-                    for (const row of memory?.channelBindings(account.accountId, 'feishu') ?? []) {
+                    for (const row of memory?.channelBindings(account.accountId, account.provider) ?? []) {
                       if (!known.has(row.channel.conversationId)) {
                         known.set(row.channel.conversationId, {
                           conversationId: row.channel.conversationId,
@@ -199,7 +196,7 @@ export function registerChannelsHttp(deps: ChannelsHttpDeps): void {
               const chat = body.conversationId
               if (
                 !runtime?.inbox.hasConversation(chat) &&
-                !(memory?.channelBindings(account.accountId, 'feishu') ?? []).some(
+                !(memory?.channelBindings(account.accountId, account.provider) ?? []).some(
                   (r) => r.channel.conversationId === chat
                 )
               ) {
@@ -210,7 +207,7 @@ export function registerChannelsHttp(deps: ChannelsHttpDeps): void {
                 { allowsChannel(roleId: string, provider: string, accountId: string): boolean } | undefined
               if (
                 !memory?.roles().some((p) => p.id === role) ||
-                resources?.allowsChannel(role, 'feishu', account.accountId) !== true
+                resources?.allowsChannel(role, account.provider, account.accountId) !== true
               ) {
                 throw new ChannelError('目标角色不可用或没有此账号的使用权', 403)
               }

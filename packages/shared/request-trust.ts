@@ -1,13 +1,22 @@
 interface Request {
+  method?: string
+  url?: string
   headers?: Record<string, string | string[] | undefined>
 }
 interface Response {
   writeHead: (status: number, headers: Record<string, string>) => unknown
   end: (body: string) => unknown
 }
-/** Public DSH Connection contract, present in both pinned 0.1 and 0.2 hosts. */
+/** Public DSH Connection contract: 0.3+ uses `admit()`, legacy mocks/0.2 use `requestRejection()`. */
 export interface HostAuthentication {
-  requestRejection(request: { headers: Record<string, string | string[] | undefined> }): 401 | 403 | undefined
+  admit?(request: {
+    headers: Record<string, string | string[] | undefined>
+    method?: string
+    url?: string
+  }): { rejection: 401 | 403 | 503 } | { peer: unknown }
+  requestRejection?(request: {
+    headers: Record<string, string | string[] | undefined>
+  }): 401 | 403 | undefined
 }
 
 /** Keep authentication with the host instead of treating loopback access as a login. */
@@ -16,7 +25,19 @@ export function rejectUnauthenticatedRequest(
   res: Response,
   connection: HostAuthentication | undefined
 ): boolean {
-  const rejection = connection?.requestRejection({ headers: req.headers ?? {} })
+  let rejection: 401 | 403 | 503 | undefined
+  if (connection && typeof connection.admit === 'function') {
+    const admitted = connection.admit({
+      headers: req.headers ?? {},
+      method: req.method,
+      url: req.url
+    })
+    rejection = admitted && 'rejection' in admitted ? admitted.rejection : undefined
+  } else if (connection && typeof connection.requestRejection === 'function') {
+    rejection = connection.requestRejection({ headers: req.headers ?? {} })
+  } else if (connection) {
+    rejection = 503
+  }
   if (!connection || rejection !== undefined) {
     res.writeHead(connection ? rejection! : 503, {
       'Content-Type': 'application/json; charset=utf-8',

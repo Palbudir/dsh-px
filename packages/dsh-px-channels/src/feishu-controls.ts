@@ -1,7 +1,8 @@
 import { channelControl, type ChannelControlAudit } from '../../shared/channel-control'
 import { questionAnswer, type ChannelInteractions } from './core/channel-interactions'
 import type { ChannelInbox, ChannelInboxEvent } from './core/channel-inbox'
-import { ChannelError, type ChannelAccount } from './channel-settings'
+import { sendOfficialImReply } from './core/official-im'
+import { ChannelError, isOfficialImProvider, type ChannelAccount } from './channel-settings'
 import type { FeishuTasks } from './feishu-tasks'
 
 const get = (ctx: any, key: string) => (ctx.get ? ctx.get(key) : ctx[key])
@@ -102,7 +103,7 @@ export class FeishuControls {
         meaning: 'authenticated-control-attempt-not-task-completion',
         ...(response ? { response } : {})
       }
-      const { appendPluginRecord } = await import('@deepseek-ai/dsh-session')
+      const { appendPluginRecord } = await import('@deepseek-ai/dsh-session-store')
       signal.throwIfAborted()
       const recorded = appendPluginRecord(agent.session, 'plugin:dsh-px/channel-control', audit)
       if (!(await get(this.host, 'sessions').flush(agent.session)))
@@ -141,12 +142,18 @@ export class FeishuControls {
           try {
             signal.throwIfAborted()
             if (!this.active()) throw new ChannelError('渠道接收已停止', 409)
-            const sent = await get(this.host, 'dshIm').replyChecked(event.accountId, event.reply, reply, {
+            const provider = isOfficialImProvider(event.provider) ? event.provider : 'feishu'
+            const sent = await sendOfficialImReply({
+              im: get(this.host, 'im'),
+              imConnector: get(this.host, 'imConnector'),
+              provider,
+              accountId: event.accountId,
               expectedFingerprint: event.fingerprint,
+              reply: event.reply,
+              text: reply,
+              operationId: intent.id,
               signal
             })
-            if (sent?.sent !== true || typeof sent.messageId !== 'string' || !sent.messageId)
-              throw Error('控制回执未确认')
             this.inbox.finishReply(intent.id, 'sent', { sent: true, messageId: sent.messageId })
           } catch (error: any) {
             this.inbox.finishReply(

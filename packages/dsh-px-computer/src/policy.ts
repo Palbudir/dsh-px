@@ -120,7 +120,10 @@ deny('电脑操作驱动与提示层', [
   'cua-driver.exe',
   'cua-driver-uia.exe',
   'cua-cursor-theme.exe',
-  'px-windows-input.exe'
+  'px-windows-input.exe',
+  'dsh-cua-windows.exe',
+  'dsh-cua-animator.exe',
+  'dsh-app-cast-helper.exe'
 ])
 // Start and search accept a typed program name and run it, which is a command line by another name.
 deny('开始菜单与系统搜索', [

@@ -36,8 +36,11 @@ export interface CompositionOptions {
   knowledgeDirectory?: string
 }
 const TRACKED = ['package.json', 'pnpm-lock.yaml', 'cordis.patch.yml', 'cordis.yml']
-const RETIRED_FEATURES: ReadonlyArray<{ name: string; replacedBy: string }> = [
-  { name: 'dsh-px-qq', replacedBy: 'dsh-px-channels' }
+const RETIRED_FEATURES: ReadonlyArray<{ name: string; replacedBy?: string }> = [
+  { name: 'dsh-px-qq', replacedBy: 'dsh-px-channels' },
+  { name: 'dsh-px-schedules' },
+  { name: 'dsh-px-artifacts' },
+  { name: '@xmanrui/dsh-im', replacedBy: '@deepseek-ai/dsh-im-bundle' }
 ]
 const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex')
 function readJson(path: string): any {
@@ -240,7 +243,10 @@ export async function provisionNativeComposition(
   )
   const retiredReplacements = new Set(
     RETIRED_FEATURES.filter(
-      (entry) => retiredOwned.has(entry.name) && manifest.dependencies?.[entry.replacedBy] === undefined
+      (entry): entry is { name: string; replacedBy: string } =>
+        Boolean(entry.replacedBy) &&
+        retiredOwned.has(entry.name) &&
+        manifest.dependencies?.[entry.replacedBy!] === undefined
     ).map((entry) => entry.replacedBy)
   )
   const bundles = selected.filter((n) => n !== 'dsh-px-pack' && !retiredOwned.has(n))
@@ -305,7 +311,8 @@ export async function provisionNativeComposition(
     channelsOwned: Boolean(specs['dsh-px-channels']),
     qqRetiredOwned: retiredOwned.has('dsh-px-qq'),
     qqRemovedIn09,
-    qqWasDisabled: !selected.includes('dsh-px-qq') || !wasEnabled
+    qqWasDisabled: !selected.includes('dsh-px-qq') || !wasEnabled,
+    retiredOwned: [...retiredOwned]
   })
   if (
     (distribution.community ?? []).some(

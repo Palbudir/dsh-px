@@ -71,7 +71,6 @@ export function stageQqCommunity(
   manifest.version = source.derivedVersion
   manifest.description = '社区 OneBot QQ 通道，含 DSH-PX 角色、权限和会话兼容适配'
   manifest.dependencies = source.dependencies
-  manifest.peerDependencies['@deepseek-ai/schemastery'] = '3.18.5'
   delete manifest.dsh.client
   manifest.dshPx = {
     compatibility: 'qq-v1',

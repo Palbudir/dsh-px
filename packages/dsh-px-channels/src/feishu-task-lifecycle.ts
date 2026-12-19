@@ -10,7 +10,8 @@ import type { NativeChannelAdmission } from './core/channel-admission'
 import { nativeModelSelection } from './core/native-model-selection'
 import { stopNativeTaskActors } from './core/native-task-stop'
 import { installChannelTaskAudience } from './channel-task-audience'
-import { ChannelError, type ChannelAccount } from './channel-settings'
+import { ChannelError, type ChannelAccount, type ChannelProvider } from './channel-settings'
+import { providerDisplayName } from './core/official-im'
 
 type AgentContext = Parameters<typeof import('@deepseek-ai/dsh-agent').installModelSelection>[0] & {
   effect(fn: () => unknown, label: string): void
@@ -95,6 +96,7 @@ export interface TaskLifecycleDeps {
 
 export function matchesTaskInput(
   memory: TaskMemoryService,
+  provider: ChannelProvider,
   accountId: string,
   agent: Agent,
   row: PendingChannelMessage
@@ -104,7 +106,7 @@ export function matchesTaskInput(
   return (
     agent.id === row.recipient.executionSessionId &&
     binding?.roleId === row.recipient.roleId &&
-    channel?.provider === 'feishu' &&
+    channel?.provider === provider &&
     channel.accountId === accountId &&
     channel.conversationId === row.event.conversationId &&
     channel.task?.rootSessionId === agent.id &&
@@ -147,7 +149,7 @@ export async function prepareTaskInput(
       !deps.isReceptionPaused() &&
       deps.authorized(row) &&
       deps.owns(agent) &&
-      matchesTaskInput(deps.memory(), deps.account.accountId, agent, row)
+      matchesTaskInput(deps.memory(), deps.account.provider, deps.account.accountId, agent, row)
   }
 }
 
@@ -172,7 +174,10 @@ export async function openTaskSession(
   }
   const live = agents.get(id)
   if (live) {
-    if (!deps.owns(live) || !matchesTaskInput(memory, deps.account.accountId, live, row)) {
+    if (
+      !deps.owns(live) ||
+      !matchesTaskInput(memory, deps.account.provider, deps.account.accountId, live, row)
+    ) {
       throw new ChannelError('已有任务会话归属不同', 409)
     }
     deps.created(live)
@@ -180,12 +185,12 @@ export async function openTaskSession(
   }
   const chatWorkspace = join(
     deps.account.workspace,
-    'feishu',
+    deps.account.provider,
     taskHash([deps.account.accountId, deps.account.fingerprint, row.event.conversationId])
   )
   const cwd = join(chatWorkspace, 'tasks', id)
   const channel: SessionChannel = {
-    provider: 'feishu',
+    provider: deps.account.provider,
     accountId: deps.account.accountId,
     conversationId: row.event.conversationId,
     access: 'public',
@@ -384,7 +389,10 @@ export function submitFeishuTask(
     recipient: origin.receipt.recipient
   }
   if (deps.isReceptionPaused() || !deps.leaseActive() || !deps.authorized(row)) {
-    throw new ChannelError('此飞书成员没有当前任务权限或渠道已停止接收', 403)
+    throw new ChannelError(
+      `此${providerDisplayName(deps.account.provider)}成员没有当前任务权限或渠道已停止接收`,
+      403
+    )
   }
   const rootId =
     options.action === 'continue' ? options.taskId : 'px-channel-task-' + taskHash([origin.id, row.recipient])

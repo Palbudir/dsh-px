@@ -79,7 +79,7 @@ export class FeishuTasks {
     this.host = host as TaskHostContext
     this.inbox = new ChannelInbox(
       join(directory, taskHash([account.accountId, account.fingerprint]) + '-tasks.sqlite'),
-      { provider: 'feishu', accountId: account.accountId, fingerprint: account.fingerprint }
+      { provider: account.provider, accountId: account.accountId, fingerprint: account.fingerprint }
     )
     this.dispatch = new ChannelDispatch(this.inbox, epoch, {
       selection: (row) =>
@@ -91,6 +91,7 @@ export class FeishuTasks {
     })
     this.interactions = createTaskInteractions({
       host: this.host,
+      provider: this.account.provider,
       inbox: this.inbox,
       stop: this.stop,
       errors: this.errors,
@@ -227,7 +228,7 @@ export class FeishuTasks {
       route!.routeRevision === row.recipient.routeRevision &&
       channels?.routeAvailable?.(c.accountId, row.event.conversationId) !== false &&
       c.authorizedUsers.includes(row.event.actorId) &&
-      resources?.allowsChannel(route!.roleId, 'feishu', c.accountId) === true
+      resources?.allowsChannel(route!.roleId, c.provider, c.accountId) === true
     )
   }
   private rootSource(id: string): { id: string; receipt: TaskReceipt } | undefined {
@@ -241,7 +242,7 @@ export class FeishuTasks {
       const rootId = channel?.task?.rootSessionId
       if (
         !rootId ||
-        channel.provider !== 'feishu' ||
+        channel.provider !== this.account.provider ||
         channel.accountId !== this.account.accountId ||
         channel.access !== 'public'
       ) {
@@ -289,11 +290,15 @@ export class FeishuTasks {
       this.memory().bind(agent.id, info.binding!.roleId, info.binding!.channel!, parent.id)
     }
     const channel = this.memory().inspect(agent.id)?.binding?.channel
-    if (channel?.provider !== 'feishu' || channel.accountId !== this.account.accountId || !channel.task) {
+    if (
+      channel?.provider !== this.account.provider ||
+      channel.accountId !== this.account.accountId ||
+      !channel.task
+    ) {
       return
     }
     if (!this.owns(agent, true) && !this.stoppingRoots.has(channel.task.rootSessionId)) {
-      throw new ChannelError('此飞书任务授权已失效', 403)
+      throw new ChannelError('此渠道任务授权已失效', 403)
     }
     this.actors.set(agent.id, agent)
     installChannelTaskAudience(agent.ctx, agent)
@@ -415,16 +420,10 @@ export class FeishuTasks {
     if (this.state.closed) {
       return Promise.resolve()
     }
-    if (this.disposal) {
-      return this.disposal
-    }
-    const work = this.finishDispose().finally(() => {
-      if (this.disposal === work) {
-        this.disposal = undefined
-      }
+    this.disposal ??= this.finishDispose().finally(() => {
+      this.disposal = undefined
     })
-    this.disposal = work
-    return work
+    return this.disposal
   }
   private async finishDispose(): Promise<void> {
     this.stop.abort(Error('渠道任务接入已停止'))

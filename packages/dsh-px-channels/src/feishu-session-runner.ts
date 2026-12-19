@@ -9,6 +9,7 @@ import type { ChannelInbox, PendingChannelMessage } from './core/channel-inbox'
 import type { ChannelDispatch } from './core/channel-dispatch'
 import type { ChannelInteractions } from './core/channel-interactions'
 import { nativeModelSelection } from './core/native-model-selection'
+import { providerDisplayName } from './core/official-im'
 import { ChannelError, channelRoute, type ChannelAccount } from './channel-settings'
 import type { FeishuTasks } from './feishu-tasks'
 import type { FeishuAttention } from './feishu-attention'
@@ -66,23 +67,6 @@ export interface FeishuPendingMessage {
   source?: { kind?: string; ingressId?: string }
   content?: Array<{ type?: string; text?: string }>
 }
-export interface FeishuImService {
-  historyChecked(
-    accountId: string,
-    reply: Record<string, string>,
-    args: Record<string, unknown>,
-    options: { expectedFingerprint: string; signal: AbortSignal }
-  ): Promise<unknown>
-  describeBot(
-    accountId: string
-  ): Promise<{ botId?: string; connected?: boolean; account?: { fingerprint?: string } } | undefined>
-  replyChecked(
-    accountId: string,
-    reply: Record<string, string>,
-    text: string,
-    options: { expectedFingerprint: string; signal: AbortSignal }
-  ): Promise<{ sent?: boolean; messageId?: string } | undefined>
-}
 export interface FeishuRunnerDeps {
   host: FeishuHostContext
   account: ChannelAccount
@@ -125,11 +109,11 @@ export async function openFeishuSession(
   const memory = deps.memory()
   const cwd = join(
     deps.account.workspace,
-    'feishu',
+    deps.account.provider,
     feishuHash([deps.account.accountId, deps.account.fingerprint, row.event.conversationId])
   )
   const channel: SessionChannel = {
-    provider: 'feishu',
+    provider: deps.account.provider,
     accountId: deps.account.accountId,
     conversationId: row.event.conversationId,
     access: 'public',
@@ -216,7 +200,10 @@ export async function openFeishuSession(
     { get(session: unknown): unknown; rename(session: unknown, title: string): void } | undefined
   >('sessionTitle')
   if (!existing && titles && !titles.get(handle.agent.session)) {
-    titles.rename(handle.agent.session, '飞书 · ' + row.event.conversationId)
+    titles.rename(
+      handle.agent.session,
+      `${providerDisplayName(deps.account.provider)} · ${row.event.conversationId}`
+    )
   }
   return handle.agent
 }
@@ -270,6 +257,7 @@ export function buildFeishuStatus(deps: {
   >('sessions')
   return {
     accountId: deps.account.accountId,
+    provider: deps.account.provider,
     accepting: deps.hasLease() && !deps.aborted,
     leaseHeld: deps.hasLease(),
     pending: deps.inbox.pending(20).map((row) => ({

@@ -283,8 +283,8 @@ test('a signed Pack adds a feature not compiled into Desktop without restoring a
   f.deployment.confirm()
   const file = join(f.profile, 'package.json'),
     manifest = JSON.parse(readFileSync(file, 'utf8'))
-  delete manifest.dependencies['dsh-px-schedules']
-  manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter((n: string) => n !== 'dsh-px-schedules')
+  delete manifest.dependencies['dsh-px-taskflow']
+  manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter((n: string) => n !== 'dsh-px-taskflow')
   writeFileSync(file, JSON.stringify(manifest))
   const future = f.pack('0.3.9-alpha.1', [...FEATURE_BUNDLES, 'dsh-px-future'])
   f.deployment.queue(f.deployment.stage(future.signed, future.bytes))
@@ -292,7 +292,7 @@ test('a signed Pack adds a feature not compiled into Desktop without restoring a
   f.deployment.confirm()
   const result = JSON.parse(readFileSync(file, 'utf8'))
   assert.ok(result.dependencies['dsh-px-future'])
-  assert.equal(result.dependencies['dsh-px-schedules'], undefined)
+  assert.equal(result.dependencies['dsh-px-taskflow'], undefined)
   assert.equal(
     JSON.parse(readFileSync(join(f.profile, 'node_modules/dsh-px-future/package.json'), 'utf8')).version,
     future.receipt.version
@@ -336,8 +336,8 @@ test('entire Pack switches native foundation and features; immutable host files 
   f.deployment.confirm()
   const manifestFile = join(f.profile, 'package.json'),
     manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
-  delete manifest.dependencies['dsh-px-schedules']
-  manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter((n: string) => n !== 'dsh-px-schedules')
+  delete manifest.dependencies['dsh-px-taskflow']
+  manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter((n: string) => n !== 'dsh-px-taskflow')
   writeFileSync(manifestFile, JSON.stringify(manifest))
   const receipt = f.deployment.stage(f.next.signed, f.next.bytes)
   assert.equal(f.deployment.read().active?.version, f.baseline.receipt.version)
@@ -351,7 +351,7 @@ test('entire Pack switches native foundation and features; immutable host files 
   )
   const updated = JSON.parse(readFileSync(manifestFile, 'utf8'))
   assert.equal(updated.dependencies.custom, '1.0.0')
-  assert.equal(updated.dependencies['dsh-px-schedules'], undefined)
+  assert.equal(updated.dependencies['dsh-px-taskflow'], undefined)
   assert.equal(readFileSync(join(f.profile, 'cordis.patch.yml'), 'utf8'), '# user-owned\n')
   assert.equal(await f.deployment.activate(), current) // older embedded Pack must not overwrite newer independent Pack
   assert.throws(

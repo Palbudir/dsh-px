@@ -26,11 +26,16 @@ function fixture(load: (id: string, signal: AbortSignal) => Promise<any[]>) {
       __ModuleLoader__: {
         load: (definition: any) => {
           plugin = definition.factory((name: string) => {
-            if (name === '@deepseek-ai/dsh-client-ui-primitives')
+            if (
+              name === '@deepseek-ai/dsh-client-ui-primitives' ||
+              name === '@deepseek-ai/dsh-client-ui-primitives/client'
+            )
               return {
                 rankByName: (items: any[], query: string) => items.filter((row) => row.name.includes(query))
               }
-            if (name === 'react' || name === 'react/jsx-runtime') return {}
+            if (name === 'react') return {}
+            if (name === 'react/jsx-runtime')
+              return { jsx: () => null, jsxs: () => null, Fragment: Symbol('Fragment') }
             throw Error('Unexpected native client dependency: ' + name)
           })
         }
@@ -127,7 +132,7 @@ test('patched pinned native client refreshes lookups and previews without a refe
   assert.equal(f.opened.length, 0, 'an old cached path must not open immediately')
   await delay(0)
   assert.equal(f.opened.length, 1)
-  assert.equal(f.opened[0], 'dsh-resource://file/session/a/v3')
+  assert.equal(f.opened[0], 'dsh-resource://file/session/a//project/v3')
   assert.deepEqual(Array.from(f.source.lexicon({ sessionId: 'b' })), ['other-private'])
 })
 

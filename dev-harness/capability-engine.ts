@@ -336,8 +336,10 @@ export async function runCapabilityEngine(workRoot: string): Promise<EngineRepor
           const pubAgent = rig.createSession('sess-guard-pub-01')
           const bashDenied = rig.checkToolGuards('bash', { command: 'whoami' }, pubAgent)
           assert.ok(bashDenied, 'Public Feishu session must block bash')
-          const computerDenied = rig.checkToolGuards('computer_control', { action: 'screenshot' }, pubAgent)
-          assert.ok(computerDenied, 'Public Feishu session must block computer_control')
+          const computerDenied = rig.checkToolGuards('cua', { action: 'screenshot' }, pubAgent)
+          assert.ok(computerDenied, 'Public Feishu session must block official cua')
+          const cuaCodeDenied = rig.checkToolGuards('cua_run_code', { code: 'return 1' }, pubAgent)
+          assert.ok(cuaCodeDenied, 'Public Feishu session must block cua_run_code')
           const jobListDenied = rig.checkToolGuards('job_list', {}, pubAgent)
           assert.ok(jobListDenied, 'Public Feishu session must block job_list')
 

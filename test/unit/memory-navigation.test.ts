@@ -1,7 +1,44 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
+import { readFileSync } from 'node:fs'
+import { Script } from 'node:vm'
 import { memoryNavigation } from '../../packages/dsh-px-memory/src/client/workspace-navigation'
+
+function loadSlotCore(): new () => any {
+  const code = readFileSync('node_modules/@deepseek-ai/dsh-client-ui-slots/lib/client.js', 'utf8')
+  let mod: any
+  new Script(code).runInNewContext({
+    window: {
+      __ModuleLoader__: {
+        load: (def: any) => {
+          mod = def.factory(() => ({
+            Service: class {},
+            jsx: () => null,
+            jsxs: () => null,
+            Fragment: Symbol('Fragment'),
+            createContext: () => ({}),
+            useContext: () => ({}),
+            useSyncExternalStore: () => ({}),
+            useEffect: () => {},
+            useState: () => [null, () => {}],
+            useRef: () => ({}),
+            useMemo: (fn: () => unknown) => fn(),
+            useCallback: (fn: unknown) => fn,
+            memo: (x: unknown) => x
+          }))
+        }
+      }
+    },
+    console,
+    URL,
+    Map,
+    Set,
+    Symbol,
+    queueMicrotask
+  })
+  return mod.SlotCore
+}
+const SlotCore = loadSlotCore()
 
 function setup(initiallyDeclared = true, events?: EventTarget) {
   const core = new SlotCore() as any

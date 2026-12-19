@@ -1,19 +1,19 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { WorkspaceStore } from '../../packages/dsh-px-workspace/src/store'
 import { apply } from '../../packages/dsh-px-workspace/src/index'
-test('disabling the schedule feature removes its route and stops automatic delivery; enabling restores the saved task', async (t) => {
+
+test('disabling annotations removes its routes while preserving saved annotations and legacy workspace.json compatibility', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'px-feature-')),
     previous = process.env.DSH_HOME
   process.env.DSH_HOME = root
   const coreOff: Array<() => void> = [],
     featureOff: Array<() => void> = [],
     routes = new Map<string, unknown>()
-  let runtime: any,
-    delivered = 0
+  let runtime: any
   t.after(() => {
     featureOff.reverse().forEach((f) => f())
     coreOff.reverse().forEach((f) => f())
@@ -21,20 +21,21 @@ test('disabling the schedule feature removes its route and stops automatic deliv
     else process.env.DSH_HOME = previous
     rmSync(root, { recursive: true, force: true })
   })
-  const store = new WorkspaceStore(join(root, 'storages', 'dsh-px-workspace', 'workspace.json'))
-  store.update((state) =>
-    state.schedules.push({
-      id: 'schedule-test',
-      sessionId: 'owner',
-      title: 'test',
-      prompt: 'fixture',
-      timing: { kind: 'once', at: Date.now() + 500 },
-      enabled: true,
-      nextAt: Date.now() + 500,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      history: [],
-      updatedAt: Date.now()
+  const dir = join(root, 'storages', 'dsh-px-workspace')
+  mkdirSync(dir, { recursive: true })
+  // Legacy pre-0.14 workspace.json containing retired schedules array must still load annotations cleanly.
+  writeFileSync(
+    join(dir, 'workspace.json'),
+    JSON.stringify({
+      version: 1,
+      annotations: [],
+      schedules: [{ id: 'legacy-schedule', title: 'retired' }]
     })
+  )
+  const store = new WorkspaceStore(join(dir, 'workspace.json'))
+  store.saveAnnotation(
+    { sessionId: 'owner', messageId: 'm1', quote: 'hello', note: 'keep me' },
+    { id: 'm1', seq: 1, time: 1, role: 'assistant', text: 'hello world' }
   )
   apply({
     inject: (names, callback) => {
@@ -46,12 +47,9 @@ test('disabling the schedule feature removes its route and stops automatic deliv
         sessions: { get: () => ({ header: { id: 'owner' }, snapshotEvents: () => [] }) },
         sessionController: {
           inspect: async () => ({ meta: { id: 'owner' }, events: [] }),
-          prompt: async () => {
-            delivered++
-            return { accepted: true }
-          }
+          prompt: async () => ({ accepted: true })
         },
-        connection: { requestRejection: () => undefined },
+        connection: { admit: () => ({ peer: {} }) },
         webServer: {
           register: (route) => {
             routes.set(route.path, route)
@@ -66,18 +64,18 @@ test('disabling the schedule feature removes its route and stops automatic deliv
       })
     }
   })
+  assert.equal(routes.has('/dsh-px-workspace/annotations'), false)
   assert.equal(routes.has('/dsh-px-workspace/schedules'), false)
   const owner = { effect: (fn: () => () => void) => featureOff.push(fn()) }
-  runtime.mount(owner, 'schedules')
-  assert.equal(routes.has('/dsh-px-workspace/schedules'), true)
+  runtime.mount(owner, 'annotations')
+  assert.equal(routes.has('/dsh-px-workspace/annotations'), true)
+  assert.equal(routes.has('/dsh-px-workspace/selection'), true)
   featureOff
     .splice(0)
     .reverse()
     .forEach((f) => f())
-  assert.equal(routes.has('/dsh-px-workspace/schedules'), false)
-  await new Promise((r) => setTimeout(r, 2200))
-  assert.equal(delivered, 0)
-  runtime.mount(owner, 'schedules')
-  await new Promise((r) => setTimeout(r, 2200))
-  assert.equal(delivered, 1)
+  assert.equal(routes.has('/dsh-px-workspace/annotations'), false)
+  assert.equal(routes.has('/dsh-px-workspace/selection'), false)
+  const reopened = new WorkspaceStore(join(dir, 'workspace.json'))
+  assert.equal(reopened.annotations('owner').total, 1)
 })

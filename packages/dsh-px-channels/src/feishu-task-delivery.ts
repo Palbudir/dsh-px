@@ -6,7 +6,8 @@ import { ChannelInteractions } from './core/channel-interactions'
 import { recoverStoredAdmission } from './core/channel-recovery'
 import { reconcileChannelAdmission } from './core/channel-admission'
 import { channelTaskOutput } from './channel-task-output'
-import { ChannelError, type ChannelAccount } from './channel-settings'
+import { providerDisplayName } from './core/official-im'
+import { ChannelError, type ChannelAccount, type ChannelProvider } from './channel-settings'
 import {
   taskServiceOf,
   type DeliverTaskReplyFn,
@@ -59,6 +60,7 @@ interface SessionPersistenceReader {
 
 export function createTaskInteractions(deps: {
   host: TaskHostContext
+  provider: ChannelProvider
   inbox: ChannelInbox
   stop: AbortController
   errors: Map<string, string>
@@ -99,7 +101,7 @@ export function createTaskInteractions(deps: {
     },
     10 * 60_000,
     {
-      label: '飞书',
+      label: providerDisplayName(deps.provider),
       maxCharacters: 4000,
       remoteAnswers: true,
       plainAnswers: false,
@@ -157,7 +159,7 @@ export function activateTaskRecovery(deps: TaskDeliveryDeps): Promise<void> {
       }
     }
     deps.stop.signal.throwIfAborted()
-    for (const row of deps.memory().channelBindings(deps.account.accountId, 'feishu')) {
+    for (const row of deps.memory().channelBindings(deps.account.accountId, deps.account.provider)) {
       if (row.channel.task?.rootSessionId === row.sessionId) {
         await deps
           .recoverOutputs(row.sessionId)
@@ -348,7 +350,7 @@ export function buildTaskStatus(
   const agents = taskServiceOf(deps.host)<TaskAgentsService>('agents')
   const records = deps
     .memory()
-    .channelBindings(deps.account.accountId, 'feishu')
+    .channelBindings(deps.account.accountId, deps.account.provider)
     .filter(
       (r) =>
         r.channel.task?.rootSessionId === r.sessionId &&
