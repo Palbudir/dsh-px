@@ -124,3 +124,59 @@ test('role mail settings use native CAS without replacing channel or third-party
   entry.options.disabled = true
   assert.equal(settings.readMail().componentEnabled, false)
 })
+
+test('channel configuration supports official feishu and qq-official bots, satoriId accountIds, and legacy default provider', () => {
+  const workspace = resolve('build-test')
+  const parsed = parseChannelConfiguration({
+    version: 1,
+    accounts: [
+      {
+        accountId: 'lark:cli_legacy',
+        fingerprint: 'a'.repeat(64),
+        enabled: true,
+        roleId: 'default',
+        workspace,
+        routeRevision: 1,
+        authorizedUsers: ['ou_owner'],
+        publicInstructions: 'legacy feishu',
+        attention: defaultChannelAttention()
+      },
+      {
+        provider: 'qq-official',
+        accountId: 'qq:102106848',
+        fingerprint: 'b'.repeat(64),
+        enabled: true,
+        roleId: 'default',
+        workspace,
+        routeRevision: 1,
+        authorizedUsers: ['qq_owner_openid'],
+        publicInstructions: 'official qq bot',
+        attention: { ...defaultChannelAttention(), mode: 'notifications', allowAgentChanges: true }
+      }
+    ]
+  })
+  assert.equal(parsed.accounts[0].provider, 'feishu')
+  assert.equal(parsed.accounts[1].provider, 'qq-official')
+  assert.equal(parsed.accounts[1].accountId, 'qq:102106848')
+  assert.throws(
+    () =>
+      parseChannelConfiguration({
+        version: 1,
+        accounts: [
+          {
+            provider: 'wechat',
+            accountId: 'wx:1',
+            fingerprint: 'c'.repeat(64),
+            enabled: false,
+            roleId: 'default',
+            workspace,
+            routeRevision: 1,
+            authorizedUsers: [],
+            publicInstructions: '',
+            attention: defaultChannelAttention()
+          }
+        ]
+      }),
+    /无效/
+  )
+})

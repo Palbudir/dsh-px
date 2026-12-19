@@ -2,7 +2,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, statSync } from 'node:f
 import { dirname } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { diagnostic } from './diagnostics'
-import type { Annotation, Message, Schedule, WorkspaceState } from './model'
+import type { Annotation, Message, WorkspaceState } from './model'
 import { quoteMatches } from './quote-text'
 import {
   errorCode,
@@ -18,14 +18,7 @@ import {
   type StorageStatus
 } from './store-persistence'
 
-export {
-  InputError,
-  identifier,
-  timing,
-  validateWorkspaceState,
-  type StorageStatus
-} from './store-persistence'
-export { Scheduler, type ScheduleInput } from './scheduler'
+export { InputError, identifier, validateWorkspaceState, type StorageStatus } from './store-persistence'
 
 export class WorkspaceStore {
   private state: WorkspaceState
@@ -41,7 +34,7 @@ export class WorkspaceStore {
       ) {
         throw new Error('无法读取会话工作区数据，请保留原文件并检查日志。' + String(error))
       }
-      this.state = { version: 1, annotations: [], schedules: [] }
+      this.state = { version: 1, annotations: [] }
     }
     this.revision = fileRevision(path)
     if (this.revision !== 'missing') {
@@ -61,7 +54,7 @@ export class WorkspaceStore {
     } catch (failure: unknown) {
       if (errorCode(failure) !== 'ENOENT') {
         ready = false
-        error = '批注与定时配置无法读取。原文件已保留；可恢复有效快照，会话正文和产物仍可查看。'
+        error = '批注配置无法读取。原文件已保留；可恢复有效快照，会话正文仍可查看。'
       }
     }
     const snapshots: StorageStatus['snapshots'] = []
@@ -73,7 +66,7 @@ export class WorkspaceStore {
           id,
           createdAt: statSync(snapshotPath).mtimeMs,
           annotations: state.annotations.length,
-          schedules: state.schedules.length
+          schedules: state.schedules?.length ?? 0
         })
       } catch {
         /* Only validated snapshots are offered for recovery. */
@@ -81,7 +74,7 @@ export class WorkspaceStore {
     }
     if (!existsSync(path) && ['last-good', 'previous'].some((id) => existsSync(`${path}.${id}.json`))) {
       ready = false
-      error = '批注与定时配置文件缺失。现有快照已保留，可恢复后继续使用。'
+      error = '批注配置文件缺失。现有快照已保留，可恢复后继续使用。'
     }
     return { ready, revision: fileRevision(path), ...(error ? { error } : {}), snapshots }
   }
@@ -98,17 +91,6 @@ export class WorkspaceStore {
       throw new InputError('存储文件已变化，请刷新后重试', 409)
     }
     const recovered = readState(`${path}.${snapshotId}.json`)
-    for (const schedule of recovered.schedules) {
-      schedule.enabled = false
-      schedule.nextAt = null
-      schedule.updatedAt = Math.max(now, schedule.updatedAt + 1)
-      for (const dispatch of schedule.history) {
-        if (['dispatching', 'queued', 'running'].includes(dispatch.status)) {
-          dispatch.status = 'uncertain'
-          dispatch.detail = '从备份恢复；请先检查目标会话的执行结果，再决定是否继续。'
-        }
-      }
-    }
     validateWorkspaceState(recovered)
     // Copy first: a failed replacement still leaves both the original and its preserved copy intact.
     if (revision !== 'missing') {
@@ -123,10 +105,6 @@ export class WorkspaceStore {
 
   snapshot(): WorkspaceState {
     return structuredClone(this.state)
-  }
-
-  schedules(): Schedule[] {
-    return structuredClone(this.state.schedules)
   }
 
   annotations(

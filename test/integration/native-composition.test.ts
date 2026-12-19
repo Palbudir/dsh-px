@@ -180,11 +180,11 @@ test('composition installs once, preserves disabled features and never restores 
   assert.match(readFileSync(join(f.profile, 'cordis.patch.yml'), 'utf8'), /disabled: true/)
   assert.equal(await provisionNativeComposition(f), 'unchanged')
   const m = f.manifest()
-  delete m.dependencies['dsh-px-schedules']
-  m.dsh.profile.bundles = m.dsh.profile.bundles.filter((n: string) => n !== 'dsh-px-schedules')
+  delete m.dependencies['dsh-px-taskflow']
+  m.dsh.profile.bundles = m.dsh.profile.bundles.filter((n: string) => n !== 'dsh-px-taskflow')
   f.save(m)
   await provisionNativeComposition(f)
-  assert.equal(f.manifest().dependencies['dsh-px-schedules'], undefined)
+  assert.equal(f.manifest().dependencies['dsh-px-taskflow'], undefined)
 })
 
 test('upgrade offers a new memory bundle once without restoring previously removed features', async (t) => {
@@ -276,12 +276,12 @@ test('damaged composition receipt is preserved and recovery does not reinstall a
   const f = fixture(t)
   await provisionNativeComposition(f)
   const m = f.manifest()
-  delete m.dependencies['dsh-px-schedules']
-  m.dsh.profile.bundles = m.dsh.profile.bundles.filter((n: string) => n !== 'dsh-px-schedules')
+  delete m.dependencies['dsh-px-taskflow']
+  m.dsh.profile.bundles = m.dsh.profile.bundles.filter((n: string) => n !== 'dsh-px-taskflow')
   f.save(m)
   writeFileSync(join(f.profile, '.dsh-px/composition-state.json'), 'broken receipt')
   assert.equal(await provisionNativeComposition(f), 'installed')
-  assert.equal(f.manifest().dependencies['dsh-px-schedules'], undefined)
+  assert.equal(f.manifest().dependencies['dsh-px-taskflow'], undefined)
   assert.equal(
     readdirSync(join(f.profile, '.dsh-px')).filter((n) => n.startsWith('composition-state.json.corrupt-'))
       .length,
@@ -318,13 +318,13 @@ test('missing composition receipt recovers managed declarations without reviving
   const f = fixture(t)
   await provisionNativeComposition(f)
   const m = f.manifest()
-  delete m.dependencies['dsh-px-schedules']
-  m.dsh.profile.bundles = m.dsh.profile.bundles.filter((n: string) => n !== 'dsh-px-schedules')
+  delete m.dependencies['dsh-px-taskflow']
+  m.dsh.profile.bundles = m.dsh.profile.bundles.filter((n: string) => n !== 'dsh-px-taskflow')
   f.save(m)
   rmSync(join(f.profile, '.dsh-px/composition-state.json'))
   writeFileSync(join(f.profile, '.dsh-px/pack-state.json'), JSON.stringify({ phase: 'installed' }))
   assert.equal(await provisionNativeComposition(f), 'installed')
-  assert.equal(f.manifest().dependencies['dsh-px-schedules'], undefined)
+  assert.equal(f.manifest().dependencies['dsh-px-taskflow'], undefined)
   assert.ok(f.manifest().dependencies['dsh-px-annotations'])
 })
 
@@ -470,5 +470,95 @@ test('upgrade from 0.9 preserves uninstalled dsh-px-qq choice as disabled qqHost
   assert.ok(f.manifest().dsh.profile.bundles.includes('dsh-px-channels'))
   const migrated = readFileSync(patchPath, 'utf8')
   assert.match(migrated, /id: dsh-px-qq[\s\S]*disabled: true/)
+  assert.equal(await provisionNativeComposition(f), 'unchanged')
+})
+
+test('upgrade to 0.14 retires PX-owned schedules, artifacts and @xmanrui/dsh-im while preserving user overrides', async (t) => {
+  const base = fixture(t)
+  const communityEntries = [
+    { name: '@deepseek-ai/dsh-im-bundle', version: '0.3.0-rc.4' },
+    { name: '@deepseek-ai/dsh-feishu', version: '0.3.0-rc.4' }
+  ]
+  const distribution = JSON.parse(readFileSync(join(base.directory, 'distribution.json'), 'utf8'))
+  distribution.schemaVersion = 2
+  distribution.community = communityEntries.map((item) => {
+    const file = `distribution/${encodeURIComponent(item.name)}-${item.version}.tgz`
+    const bytes = Buffer.from(`official-${item.name}-${item.version}`)
+    writeFileSync(join(base.directory, file), bytes)
+    return {
+      name: item.name,
+      version: item.version,
+      file,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      integrity: 'sha512-' + createHash('sha512').update(bytes).digest('base64')
+    }
+  })
+  writeFileSync(join(base.directory, 'distribution.json'), JSON.stringify(distribution))
+  const f = {
+    ...base,
+    install: async () => {
+      await base.install()
+      for (const item of communityEntries) {
+        if (base.manifest().dependencies[item.name]?.startsWith('file:')) {
+          mkdirSync(join(base.profile, 'node_modules', item.name), { recursive: true })
+          writeFileSync(
+            join(base.profile, 'node_modules', item.name, 'package.json'),
+            JSON.stringify({ name: item.name, version: item.version })
+          )
+        }
+      }
+    }
+  }
+  await provisionNativeComposition(f)
+  const receiptPath = join(f.profile, '.dsh-px/composition-state.json')
+  const state = JSON.parse(readFileSync(receiptPath, 'utf8'))
+  const oldSchedSpec =
+    'file:' + join(f.profile, '.dsh-px', 'dsh-px-schedules-' + '1'.repeat(64) + '.tgz').replaceAll('\\', '/')
+  const oldArtSpec =
+    'file:' + join(f.profile, '.dsh-px', 'dsh-px-artifacts-' + '2'.repeat(64) + '.tgz').replaceAll('\\', '/')
+  const oldImSpec =
+    'file:' +
+    join(f.profile, '.dsh-px', '%40xmanrui%2Fdsh-im-' + '3'.repeat(64) + '.tgz').replaceAll('\\', '/')
+  state.version = '0.13.0-alpha.1'
+  state.seenFeatures = state.seenFeatures
+    .filter((n: string) => !['@deepseek-ai/dsh-im-bundle', '@deepseek-ai/dsh-feishu'].includes(n))
+    .concat(['dsh-px-schedules', 'dsh-px-artifacts', '@xmanrui/dsh-im'])
+  delete state.specs['@deepseek-ai/dsh-im-bundle']
+  delete state.specs['@deepseek-ai/dsh-feishu']
+  state.specs['dsh-px-schedules'] = oldSchedSpec
+  state.specs['dsh-px-artifacts'] = oldArtSpec
+  state.specs['@xmanrui/dsh-im'] = oldImSpec
+  writeFileSync(receiptPath, JSON.stringify(state))
+  const m = f.manifest()
+  delete m.dependencies['@deepseek-ai/dsh-im-bundle']
+  delete m.dependencies['@deepseek-ai/dsh-feishu']
+  m.dependencies['dsh-px-schedules'] = oldSchedSpec
+  m.dependencies['dsh-px-artifacts'] = oldArtSpec
+  m.dependencies['@xmanrui/dsh-im'] = oldImSpec
+  m.dsh.profile.bundles = m.dsh.profile.bundles
+    .filter((n: string) => !['@deepseek-ai/dsh-im-bundle', '@deepseek-ai/dsh-feishu'].includes(n))
+    .concat(['dsh-px-schedules', 'dsh-px-artifacts', '@xmanrui/dsh-im'])
+  f.save(m)
+  const patchPath = join(f.profile, 'cordis.patch.yml')
+  writeFileSync(
+    patchPath,
+    '- id: dsh-px-schedules\n  disabled: true\n- id: dsh-px-artifacts\n  disabled: true\n- id: custom-row\n  disabled: true\n'
+  )
+  assert.equal(await provisionNativeComposition(f), 'installed')
+  const updated = f.manifest()
+  assert.equal(updated.dependencies['dsh-px-schedules'], undefined)
+  assert.equal(updated.dependencies['dsh-px-artifacts'], undefined)
+  assert.equal(updated.dependencies['@xmanrui/dsh-im'], undefined)
+  assert.ok(!updated.dsh.profile.bundles.includes('dsh-px-schedules'))
+  assert.ok(!updated.dsh.profile.bundles.includes('dsh-px-artifacts'))
+  assert.ok(!updated.dsh.profile.bundles.includes('@xmanrui/dsh-im'))
+  assert.ok(updated.dependencies['@deepseek-ai/dsh-im-bundle'])
+  assert.ok(updated.dependencies['@deepseek-ai/dsh-feishu'])
+  assert.ok(updated.dsh.profile.bundles.includes('@deepseek-ai/dsh-im-bundle'))
+  assert.ok(updated.dsh.profile.bundles.includes('@deepseek-ai/dsh-feishu'))
+  const nextPatch = readFileSync(patchPath, 'utf8')
+  assert.ok(!nextPatch.includes('dsh-px-schedules'))
+  assert.ok(!nextPatch.includes('dsh-px-artifacts'))
+  assert.ok(nextPatch.includes('custom-row'))
   assert.equal(await provisionNativeComposition(f), 'unchanged')
 })

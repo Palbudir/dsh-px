@@ -10,7 +10,7 @@
 
 Pack 的依赖与 peer 固定在 [native-pack.json](../config/native-pack.json)。Desktop 的上游提交、编译产物与构建工厂摘要固定在 [native-desktop.json](../config/native-desktop.json)。
 
-电脑操作功能包携带 [computer-driver.json](../config/computer-driver.json) 锁定的 Cua Windows 原生可执行文件，构建时核对官方 ZIP 及各 EXE 的 SHA-256；PX 的 Windows 执行器从受审查的 C# 源码编译，并把摘要写入功能包内清单。Windows 用系统 .NET Framework 编译器，Linux 质量任务用 Mono 交叉编译；发布构建和原生运行验收仍由 Windows runner 执行。客户端运行时不下载编译器或临时编译，也不连接用户已有的 Cua 服务。
+桌面操作自 0.14 起全面复用官方 DSH 0.3 运行包随附的 `@deepseek-ai/dsh-cua` / `@deepseek-ai/dsh-cua-windows`，不再携带第三方 `@trycua/cua-driver` 或交叉编译自定义 Windows C# 执行器；构建环境不再需要 .NET Framework 或 Linux `mono-mcs`。可选的 Minecraft 输入桥（`integrations/minecraft-input`）由 Java 25 与经摘要校验的 Gradle 9.6.0 分发包编译（Linux CI 需保留 `unzip`），并将其 JAR 与摘要清单写入 `dsh-px-computer` 功能包。
 
 ## Desktop 构建顺序
 

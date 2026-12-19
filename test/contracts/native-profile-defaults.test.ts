@@ -10,7 +10,12 @@ import {
 } from '../../src/main/native-profile-defaults'
 
 const yamlOptions = { customTags: [{ tag: 'tag:yaml.org,2002:js', resolve: (value: string) => value }] }
-const telemetryIds = ['desktop-product-telemetry', 'product-analytics', 'session-telemetry-otel']
+const telemetryIds = [
+  'desktop-product-telemetry',
+  'product-analytics',
+  'session-telemetry-otel',
+  'remote-config'
+]
 
 /** Mirror of native writePluginEnabled (plugin-manager patch.ts): last non-insert row wins, else append. */
 function nativeToggle(file: string, id: string, enabled: boolean): void {
@@ -206,9 +211,10 @@ test('telemetry policy honors native last-wins and ignores insert rows and misma
     >[]
     assert.deepEqual(document[0], { id: 'product-analytics', disabled: true })
     assert.deepEqual(document[1], { id: 'product-analytics', disabled: true })
-    assert.deepEqual(document.slice(-2), [
+    assert.deepEqual(document.slice(-3), [
       { id: 'desktop-product-telemetry', disabled: true },
-      { id: 'session-telemetry-otel', disabled: true }
+      { id: 'session-telemetry-otel', disabled: true },
+      { id: 'remote-config', disabled: true }
     ])
     assert.equal(applyNativeDesktopPolicy(profile), false)
   } finally {

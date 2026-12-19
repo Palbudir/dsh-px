@@ -21,9 +21,8 @@ import type {
   RegisteredComputerTool,
   ToolBuilder
 } from './computer-tool-runtime'
-import { driverSession } from './desktop'
 import type { BrowserResourceWaits } from './resource-wait'
-import { ComputerUseRefusal, modelSeesImages, type SessionStates } from './runtime'
+import { ComputerUseRefusal, driverSession, modelSeesImages, type SessionStates } from './runtime'
 import type { SettingsStore } from './settings'
 
 export interface BrowserExecutionDeps {

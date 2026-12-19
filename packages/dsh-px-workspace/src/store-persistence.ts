@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { createHash } from 'node:crypto'
 import { writeAtomic as sharedWriteAtomic, type AtomicOperations } from '../../shared/atomic-fs'
-import type { Dispatch, Schedule, Timing, WorkspaceState } from './model'
+import type { WorkspaceState } from './model'
 
 export class InputError extends Error {
   constructor(
@@ -35,60 +35,17 @@ export function text(value: unknown, max: number, required = true): string {
   return value
 }
 
-export function timing(value: unknown): Timing {
-  if (isRecord(value)) {
-    if (
-      value.kind === 'once' &&
-      typeof value.at === 'number' &&
-      Number.isSafeInteger(value.at) &&
-      value.at > 0 &&
-      value.at < 8640000000000000
-    ) {
-      return { kind: 'once', at: value.at }
-    }
-    if (
-      value.kind === 'interval' &&
-      typeof value.minutes === 'number' &&
-      Number.isInteger(value.minutes) &&
-      value.minutes >= 1 &&
-      value.minutes <= 525600
-    ) {
-      return { kind: 'interval', minutes: value.minutes }
-    }
-    if (
-      value.kind === 'daily' &&
-      typeof value.time === 'string' &&
-      /^([01]\d|2[0-3]):[0-5]\d$/.test(value.time)
-    ) {
-      return { kind: 'daily', time: value.time }
-    }
-  }
-  throw new InputError('请选择有效时间；间隔至少 1 分钟')
-}
-
 function finite(n: unknown): n is number {
   return typeof n === 'number' && Number.isFinite(n) && n >= 0
 }
-
-const DISPATCH_STATUSES = new Set([
-  'dispatching',
-  'queued',
-  'uncertain',
-  'running',
-  'completed',
-  'failed',
-  'cancelled',
-  'interrupted'
-])
 
 export function validateWorkspaceState(v: unknown): asserts v is WorkspaceState {
   if (
     !isRecord(v) ||
     v.version !== 1 ||
     !Array.isArray(v.annotations) ||
-    !Array.isArray(v.schedules) ||
-    v.annotations.length > 2000 ||
-    v.schedules.length > 100
+    (v.schedules !== undefined && !Array.isArray(v.schedules)) ||
+    v.annotations.length > 2000
   ) {
     throw new Error('工作区数据格式不受支持')
   }
@@ -113,48 +70,6 @@ export function validateWorkspaceState(v: unknown): asserts v is WorkspaceState 
       ids.has(id)
     ) {
       throw new Error('批注数据损坏')
-    }
-    ids.add(id)
-  }
-  for (const s of v.schedules) {
-    if (!isRecord(s)) {
-      throw new Error('定时任务数据损坏')
-    }
-    const id = identifier(s.id)
-    identifier(s.sessionId)
-    text(s.title, 100)
-    text(s.prompt, 4000)
-    timing(s.timing)
-    if (
-      typeof s.enabled !== 'boolean' ||
-      !(s.nextAt === null || finite(s.nextAt)) ||
-      (s.enabled && s.nextAt === null) ||
-      !finite(s.updatedAt) ||
-      !Array.isArray(s.history) ||
-      s.history.length > 20 ||
-      ids.has(id)
-    ) {
-      throw new Error('定时任务数据损坏')
-    }
-    if (typeof s.timeZone !== 'string') {
-      throw new Error('任务时区缺失')
-    }
-    new Intl.DateTimeFormat('en', { timeZone: s.timeZone })
-    for (const h of s.history) {
-      if (
-        !isRecord(h) ||
-        !finite(h.time) ||
-        typeof h.status !== 'string' ||
-        !DISPATCH_STATUSES.has(h.status) ||
-        typeof h.requestId !== 'string' ||
-        (h.detail !== undefined && typeof h.detail !== 'string') ||
-        (h.turn !== undefined &&
-          (typeof h.turn !== 'number' || !Number.isSafeInteger(h.turn) || h.turn < 0)) ||
-        (h.startedAt !== undefined && !finite(h.startedAt)) ||
-        (h.finishedAt !== undefined && !finite(h.finishedAt))
-      ) {
-        throw new Error('投递记录损坏')
-      }
     }
     ids.add(id)
   }
@@ -198,32 +113,5 @@ export function fileRevision(path: string): string {
       return 'missing'
     }
     throw error
-  }
-}
-
-export function withFact(previous: Dispatch, fact: Dispatch): Dispatch {
-  return {
-    ...previous,
-    status: fact.status,
-    detail: fact.detail,
-    turn: fact.turn,
-    startedAt: fact.startedAt,
-    finishedAt: fact.finishedAt
-  }
-}
-
-export function markInterruptedDispatches(schedules: Schedule[], now: number): void {
-  for (const s of schedules) {
-    if (s.history.some((h) => h.status === 'dispatching')) {
-      s.enabled = false
-      s.nextAt = null
-      s.updatedAt = now
-      for (const h of s.history) {
-        if (h.status === 'dispatching') {
-          h.status = 'uncertain'
-          h.detail = '上次投递期间服务中断；请先检查目标会话，确认后再启用或立即投递。'
-        }
-      }
-    }
   }
 }

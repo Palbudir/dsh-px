@@ -17,7 +17,7 @@ import {
   useOperation,
   useSnapshot
 } from '../../../shared/workspace/data'
-import { useDraft } from '../../../shared/workspace/drafts'
+import { useDraft } from './drafts'
 import { ConfirmDelete } from '../../../shared/ui'
 import { StorageNotice } from '../../../shared/workspace/runtime'
 import {

@@ -1,16 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { ChannelSupervisor } from './core/channel-supervisor'
+import {
+  createOfficialImRouter,
+  findConnectorBot,
+  type OfficialImConnectorService,
+  type OfficialImIntake,
+  type OfficialImRouterHost,
+  type OfficialImService
+} from './core/official-im'
 import { NativeChannelSettings, ChannelError, type ChannelAccount } from './channel-settings'
 import { FeishuChannel } from './feishu-channel'
 import { FeishuTasks } from './feishu-tasks'
 import type { FeishuPendingMessage } from './feishu-session-runner'
-import {
-  registerChannelsHttp,
-  type ChannelsHttpHost,
-  type ChannelsImService,
-  type ChannelsMemoryService
-} from './channels-http'
+import { registerChannelsHttp, type ChannelsHttpHost, type ChannelsMemoryService } from './channels-http'
 import {
   registerChannelAttentionTools,
   registerChannelAudiencePolicy,
@@ -29,8 +32,9 @@ interface RuntimeChannelsHost {
   effect(fn: () => () => Promise<void> | void, label: string): void
   inject(deps: string[], fn: (transportHost: unknown) => unknown): void
 }
-interface TransportChannelsHost {
-  dshIm: ChannelsImService
+interface TransportChannelsHost extends OfficialImRouterHost {
+  im: OfficialImService
+  imConnector: OfficialImConnectorService
   effect(fn: () => () => Promise<void> | void, label: string): void
 }
 
@@ -46,7 +50,7 @@ export function registerChannels(ctxInput: unknown): void {
   const routeKey = (account: string, chat: string) => JSON.stringify([account, chat])
   let settings: NativeChannelSettings | undefined
   let available = false
-  let im: ChannelsImService | undefined
+  let imConnector: OfficialImConnectorService | undefined
   let memory: ChannelsMemoryService | undefined
   let supervisor: ChannelSupervisor<ChannelAccount, FeishuChannel> | undefined
   let synchronise: (() => void) | undefined
@@ -280,19 +284,52 @@ export function registerChannels(ctxInput: unknown): void {
         },
         'channels: persistent native task ownership'
       )
-      host.inject(['dshIm'], (transportHostInput) => {
+      host.inject(['im', 'imConnector'], (transportHostInput) => {
         const transportHost = transportHostInput as TransportChannelsHost
-        im = transportHost.dshIm
-        const current = new ChannelSupervisor<ChannelAccount, FeishuChannel>(
+        imConnector = transportHost.imConnector
+        let current!: ChannelSupervisor<ChannelAccount, FeishuChannel>
+        const router = createOfficialImRouter(transportHost, (satoriId) => {
+          try {
+            const snapshot = ownSettings.read()
+            if (!snapshot.componentEnabled) {
+              return 'passthrough'
+            }
+            const account = snapshot.configuration.accounts.find(
+              (row) =>
+                row.enabled &&
+                (row.accountId === satoriId ||
+                  findConnectorBot(transportHost.imConnector, row.accountId)?.satoriId === satoriId)
+            )
+            if (!account) {
+              return 'passthrough'
+            }
+            return current?.isPaused(account.accountId) ? 'paused' : 'starting'
+          } catch {
+            return 'passthrough'
+          }
+        })
+        current = new ChannelSupervisor<ChannelAccount, FeishuChannel>(
           runtimes,
-          async (account) =>
-            new FeishuChannel(
+          async (account) => {
+            const accountIntake: OfficialImIntake = {
+              im: transportHost.im,
+              imConnector: transportHost.imConnector,
+              onMessage: (handler) => {
+                const key =
+                  findConnectorBot(transportHost.imConnector, account.accountId)?.satoriId ??
+                  account.accountId
+                return router.register(key, handler)
+              }
+            }
+            return new FeishuChannel(
               transportHost,
               account,
               () => currentAccount(account.accountId),
               directory,
-              await acquire(account)
-            ),
+              await acquire(account),
+              accountIntake
+            )
+          },
           (id, error) => failures.set(id, error instanceof Error ? error.message : '渠道操作未完成'),
           (id) => failures.delete(id)
         )
@@ -300,16 +337,28 @@ export function registerChannels(ctxInput: unknown): void {
           const next = ownSettings.read()
           current.update(next.componentEnabled ? next.configuration.accounts : [])
         }
+        const stopObserve = transportHost.imConnector.observe(() => {
+          try {
+            syncTransport()
+            for (const task of tasks.values()) {
+              void task.flushOutputs().catch(() => {})
+            }
+          } catch (error) {
+            failures.set('configuration', String(error))
+          }
+        })
         supervisor = current
         transportSync = syncTransport
         available = true
         transportHost.effect(
           () => async () => {
+            stopObserve()
+            router.dispose()
             if (supervisor === current) {
               supervisor = undefined
               transportSync = undefined
               available = false
-              im = undefined
+              imConnector = undefined
             }
             // A transport reload owns only transport/public-chat handles. Local task roots remain alive.
             await current.close()
@@ -332,7 +381,7 @@ export function registerChannels(ctxInput: unknown): void {
       routeKey,
       getSettings: () => settings,
       getAvailable: () => available,
-      getIm: () => im,
+      getImConnector: () => imConnector,
       getMemory: () => memory,
       getSupervisor: () => supervisor,
       synchronise: () => synchronise?.()

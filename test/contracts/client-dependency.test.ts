@@ -27,13 +27,7 @@ test('managed client entries activate without the native sidebar and register pa
     }
   }
   const jsx = (type: unknown, props: unknown): unknown => ({ type, props })
-  for (const name of [
-    'dsh-px-workspace',
-    'dsh-px-taskflow',
-    'dsh-px-artifacts',
-    'dsh-px-annotations',
-    'dsh-px-schedules'
-  ]) {
+  for (const name of ['dsh-px-workspace', 'dsh-px-taskflow', 'dsh-px-annotations']) {
     const source = buildSync({
       entryPoints: [`packages/${name}/src/client.tsx`],
       bundle: true,
@@ -104,9 +98,7 @@ test('managed client entries activate without the native sidebar and register pa
       injection.callback(host)
     const expected: Record<string, string> = {
       'dsh-px-taskflow': 'dsh-px-taskflow',
-      'dsh-px-artifacts': 'px-artifacts',
-      'dsh-px-annotations': 'px-notes',
-      'dsh-px-schedules': 'px-schedules'
+      'dsh-px-annotations': 'px-notes'
     }
     if (name === 'dsh-px-workspace')
       assert.deepEqual(panels, [], 'foundation does not register optional feature panels')

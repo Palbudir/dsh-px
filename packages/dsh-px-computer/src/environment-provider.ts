@@ -1,9 +1,8 @@
 /**
- * Desktop environment provider abstraction. Isolates host-Windows desktop execution details so
- * future VM guest sandboxes can register alongside the host provider with explicit capability metadata.
+ * Desktop environment provider abstraction. Represents official native Windows CUA on the host
+ * alongside isolated WSL2 VM guest sandboxes with explicit capability metadata.
  */
 import { childEnv } from './browser'
-import { DesktopDriver, type LoadDriver } from './desktop-driver'
 
 export type EnvironmentKind = 'host-windows' | 'vm-guest'
 
@@ -25,14 +24,13 @@ export interface DesktopEnvironmentProvider {
   readonly id: string
   readonly label: string
   readonly capabilities: EnvironmentCapabilities
-  createDesktopDriver(): DesktopDriver
   browserLaunchEnv(hostEnv: NodeJS.ProcessEnv, electron: boolean): Record<string, string>
   dispose(): Promise<void>
 }
 
 export class HostWindowsEnvironmentProvider implements DesktopEnvironmentProvider {
   readonly id = 'host-windows'
-  readonly label = 'Windows 本机桌面'
+  readonly label = 'Windows 本机桌面（官方 CUA）'
   readonly capabilities: EnvironmentCapabilities = {
     kind: 'host-windows',
     sharesHostFocus: true,
@@ -40,32 +38,12 @@ export class HostWindowsEnvironmentProvider implements DesktopEnvironmentProvide
     isolatedNetwork: false,
     supportsBoundedInput: true
   }
-  private readonly drivers = new Set<DesktopDriver>()
-
-  constructor(private readonly loadDriver: LoadDriver) {}
-
-  createDesktopDriver(): DesktopDriver {
-    const driver = new DesktopDriver(this.loadDriver)
-    this.drivers.add(driver)
-    return driver
-  }
 
   browserLaunchEnv(hostEnv: NodeJS.ProcessEnv, electron: boolean): Record<string, string> {
     return childEnv(hostEnv, electron)
   }
 
-  async dispose(): Promise<void> {
-    const active = [...this.drivers]
-    this.drivers.clear()
-    const results = await Promise.allSettled(active.map((driver) => driver.close()))
-    const failures = results.filter((row): row is PromiseRejectedResult => row.status === 'rejected')
-    if (failures.length > 0) {
-      throw new AggregateError(
-        failures.map((row) => row.reason),
-        '部分桌面驱动资源未完成释放'
-      )
-    }
-  }
+  async dispose(): Promise<void> {}
 }
 
 export class DesktopEnvironmentRegistry {

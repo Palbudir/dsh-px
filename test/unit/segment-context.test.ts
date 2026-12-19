@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore from '@deepseek-ai/dsh-session'
+import { buildSessionHeader } from '@deepseek-ai/dsh-session'
+import SessionStore, { Session } from '@deepseek-ai/dsh-session-store'
+import { ArraySessionData, SessionDataService } from '@deepseek-ai/dsh-session-data'
 import SessionProjections from '@deepseek-ai/dsh-session-projection'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
 import BasicCompactionEngine from '@deepseek-ai/dsh-compaction-basic'
@@ -86,7 +88,13 @@ test(
     const app: any = new Context(),
       fibers: any[] = []
     const llm = app.provide('llm', {})
-    for (const plugin of [SessionStore, SessionProjections, TokenMeter, BasicCompactionEngine]) {
+    for (const plugin of [
+      SessionDataService,
+      SessionStore,
+      SessionProjections,
+      TokenMeter,
+      BasicCompactionEngine
+    ]) {
       const fiber = app.plugin(
         plugin,
         plugin === BasicCompactionEngine ? { auto: false, maxTokens: 876 } : undefined
@@ -100,7 +108,7 @@ test(
       reject = no
     })
     const feature = app.inject(
-      ['sessions', 'tokenMeter', 'sessionProjections', 'compaction'],
+      ['sessionData', 'sessions', 'tokenMeter', 'sessionProjections', 'compaction'],
       (host: any) => {
         registerSegmentBoundary(host)
         // This transaction fixture has no Agent loop. Supply its public boundary projection contract.
@@ -124,7 +132,17 @@ test(
               876,
               'default pressure backend must remain installed'
             )
-            const session = host.sessions.create('segmented-native-test'),
+            const createNativeSession = (id: string): any => {
+              const data = new ArraySessionData(
+                { header: buildSessionHeader(id as any), events: [], inheritedEventCount: 0 as any },
+                host.sessionData
+              )
+              const created = Session.fromData(data, { mode: 'create' })
+              host.sessions.enter(created)
+              host.sessions.announce(created)
+              return created
+            }
+            const session = createNativeSession('segmented-native-test'),
               agent = { session, options: { provider: 'fixture', model: 'fixture' } }
             const completedTurn = (turn: number, canary: string) => {
               session.append('turn/start', { turn })
@@ -240,7 +258,7 @@ test(
               session.snapshotEvents().filter((e: any) => e.type === 'compaction/summary').length,
               2
             )
-            const pending = host.sessions.create('unprocessed-inputs')
+            const pending = createNativeSession('unprocessed-inputs')
             pending.append('turn/start', { turn: 1 })
             pending.append(
               'user/message',
@@ -287,7 +305,7 @@ test(
               'newly admitted input before step/start has not been processed and cannot become an old segment'
             )
             for (const opaque of ['image', 'large-text'] as const) {
-              const withOpaque = host.sessions.create('opaque-' + opaque)
+              const withOpaque = createNativeSession('opaque-' + opaque)
               withOpaque.append('turn/start', { turn: 1 })
               const kept = withOpaque.append(
                 'user/message',

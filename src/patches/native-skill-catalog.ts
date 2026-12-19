@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-export const NATIVE_SKILL_CATALOG_SHA256 = '73ca7d1000c323994b27ad9d73ef1cb6a93e4d2cfa6bbfd87de6277bc4e67cf0'
+export const NATIVE_SKILL_CATALOG_SHA256 = '37dfcdc271fdb5ace5346068891bb5e811f1c95069fef4039a0cafa173726ac4'
 
 /** Refresh native user-skill reads without introducing a second catalog or changing invocation authority. */
 export function patchNativeSkillCatalog(source: string): string {
@@ -15,7 +15,7 @@ export function patchNativeSkillCatalog(source: string): string {
     createHash('sha256').update(source.slice(behaviorStart, behaviorEnd)).digest('hex') !==
       NATIVE_SKILL_CATALOG_SHA256
   ) {
-    throw Error('Native skill client differs from pinned 0.2.2-rc.5')
+    throw Error('Native skill client differs from pinned 0.3.0-rc.4')
   }
   const replace = (from: string, to: string) => {
     if (source.split(from).length !== 2) {

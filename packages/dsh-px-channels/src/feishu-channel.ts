@@ -5,8 +5,15 @@ import type { SessionStore } from '@deepseek-ai/dsh-session'
 import { ChannelInbox, type PendingChannelMessage } from './core/channel-inbox'
 import { ChannelDispatch } from './core/channel-dispatch'
 import type { NativeChannelAdmission } from './core/channel-admission'
-import { startFeishuConsumer } from './core/feishu-consumer'
-import { ChannelError, channelRoute, sameChannelAccount, type ChannelAccount } from './channel-settings'
+import { startOfficialImConsumer, type OfficialImConsumerHandle } from './core/feishu-consumer'
+import { resolveOfficialImIntake, type OfficialImIntake } from './core/official-im'
+import {
+  ChannelError,
+  channelRoute,
+  sameChannelAccount,
+  type ChannelAccount,
+  type ChannelProvider
+} from './channel-settings'
 import { FeishuTasks } from './feishu-tasks'
 import { ChannelInteractions } from './core/channel-interactions'
 import { FeishuControls } from './feishu-controls'
@@ -31,7 +38,9 @@ import {
   type FeishuToolExec
 } from './feishu-session-runner'
 import {
+  answerFeishuInteraction,
   buildFeishuTaskAuthority,
+  forwardFeishuInteraction,
   performFeishuDelivery,
   performFeishuTool,
   reconcileFeishuInbox,
@@ -56,7 +65,7 @@ export class FeishuChannel {
   private readonly tools = new Map<Promise<unknown>, { sessionId: string; name: string }>()
   private closed = false
   private disposal?: Promise<void>
-  private lease?: { dispose(): void }
+  private lease?: OfficialImConsumerHandle
   private readonly handles = new Map<string, FeishuAgentHandle>()
   private readonly opening = new Map<string, Promise<Agent>>()
   private readonly failures = new Map<string, string>()
@@ -68,13 +77,14 @@ export class FeishuChannel {
     account: ChannelAccount,
     private readonly current: () => ChannelAccount | undefined,
     directory: string,
-    tasks: FeishuTasks
+    tasks: FeishuTasks,
+    private readonly customIntake?: OfficialImIntake
   ) {
     this.host = host as FeishuHostContext
     this.account = structuredClone(account)
     this.inbox = new ChannelInbox(
       join(directory, feishuHash([account.accountId, account.fingerprint]) + '.sqlite'),
-      { provider: 'feishu', accountId: account.accountId, fingerprint: account.fingerprint }
+      { provider: account.provider, accountId: account.accountId, fingerprint: account.fingerprint }
     )
     this.dispatch = new ChannelDispatch(this.inbox, this.epoch, {
       selection: (row) => this.selection(row),
@@ -131,6 +141,9 @@ export class FeishuChannel {
   }
   get accountId(): string {
     return this.account.accountId
+  }
+  get provider(): ChannelProvider {
+    return this.account.provider
   }
   matches(account: ChannelAccount): boolean {
     return (
@@ -189,16 +202,21 @@ export class FeishuChannel {
         (row.recipient.roleId === route!.roleId &&
           row.recipient.routeRevision === route!.routeRevision &&
           pxChannels?.routeAvailable?.(current.accountId, row.event.conversationId) !== false &&
-          resources?.allowsChannel(route!.roleId, 'feishu', current.accountId) === true))
+          resources?.allowsChannel(route!.roleId, current.provider, current.accountId) === true))
     )
   }
   async start(): Promise<void> {
     if (!this.allowed()) {
       throw new ChannelError('角色或渠道接收权限不可用', 403)
     }
-    this.lease = await startFeishuConsumer(
-      feishuServiceOf(this.host)('dshIm'),
-      { botId: this.account.accountId, fingerprint: this.account.fingerprint },
+    const intake = resolveOfficialImIntake(this.host, this.customIntake)
+    this.lease = await startOfficialImConsumer(
+      intake,
+      {
+        botId: this.account.accountId,
+        fingerprint: this.account.fingerprint,
+        provider: this.account.provider
+      },
       this.inbox,
       {
         epoch: this.epoch,
@@ -316,7 +334,7 @@ export class FeishuChannel {
       !binding.pending &&
       !!route &&
       binding.roleId === route.roleId &&
-      channel?.provider === 'feishu' &&
+      channel?.provider === this.account.provider &&
       channel.accountId === this.account.accountId &&
       channel.access === 'public' &&
       !channel.task &&
@@ -331,22 +349,10 @@ export class FeishuChannel {
     return buildFeishuTaskAuthority(this.runnerDeps(), agentInput as Agent, pending)
   }
   interaction(kind: 'approval' | 'question', requestInput: unknown, next: () => Promise<unknown>) {
-    const request = requestInput as { agent: Agent }
-    if (!this.tasks.owns(request.agent)) {
-      return next()
-    }
-    const channel = this.memory().inspect(request.agent.session.id)!.binding!.channel!
-    return this.interactions.request(kind, requestInput, channel.conversationId, next, {
-      requesterId: channel.task!.requesterId,
-      allowed: () => this.tasks.owns(request.agent)
-    })
+    return forwardFeishuInteraction(this.runnerDeps(), this.interactions, kind, requestInput, next)
   }
   answerInteraction(input: { id: string; [key: string]: unknown }) {
-    const pending = this.interactions.list().find((row) => row.id === input.id)
-    if (!pending) {
-      throw new ChannelError('请求已处理或取消', 409)
-    }
-    return this.interactions.respond(pending.chatId, input, pending.requesterId)
+    return answerFeishuInteraction(this.interactions, input)
   }
   tool(name: string, args: unknown, execInput: unknown): Promise<unknown> {
     const exec = execInput as FeishuToolExec
@@ -409,16 +415,10 @@ export class FeishuChannel {
     if (this.closed) {
       return Promise.resolve()
     }
-    if (this.disposal) {
-      return this.disposal
-    }
-    const work = this.finishDispose().finally(() => {
-      if (this.disposal === work) {
-        this.disposal = undefined
-      }
+    this.disposal ??= this.finishDispose().finally(() => {
+      this.disposal = undefined
     })
-    this.disposal = work
-    return work
+    return this.disposal
   }
   private async finishDispose(): Promise<void> {
     if (this.closed) {

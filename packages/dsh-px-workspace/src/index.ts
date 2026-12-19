@@ -2,7 +2,7 @@ import { rejectUnauthenticatedRequest as rejectUntrustedRequest } from '../../sh
 import { join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { SessionContentIndex, type RecordEvent } from './model'
-import { identifier, InputError, Scheduler, WorkspaceStore } from './store'
+import { identifier, InputError, WorkspaceStore } from './store'
 import { readFailure } from '../../shared/session-errors'
 import { inspectHostSession, isHostSessionNotFoundError } from '../../shared/host-contracts'
 import { indexImportedSessions } from './import-index'
@@ -80,9 +80,7 @@ export function apply(ctx: { inject: (services: string[], cb: (host: Host) => vo
   })
   ctx.inject(['connection', 'webServer', 'sessions', 'sessionController', 'sessionPersistence'], (host) => {
     const lifetime = new AbortController()
-    let delivery = new AbortController()
     let store: WorkspaceStore | undefined,
-      scheduler: Scheduler | undefined,
       loadError = ''
     const path = process.env.DSH_HOME
       ? join(process.env.DSH_HOME, 'storages', name, 'workspace.json')
@@ -136,55 +134,9 @@ export function apply(ctx: { inject: (services: string[], cb: (host: Host) => vo
       }
       return value
     }
-    const target = async (id: string): Promise<void> => {
-      const { meta } = await inspect(id)
-      if (meta.origin === 'subagent') throw new InputError('定时任务请选择普通会话；子 Agent 由其父任务管理')
-    }
     const initialize = (nextStore?: WorkspaceStore): void => {
       if (!path) throw new Error('DSH_HOME 未设置')
-      scheduler?.stop()
-      delivery.abort()
-      delivery = new AbortController()
-      const signal = delivery.signal
       store = nextStore ?? new WorkspaceStore(path)
-      scheduler = new Scheduler(
-        store,
-        async (schedule, requestId) => {
-          await target(schedule.sessionId)
-          const result = await host.sessionController.prompt(
-            {
-              requestId,
-              sessionId: schedule.sessionId,
-              mode: 'queue',
-              clientTimeZone: schedule.timeZone,
-              content: [
-                {
-                  type: 'text',
-                  text: `定时任务「${schedule.title}」\n这是用户保存的定时任务，请按当前会话的权限执行：\n\n${schedule.prompt}`
-                }
-              ]
-            },
-            signal
-          )
-          if (result?.accepted !== true) throw new Error('会话未确认接收')
-        },
-        undefined,
-        Date.now,
-        async (schedule) => {
-          try {
-            const { index } = await content(schedule.sessionId)
-            return schedule.history.flatMap((h) => {
-              const fact = index.dispatch(h.requestId)
-              return fact ? [{ ...fact, requestId: h.requestId }] : []
-            })
-          } catch (error) {
-            if (error instanceof InputError && error.status === 404) throw error
-            const failure = readFailure(error)
-            if (failure.status === 404) throw new InputError('目标会话不存在', 404)
-            throw error
-          }
-        }
-      )
       loadError = ''
     }
     try {
@@ -195,36 +147,18 @@ export function apply(ctx: { inject: (services: string[], cb: (host: Host) => vo
     }
     host.effect(
       () => () => {
-        scheduler?.stop()
-        delivery.abort()
         contentCache.clear()
         lifetime.abort()
       },
       'workspace: lifetime'
     )
     const mount = (owner: Pick<Host, 'effect'>, feature: WorkspaceFeature | 'core'): void => {
-      if (feature === 'schedules') {
-        if (store) initialize(store)
-        owner.effect(() => {
-          const timer = setInterval(() => {
-            void scheduler?.tick().catch((error) => host.logger?.warn('定时任务检查失败', String(error)))
-          }, 2000)
-          timer.unref()
-          return () => {
-            clearInterval(timer)
-            scheduler?.stop()
-            delivery.abort()
-          }
-        }, 'schedules: timer')
-      }
       const routes =
         feature === 'annotations'
           ? ['annotations', 'selection']
-          : feature === 'schedules'
-            ? ['schedules']
-            : feature === 'core'
-              ? ['content', 'message', 'storage']
-              : []
+          : feature === 'core'
+            ? ['content', 'message', 'storage']
+            : []
       for (const route of routes)
         owner.effect(
           () =>
@@ -253,14 +187,13 @@ export function apply(ctx: { inject: (services: string[], cb: (host: Host) => vo
                       initialize(WorkspaceStore.restore(path, input.snapshotId, input.revision))
                     }
                     const status = WorkspaceStore.status(path)
-                    if (!status.ready) scheduler?.stop()
                     return send(200, status)
                   }
-                  if ((route === 'annotations' || route === 'schedules') && (!store || !scheduler))
-                    throw new InputError('批注与定时配置不可用；可在存储恢复中查看有效快照。', 503)
+                  if (route === 'annotations' && !store)
+                    throw new InputError('批注配置不可用；可在存储恢复中查看有效快照。', 503)
                   if (req.method === 'POST') {
                     if (req.headers['x-dsh-px-request'] !== '1') throw new InputError('请求校验失败', 403)
-                    if (route !== 'annotations' && route !== 'schedules' && route !== 'selection')
+                    if (route !== 'annotations' && route !== 'selection')
                       throw new InputError('此接口只读', 405)
                     const input = await body(req)
                     if (route === 'selection') {
@@ -270,30 +203,16 @@ export function apply(ctx: { inject: (services: string[], cb: (host: Host) => vo
                         selectionSource(index.message(identifier(input.messageId)), input.quote)
                       )
                     }
-                    if (route === 'annotations') {
-                      if (input.action === 'delete') {
-                        store!.deleteAnnotation(input)
-                        return send(200, { ok: true })
-                      }
-                      if (input.action !== 'save') throw new InputError('操作无效')
-                      const { index } = await content(identifier(input.sessionId))
-                      const source = index.message(input.messageId)
-                      if (!source) throw new InputError('引用的消息不存在或没有可引用的正文', 404)
-                      return send(200, store!.saveAnnotation(input, source))
-                    }
-                    if (input.action === 'save') {
-                      await target(identifier(input.sessionId))
-                      return send(200, scheduler!.save(input))
-                    }
                     if (input.action === 'delete') {
-                      scheduler!.remove(input)
+                      store!.deleteAnnotation(input)
                       return send(200, { ok: true })
                     }
-                    if (input.action === 'run') return send(200, await scheduler!.run(identifier(input.id)))
-                    throw new InputError('操作无效')
+                    if (input.action !== 'save') throw new InputError('操作无效')
+                    const { index } = await content(identifier(input.sessionId))
+                    const source = index.message(input.messageId)
+                    if (!source) throw new InputError('引用的消息不存在或没有可引用的正文', 404)
+                    return send(200, store!.saveAnnotation(input, source))
                   }
-                  if (route === 'schedules')
-                    return send(200, { schedules: store!.schedules(), timeZone: scheduler!.zone })
                   if (route === 'selection') throw new InputError('选区接口需要 POST', 405)
                   const id = identifier(params.get('sessionId'))
                   if (route === 'annotations')

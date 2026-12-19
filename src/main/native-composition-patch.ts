@@ -6,6 +6,7 @@ export interface ChannelsPatchMigrationOptions {
   qqRetiredOwned: boolean
   qqRemovedIn09: boolean
   qqWasDisabled: boolean
+  retiredOwned?: string[]
 }
 
 function parsePatchDocument(text: string) {
@@ -97,10 +98,14 @@ export function migratePatch(
 }
 
 export function migrateChannelsUpgradePatch(text: string, opts: ChannelsPatchMigrationOptions): string {
-  if (!opts.channelsOwned) {
+  const retiredBuiltIns = new Set<string>(
+    (opts.retiredOwned ?? []).filter((n) => n === 'dsh-px-schedules' || n === 'dsh-px-artifacts')
+  )
+  if (!opts.channelsOwned && retiredBuiltIns.size === 0) {
     return text
   }
-  const preserveQqDisabled = (opts.qqRetiredOwned && opts.qqWasDisabled) || opts.qqRemovedIn09
+  const preserveQqDisabled =
+    opts.channelsOwned && ((opts.qqRetiredOwned && opts.qqWasDisabled) || opts.qqRemovedIn09)
   const doc = parsePatchDocument(text)
   if (doc.contents === null) {
     if (!preserveQqDisabled) {
@@ -112,6 +117,27 @@ export function migrateChannelsUpgradePatch(text: string, opts: ChannelsPatchMig
     throw Error('Profile patch must be a sequence')
   }
   let changed = false
+  if (retiredBuiltIns.size > 0) {
+    for (let index = doc.contents.items.length - 1; index >= 0; index--) {
+      const row = doc.contents.items[index]
+      if (!isMap(row) || row.has('insert')) {
+        continue
+      }
+      const id = doc.getIn([index, 'id'])
+      const name = doc.getIn([index, 'name'])
+      if (
+        typeof id === 'string' &&
+        retiredBuiltIns.has(id) &&
+        (name === undefined || matchesPackageOwner(name, id))
+      ) {
+        doc.contents.items.splice(index, 1)
+        changed = true
+      }
+    }
+  }
+  if (!opts.channelsOwned) {
+    return changed ? String(doc) : text
+  }
   let lastQqRowIndex = -1
   let lastQqDisabled: unknown = undefined
   for (const [index, row] of doc.contents.items.entries()) {

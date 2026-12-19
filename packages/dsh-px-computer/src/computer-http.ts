@@ -7,7 +7,6 @@ import { rejectUnauthenticatedRequest } from '../../shared/request-trust'
 import { accessPolicy } from './authorization'
 import type { BrowserSessions } from './browser'
 import type { ComputerHostContext } from './computer-tool-runtime'
-import { driverSession, type DesktopDriver } from './desktop'
 import type { DesktopEnvironmentRegistry } from './environment-provider'
 import type { InputInstances } from './instances'
 import type { Agent, Capability, SessionStates } from './runtime'
@@ -46,14 +45,13 @@ export interface ComputerHttpDeps {
   settings: SettingsStore
   states: SessionStates
   observedAgents: Map<string, Agent>
-  snapshots: Map<string, Map<string, string>>
-  cursors: Set<string>
   instances: InputInstances
-  driver: DesktopDriver
   browsers: BrowserSessions
   environments: DesktopEnvironmentRegistry
   roleVm: RoleVmManager
   available: (capability: Capability, current: ComputerSettings) => boolean
+  cuaGuardStatus?: () => { active: boolean; tracked: number; blocked: number }
+  browserUseStatus?: () => { claimed: boolean; providerName?: string }
 }
 
 async function readJsonBody(req: PanelRequest): Promise<Record<string, unknown>> {
@@ -79,14 +77,13 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
     settings,
     states,
     observedAgents,
-    snapshots,
-    cursors,
     instances,
-    driver,
     browsers,
     environments,
     roleVm,
-    available
+    available,
+    cuaGuardStatus,
+    browserUseStatus
   } = d
   const resolveSessionRoleId = (sessionId: string): string | undefined => {
     const memory = (ctx.get?.('pxMemoryChannels') ??
@@ -100,7 +97,14 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
   const pauseSession = async (targetId: string): Promise<void> => {
     instances.forget(targetId)
     states.pause(targetId)
-    await Promise.all([browsers.close(targetId), driver.releaseSession(targetId)])
+    const agent = observedAgents.get(targetId)
+    const cuaPrograms = ctx.get?.('cuaPrograms') as { release?: (a: Agent) => Promise<void> } | undefined
+    await Promise.all([
+      browsers.close(targetId),
+      agent && typeof cuaPrograms?.release === 'function'
+        ? cuaPrograms.release(agent).catch(() => undefined)
+        : Promise.resolve()
+    ])
   }
 
   async function act(sessionId: string, body: Record<string, unknown>): Promise<void> {
@@ -122,8 +126,12 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
         return
       case 'allow-app':
       case 'always-allow-app': {
-        if (states.isPaused(sessionId) || !available('desktop', settings.read())) {
-          throw new SettingsError('请先开启桌面能力并恢复本会话，再授予应用权限')
+        const current = settings.read()
+        if (
+          states.isPaused(sessionId) ||
+          (!available('desktop', current) && !available('instance', current))
+        ) {
+          throw new SettingsError('请先开启桌面或独立实例能力并恢复本会话，再授予应用权限')
         }
         const key = String(body.key ?? '')
         const observed = states.observedApps(sessionId).find((app) => app.key === key)
@@ -146,10 +154,6 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
           next.alwaysAllowApps = next.alwaysAllowApps.filter((app) => app.key !== body.key)
         })
         states.revoke(sessionId, String(body.key ?? ''))
-        return
-      case 'revoke-window-control':
-        states.pause(sessionId)
-        await driver.releaseSession(sessionId)
         return
       case 'allow-site':
       case 'always-allow-site': {
@@ -182,9 +186,6 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
         return
       case 'resume':
         instances.forget(sessionId)
-        await driver.releaseSession(sessionId)
-        snapshots.delete(sessionId)
-        cursors.delete(driverSession(sessionId))
         states.resume(sessionId)
         return
       case 'release-browser':
@@ -193,14 +194,6 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
         }
         await browsers.release(body.owner, body.generation)
         return
-      case 'release-foreground': {
-        const current = driver.foreground.snapshot()
-        if (!current || current.sessionId !== body.owner || current.generation !== body.generation) {
-          throw new SettingsError('前台占用记录已变化，请刷新后重新选择')
-        }
-        await pauseSession(current.sessionId)
-        return
-      }
       case 'vm-probe': {
         await roleVm.hostStatus(true)
         return
@@ -247,8 +240,11 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
     const observed = states.observedApps(sessionId)
     const roleId = resolveSessionRoleId(sessionId)
     const vmHost = roleVm.cachedHostStatus()
+    const current = settings.read()
+    const guard = cuaGuardStatus?.() ?? { active: false, tracked: 0, blocked: 0 }
+    const browserUse = browserUseStatus?.() ?? { claimed: false, providerName: undefined }
     return {
-      settings: settings.read(),
+      settings: current,
       environments: environments.list(),
       vmHost,
       roleVm: roleId ? roleVm.inspect(roleId) : undefined,
@@ -258,15 +254,18 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
         observedSites: observed.filter((app) => app.key.startsWith('site|')).map((app) => app.label),
         paused: states.isPaused(sessionId),
         apps: granted.filter((app) => !app.key.startsWith('launch|') && !app.key.startsWith('site|')),
-        foreground: states.foregroundWindows(sessionId),
         sites: granted.filter((app) => app.key.startsWith('site|')).map((app) => app.key.slice(5)),
         log: states.log(sessionId).slice(-80).reverse()
       },
       status: {
-        driverLoaded: driver.loaded,
-        desktop: driver.occupancy(),
+        cuaEnabled: process.platform === 'win32' && current.desktop,
+        cuaGuardActive: guard.active,
+        cuaTrackedHandles: guard.tracked,
+        cuaBlockedHandles: guard.blocked,
         browserOpen: browsers.active.includes(sessionId),
         browserHeldElsewhere: !!holder && holder !== sessionId,
+        browserUseClaimed: browserUse.claimed,
+        browserUseProvider: browserUse.providerName,
         browsers: browsers.ownership().map((row) => {
           const agent = observedAgents.get(row.sessionId)
           let role: string | undefined

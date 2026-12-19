@@ -6,33 +6,71 @@ import {
 } from '../../packages/dsh-px-channels/src/core/channel-interactions'
 import { ChannelSendQueue } from '../../packages/dsh-px-channels/src/core/channel-send-queue'
 import { channelControl, type ChannelControlAudit } from '../../packages/shared/channel-control'
-import { Session, SessionId, appendPluginRecord, pluginRecordOf } from '@deepseek-ai/dsh-session'
+import { Context } from '@deepseek-ai/cordis'
+import { buildSessionHeader, checkSessionLog, SessionId, type SessionHeader } from '@deepseek-ai/dsh-session'
+import {
+  ArraySessionData,
+  SessionDataService,
+  type SessionData,
+  type SessionDataCreateOptions
+} from '@deepseek-ai/dsh-session-data'
+import { Session, appendPluginRecord, pluginRecordOf } from '@deepseek-ai/dsh-session-store'
 import { historyRecord } from '../../packages/dsh-px-memory/src/history/history'
 import { stopNativeTaskActors } from '../../packages/dsh-px-channels/src/core/native-task-stop'
 
-test('control audit uses native ignorable plugin records and survives a restored session without becoming a user command', () => {
-  const session = Session.create(SessionId('control-audit')),
-    audit: ChannelControlAudit = {
-      version: 1,
-      provider: 'feishu',
-      accountId: 'bot',
-      conversationId: 'chat',
-      actorId: 'owner',
-      messageId: 'message',
-      requestId: 'Q1234567890',
-      sessionId: session.id,
-      control: 'answer',
-      text: '/answer Q1234567890 1 蓝色',
-      meaning: 'authenticated-control-attempt-not-task-completion',
-      response: { question: 1, questionText: '颜色', selected: ['蓝色'] }
+test('control audit uses native ignorable plugin records and survives a restored session without becoming a user command', async () => {
+  class TestSessionData extends SessionDataService {
+    protected override async createData(
+      header: SessionHeader,
+      options: SessionDataCreateOptions
+    ): Promise<SessionData> {
+      return new ArraySessionData(
+        checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, 'snapshot'),
+        this
+      )
     }
+    override open(): Promise<never> {
+      throw new Error('unused')
+    }
+  }
+  const app = new Context()
+  const dataFiber = app.plugin(TestSessionData)
+  await dataFiber.await()
+  const sessionData = await app.sessionData.create(SessionId('control-audit'))
+  const session = Session.fromData(sessionData, { mode: 'create' })
+  const audit: ChannelControlAudit = {
+    version: 1,
+    provider: 'feishu',
+    accountId: 'bot',
+    conversationId: 'chat',
+    actorId: 'owner',
+    messageId: 'message',
+    requestId: 'Q1234567890',
+    sessionId: session.id,
+    control: 'answer',
+    text: '/answer Q1234567890 1 蓝色',
+    meaning: 'authenticated-control-attempt-not-task-completion',
+    response: { question: 1, questionText: '颜色', selected: ['蓝色'] }
+  }
   const seq = appendPluginRecord(session, 'plugin:dsh-px/channel-control', audit)
-  const restored = Session.create(SessionId('control-restored'), session.snapshotEvents())
+  const restoredId = SessionId('control-restored')
+  const restoredData = new ArraySessionData(
+    checkSessionLog(
+      restoredId,
+      buildSessionHeader(restoredId),
+      session.snapshotEvents(),
+      undefined,
+      'snapshot'
+    ),
+    app.sessionData
+  )
+  const restored = Session.fromData(restoredData, { mode: 'restore' })
   const event = restored.snapshotEvents().find((e) => e.seq === seq)!
   assert.equal(event.ignorable, true)
   assert.deepEqual(pluginRecordOf(event)?.data, audit)
   assert.equal(historyRecord(event)?.kind, 'coordination')
   assert.equal(historyRecord({ ...event, ignorable: undefined }), undefined)
+  await dataFiber.dispose()
 })
 
 test('channel approvals bind an exact requester, reject expired grants and retain native PTC identity', async () => {

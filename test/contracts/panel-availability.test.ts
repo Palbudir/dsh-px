@@ -8,7 +8,6 @@ import { createQuoteRequests } from '../../packages/shared/workspace/contracts'
 const entries = {
   SessionBar: 'packages/dsh-px-workspace/src/client/session-bar.tsx',
   QuoteAction: 'packages/dsh-px-workspace/src/client/quote-action.tsx',
-  ArtifactsPanel: 'packages/dsh-px-artifacts/src/client/artifacts.tsx',
   Entry: 'packages/dsh-px-workspace/src/client.tsx',
   AnnotationEntry: 'packages/dsh-px-annotations/src/client.tsx'
 }
@@ -48,21 +47,10 @@ const sources = Object.fromEntries(
   )
 )
 
-const panelIds = [
-  'editor',
-  'terminal',
-  'px-artifacts',
-  'git',
-  'dsh-px-taskflow',
-  'subagent',
-  'px-notes',
-  'px-schedules'
-]
+const panelIds = ['editor', 'terminal', 'git', 'dsh-px-taskflow', 'subagent', 'px-notes']
 function sidebarFixture(ids = panelIds) {
   const labels: Record<string, string> = {
-    'px-artifacts': '产物',
     'px-notes': '引用与批注',
-    'px-schedules': '定时任务',
     'dsh-px-taskflow': '当前任务'
   }
   const descriptor = (id: string) => ({ id, kind: id, title: () => labels[id] ?? id })
@@ -497,41 +485,6 @@ for (const newer of [false, true])
     assert.equal(f.quotes.getSnapshot().other.messageId, 'keep-other-session')
     assert.match(f.notifications.at(-1)!, /fixture tab provider failed/)
   })
-
-test('artifact opens show missing/disabled editor state, recheck stale callbacks and report provider errors', (t) => {
-  const side = sidebarFixture(panelIds.filter((id) => id !== 'editor')),
-    f = fixture('ArtifactsPanel', side)
-  t.after(f.destroy)
-  f.flush()
-  assert.equal(f.button('打开产物').props.disabled, true)
-  assert.match(f.allText(), /文件预览暂不可用/)
-  f.button('打开产物').props.onClick()
-  f.flush()
-  assert.equal(side.calls.length, 0)
-  side.register('editor')
-  f.flush()
-  const stale = f.button('打开产物')
-  assert.equal(stale.props.disabled, false)
-  stale.props.onClick()
-  f.flush()
-  assert.equal(side.calls.length, 1)
-  assert.deepEqual(JSON.parse(JSON.stringify(side.calls[0].args)), [
-    { sessionId: 's', cwd: 'C:/fixture' },
-    'C:/fixture/result.md'
-  ])
-  side.setEnabled('editor', false)
-  stale.props.onClick()
-  f.flush()
-  assert.equal(side.calls.length, 1)
-  assert.equal(f.button('打开产物').props.disabled, true)
-  assert.match(f.allText(), /禁用/)
-  side.setEnabled('editor', true)
-  f.flush()
-  side.failOpen()
-  f.button('打开产物').props.onClick()
-  f.flush()
-  assert.match(f.allText(), /fixture file provider failed/)
-})
 
 test('client entry binds native registry availability to its provider lifetime', () => {
   const f = fixture('Entry'),

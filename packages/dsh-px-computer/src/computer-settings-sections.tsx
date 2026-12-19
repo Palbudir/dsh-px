@@ -24,25 +24,18 @@ export interface View {
     observedSites?: string[]
     paused: boolean
     apps: Array<{ key: string; label: string }>
-    foreground?: Array<{ key: string; label: string }>
     sites: string[]
     log: ActivityEntry[]
   }
   status: {
-    driverLoaded: boolean
-    desktop?: {
-      foreground?: {
-        sessionId: string
-        generation: string
-        expiresAt: number
-        activeCalls: number
-        releasing: boolean
-      } | null
-      active: { sessionId?: string; operation: string; since: number } | null
-      queued: Array<{ sessionId?: string }>
-    }
+    cuaEnabled: boolean
+    cuaGuardActive: boolean
+    cuaTrackedHandles: number
+    cuaBlockedHandles: number
     browserOpen: boolean
     browserHeldElsewhere: boolean
+    browserUseClaimed?: boolean
+    browserUseProvider?: string
     browsers?: Array<{
       sessionId: string
       generation: string
@@ -79,54 +72,27 @@ export function ComputerSettingsCard({
   const s = view.settings
   return (
     <div style={{ ...cardStyle, margin: '12px 0' }}>
-      <label style={{ display: 'block', marginBottom: 8 }}>
+      <label style={{ display: 'block', marginBottom: 6 }}>
         <input
           type="checkbox"
           disabled={busy}
           checked={s.desktop}
           onChange={(e: CheckboxEvent) => void onAct({ action: 'settings', desktop: e.target.checked })}
         />{' '}
-        操作桌面应用
+        官方 Windows 桌面操作（CUA）与 PX 安全护栏
       </label>
-      {s.desktop && (
-        <label style={{ display: 'block', margin: '8px 0 12px' }}>
-          桌面操作方式
-          <select
-            aria-label="桌面操作方式"
-            style={{ ...controlStyle, width: '100%', marginTop: 6 }}
-            disabled={busy}
-            value={s.desktopForeground ? 'ask' : 'background'}
-            onChange={(e: SelectEvent) =>
-              void onAct({ action: 'settings', desktopForeground: e.target.value === 'ask' })
-            }
-          >
-            <option value="background">仅后台操作</option>
-            <option value="ask">允许前台操作（遵循会话权限）</option>
-          </select>
-          <small className="px-muted">
-            完全权限会话直接控制窗口，其余模式每个窗口首次确认。暂停会中止控制；后台模式不会自动抢占前台。
-          </small>
-        </label>
-      )}
-      {s.desktop && (
-        <label style={{ display: 'block', marginTop: 8 }}>
-          <input
-            type="checkbox"
-            disabled={busy}
-            checked={s.independentInstances === true}
-            onChange={(e: CheckboxEvent) =>
-              void onAct({ action: 'settings', independentInstances: e.target.checked })
-            }
-          />{' '}
-          允许独立应用输入桥（需应用另行支持）
-          <span className="px-muted" style={{ display: 'block', marginTop: 4 }}>
-            使用应用内虚拟输入，不移动你的鼠标。普通窗口不会因此获得后台输入能力；当前适配 Minecraft 26.3
-            的独立 Fabric 实例。
-          </span>
-        </label>
-      )}
-      <label style={{ display: 'block' }}>
-        浏览器
+      <p className="px-muted" style={{ marginTop: 0 }}>
+        默认开启，由官方 <code>ui-cua</code> / <code>app-cast</code>{' '}
+        后台优先驱动，应用级授权可在官方设置中管理。 PX 硬安全护栏（
+        {view.status.cuaGuardActive ? '运行中' : '未就绪'}
+        {view.status.cuaBlockedHandles > 0 ? ` · 已拦阻 ${view.status.cuaBlockedHandles} 个受保护句柄` : ''}）
+        会直接拦截终端、安全/UAC 窗口、密码管理器、远程控制、DSH
+        自身、危险按键与外部公共渠道调用；关闭此开关将拒绝本机
+        <code>cua</code> / <code>cua_run_code</code>。
+      </p>
+
+      <label style={{ display: 'block', marginTop: 10 }}>
+        PX 本地 Edge 浏览器
         <select
           aria-label="浏览器模式"
           style={{ ...controlStyle, width: '100%', marginTop: 6 }}
@@ -154,7 +120,8 @@ export function ComputerSettingsCard({
       )}
       {s.browser === 'isolated' && (
         <p className="px-muted">
-          每个会话使用自己的临时浏览器实例，与日常浏览器的标签和登录分开。后台运行时不显示窗口，也不占用系统鼠标。
+          每个会话使用自己的临时 Edge
+          实例，与日常浏览器的标签和登录分开。后台运行时不显示窗口，也不占用系统鼠标。
         </p>
       )}
       {s.browser === 'extension' && (
@@ -172,6 +139,28 @@ export function ComputerSettingsCard({
       {s.browser !== 'off' && s.browser !== 'isolated' && (
         <p className="px-muted">这个模式包含登录状态：完全权限会话直接访问，其余模式首次访问网站前询问。</p>
       )}
+      {s.browser !== 'off' && view.status.browserUseProvider && !view.status.browserUseClaimed && (
+        <p className="px-muted">
+          当前全局浏览器能力槽位由 <code>{view.status.browserUseProvider}</code>{' '}
+          占用；如需独占切换请先停用对应浏览器插件。
+        </p>
+      )}
+
+      <label style={{ display: 'block', marginTop: 10 }}>
+        <input
+          type="checkbox"
+          disabled={busy}
+          checked={s.independentInstances === true}
+          onChange={(e: CheckboxEvent) =>
+            void onAct({ action: 'settings', independentInstances: e.target.checked })
+          }
+        />{' '}
+        允许独立应用输入桥（px-input-bridge，可选）
+        <span className="px-muted" style={{ display: 'block', marginTop: 4 }}>
+          使用应用内虚拟输入，不移动你的鼠标。普通窗口不会因此获得后台输入能力；当前适配 Minecraft 26.3 的独立
+          Fabric 实例。
+        </span>
+      </label>
     </div>
   )
 }
@@ -188,6 +177,7 @@ export function ComputerPermissionsSection({
   const s = view.settings
   const apps = view.session.observedApps ?? view.session.apps ?? []
   const sites = view.session.observedSites ?? view.session.sites ?? []
+  const appEnabled = s.desktop || s.independentInstances === true
   return (
     <>
       {view.session.policy === 'full' && (
@@ -197,14 +187,14 @@ export function ComputerPermissionsSection({
       )}
       {view.session.policy === 'never' && (
         <p role="status">
-          本会话关闭了确认提示，但不是完全权限。请在下方授权应用或网站；需要窗口控制或敏感动作确认时，先切换到“工作区内修改”等可询问模式。
+          本会话关闭了确认提示，但不是完全权限。请在下方授权应用或网站；需要敏感动作确认时，先切换到“工作区内修改”等可询问模式。
         </p>
       )}
       {(apps.length > 0 || sites.length > 0) && (
         <details style={{ ...cardStyle, margin: '12px 0' }} open>
           <summary>应用与网站授权</summary>
           <p className="px-muted">
-            这里列出本会话已识别的目标；未获允许的目标也可直接授权。设置后让 Agent
+            这里列出本会话已识别的浏览器网站或独立输入桥目标；未获允许的目标也可直接授权。设置后让 Agent
             重试，不会自动重放之前的动作。
           </p>
           {apps.map((app) => (
@@ -218,7 +208,7 @@ export function ComputerPermissionsSection({
                 ) : (
                   <button
                     style={controlStyle}
-                    disabled={busy || view.session.paused || !s.desktop}
+                    disabled={busy || view.session.paused || !appEnabled}
                     onClick={() => void onAct({ action: 'allow-app', key: app.key })}
                   >
                     本会话允许
@@ -229,7 +219,7 @@ export function ComputerPermissionsSection({
               ) : view.session.policy !== 'full' ? (
                 <button
                   style={controlStyle}
-                  disabled={busy || view.session.paused || !s.desktop}
+                  disabled={busy || view.session.paused || !appEnabled}
                   onClick={() => void onAct({ action: 'always-allow-app', key: app.key, label: app.label })}
                 >
                   设为始终允许

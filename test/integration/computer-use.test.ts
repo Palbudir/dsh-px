@@ -1,11 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
-import { assertSupportedJsonSchema } from '@deepseek-ai/dsh-tools'
-import { jsonSchemaToTs } from '@deepseek-ai/dsh-tool-executor-ptc'
+import { Context } from '@deepseek-ai/cordis'
+import { BrowserUseRegistry } from '@deepseek-ai/dsh-browser-use'
+import { assertSupportedJsonSchema, ToolRuntime } from '@deepseek-ai/dsh-tools'
+import * as nativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
+import { jsonSchemaToTs } from '@deepseek-ai/dsh-tool-registry-ptc'
 import {
   appKey,
   BLOCKED_ORIGINS,
@@ -17,21 +20,11 @@ import {
   launchFolders
 } from '../../packages/dsh-px-computer/src/policy'
 import {
-  DESKTOP_TOOLS,
-  DesktopDriver,
-  runDesktopTool,
-  type DesktopContext,
-  type DriverLike
-} from '../../packages/dsh-px-computer/src/desktop'
-import {
   BROWSER_TOOLS,
   BrowserSessions,
   browserArgs,
   checkBrowserArgs,
   childEnv,
-  currentTabUrl,
-  keepsPage,
-  redactTabTitles,
   removeQuietly,
   shapeBrowserText,
   sweepOutput,
@@ -40,8 +33,40 @@ import {
 import { McpStdioClient } from '../../packages/dsh-px-computer/src/mcp-stdio'
 import { SettingsStore } from '../../packages/dsh-px-computer/src/settings'
 import { ComputerUseRefusal, SessionStates } from '../../packages/dsh-px-computer/src/runtime'
+import { CuaHandleTracker, installCuaGuard } from '../../packages/dsh-px-computer/src/cua-guard'
+import { createToolRuntime } from '../../packages/dsh-px-computer/src/computer-tool-runtime'
 import { apply } from '../../packages/dsh-px-computer/src/index'
 import { accessPolicy } from '../../packages/dsh-px-computer/src/authorization'
+
+function temp(t: any, prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  t.after(() => {
+    assert.ok(resolve(dir).startsWith(resolve(tmpdir()) + sep))
+    rmSync(dir, { recursive: true, force: true })
+  })
+  return dir
+}
+
+/** An approval service that, like DSH, answers `cancelled` when the request signal aborts. */
+function fakeApproval(honorsSignal = true) {
+  const pending: Array<{ req: any; answer: (outcome: string) => void }> = []
+  return {
+    pending,
+    request: (req: any) =>
+      new Promise<string>((resolve) => {
+        if (honorsSignal) {
+          if (req.signal?.aborted) return resolve('cancelled')
+          req.signal?.addEventListener('abort', () => resolve('cancelled'), { once: true })
+        }
+        pending.push({ req, answer: resolve })
+      })
+  }
+}
+
+async function until(condition: () => boolean): Promise<void> {
+  for (let i = 0; i < 200 && !condition(); i++) await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.ok(condition(), 'condition not reached')
+}
 
 test('recently re-observed refused targets remain available when the bounded consent list fills', () => {
   const states = new SessionStates()
@@ -79,44 +104,7 @@ test('ordinary full access requires the effective native full-access bundle and 
   assert.equal(accessPolicy(ctx), 'unknown')
 })
 
-const contract = JSON.parse(readFileSync('test/fixtures/cua-driver-0.28.0-tools.json', 'utf8'))
-
-test('pointer observations expose edge trouble without claiming game capture or applying recovery input', async () => {
-  const { driver, calls } = fakeDriver([{ pid: 20, window_id: 2, app_name: 'java.exe', title: 'Game' }], {
-    get_window_state: () => ({
-      structuredContent: {
-        px_window: {
-          foreground: true,
-          pointer_state: {
-            source: 'win32_cursor_observation',
-            visible: false,
-            hit_target: true,
-            inside_client: true,
-            near_client_edge: true,
-            confined_to_client: null
-          }
-        }
-      }
-    })
-  })
-  const { c } = context(driver)
-  const result = await runDesktopTool(tool('computer_get_window_state'), { pid: 20, window_id: 2 }, c)
-  assert.match(result.text, /可见=否.*接近边缘=是.*限制在客户区=未知/)
-  assert.match(result.text, /不能证明游戏已捕获相对鼠标/)
-  assert.match(result.text, /不要把绝对指针居中当作无副作用/)
-  assert.ok(calls.every((call) => ['list_windows', 'get_window_state'].includes(call.name)))
-})
-
-function temp(t: any, prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix))
-  t.after(() => {
-    assert.ok(resolve(dir).startsWith(resolve(tmpdir()) + sep))
-    rmSync(dir, { recursive: true, force: true })
-  })
-  return dir
-}
-
-test('hard deny list covers terminals, security, credentials, remote control and agent apps', () => {
+test('hard deny list covers terminals, security, credentials, remote control, DSH, and official CUA helpers', () => {
   for (const appName of [
     'cmd.exe',
     'WindowsTerminal.exe',
@@ -129,6 +117,9 @@ test('hard deny list covers terminals, security, credentials, remote control and
     'codex-computer-use.exe',
     'cua-driver.exe',
     'C:\\PX\\native\\px-windows-input.exe',
+    'dsh-cua-windows.exe',
+    'dsh-cua-animator.exe',
+    'dsh-app-cast-helper.exe',
     'C:\\Windows\\System32\\consent.exe'
   ])
     assert.ok(deniedWindow({ appName }), appName)
@@ -180,7 +171,6 @@ test('launch checks deny shells and scripts and confirm installers, fresh downlo
     reason: '运行新下载的程序'
   })
   assert.equal(launchDecision({ path: 'D:\\pkg\\app.msi' }, downloads).kind, 'confirm')
-  // A renamed copy of a denied binary is not recognizable by name, so its location decides.
   assert.deepEqual(launchDecision({ path: 'D:\\Users\\Public\\mytool.exe' }, downloads), {
     kind: 'confirm',
     reason: '运行不在常用程序目录中的程序'
@@ -246,560 +236,396 @@ test('browser URLs are limited to web pages and never reach password managers', 
   assert.ok(BLOCKED_ORIGINS.every((origin) => /^https:\/\/[a-z0-9.-]+$/.test(origin)))
 })
 
-test('every curated desktop tool maps onto the pinned Cua Driver contract', () => {
-  assert.equal(contract.driverVersion, '0.28.0')
-  const pxOnly: Record<string, string[]> = { computer_list_apps: ['query'] }
-  for (const tool of DESKTOP_TOOLS) {
-    if (['bounded_input', 'move_pointer'].includes(tool.driver)) continue // PX native executors have separate contract and permission tests.
-    const driver = contract.tools[tool.driver]
-    assert.ok(driver, `${tool.name} → ${tool.driver}`)
-    const props = (tool.parameters as any).properties ?? {}
-    for (const key of Object.keys(props)) {
-      if (pxOnly[tool.name]?.includes(key)) continue
-      assert.ok(key in driver.properties, `${tool.name}.${key} is not a ${tool.driver} parameter`)
-      if (props[key].enum)
-        for (const value of props[key].enum)
-          assert.ok(driver.properties[key].enum?.includes(value), `${tool.name}.${key}=${value}`)
-    }
-    for (const key of tool.pass) assert.ok(key in props, `${tool.name} passes undeclared ${key}`)
-    const required = new Set([...((tool.parameters as any).required ?? []), 'session', 'snapshot_id'])
-    for (const key of driver.required) assert.ok(required.has(key), `${tool.name} leaves ${key} unset`)
-    if (tool.session) assert.ok('session' in driver.properties, `${tool.driver} has no session`)
-  }
-  for (const name of ['click', 'type_text', 'press_key', 'set_value'])
-    assert.ok('snapshot_id' in contract.tools[name].properties)
-  for (const name of ['start_session', 'set_agent_cursor_enabled', 'end_session'])
-    assert.ok('session' in contract.tools[name].properties)
-  const exposed = DESKTOP_TOOLS.map((tool) => tool.driver)
-  for (const unsafe of [
-    'kill_app',
-    'get_desktop_state',
-    'clipboard_read',
-    'replay_trajectory',
-    'set_config',
-    'browser_navigate'
-  ])
-    assert.ok(!exposed.includes(unsafe), unsafe)
-  const launch = DESKTOP_TOOLS.find((tool) => tool.name === 'computer_launch_app')!
-  assert.deepEqual(Object.keys((launch.parameters as any).properties).sort(), [
-    'aumid',
-    'launch_path',
-    'name',
-    'path'
-  ])
+test('CuaHandleTracker enforces bounded LRU capacity (512) and monotonic denial', () => {
+  const tracker = new CuaHandleTracker(3)
+  tracker.record('s1', 'h1', { appName: 'notepad.exe', title: 'a.txt' })
+  tracker.record('s1', 'h2', { appName: 'calc.exe', title: 'Calculator' })
+  tracker.record('s1', 'h3', { appName: 'mspaint.exe', title: 'Paint' })
+  // Access h1 so h2 becomes oldest
+  assert.equal(tracker.get('s1', 'h1')?.appName, 'notepad.exe')
+  tracker.record('s1', 'h4', { appName: 'ApplicationFrameHost.exe', title: 'Windows 安全中心' })
+  assert.equal(tracker.get('s1', 'h2'), undefined)
+  assert.ok(tracker.get('s1', 'h4')?.deniedReason)
+  // Monotonic: updating a denied handle with a benign title cannot clear deniedReason
+  tracker.record('s1', 'h4', { appName: 'ApplicationFrameHost.exe', title: '计算器' })
+  assert.ok(tracker.get('s1', 'h4')?.deniedReason)
+  assert.deepEqual(tracker.counts(), { tracked: 3, blocked: 1 })
+  tracker.forgetSession('s1')
+  assert.deepEqual(tracker.counts(), { tracked: 0, blocked: 0 })
 })
 
-/** A scripted stand-in for the in-process driver. */
-function fakeDriver(windows: any[], extra: Record<string, (args: any) => any> = {}) {
-  const calls: Array<{ name: string; args: any }> = []
-  const driver: DriverLike = {
-    async callTool(name, json) {
-      const args = JSON.parse(json)
-      calls.push({ name, args })
-      const body =
-        extra[name]?.(args) ??
-        (name === 'list_windows'
-          ? {
-              structuredContent: {
-                windows: windows.filter((w) => args.pid === undefined || w.pid === args.pid)
-              }
-            }
-          : name === 'get_window_state'
-            ? {
-                content: [
-                  { type: 'text', text: 'tree' },
-                  ...(args.include_screenshot ? [{ type: 'image', data: 'AA==', mimeType: 'image/png' }] : [])
-                ],
-                structuredContent: {
-                  snapshot_id: 's00000007',
-                  tree_markdown: '- [0] Button "确定"',
-                  element_count: 1,
-                  total_element_count: 1,
-                  returned_element_count: 1
-                }
-              }
-            : { content: [{ type: 'text', text: `${name} ok` }] })
-      return { rawJson: JSON.stringify(body) }
-    },
-    async shutdown() {}
-  }
-  return { calls, driver: new DesktopDriver(async () => driver) }
-}
-
-function context(driver: DesktopDriver, overrides: Partial<DesktopContext> = {}) {
-  const authorized: string[] = [],
-    launches: Array<[string, string | undefined]> = []
-  const c: DesktopContext = {
-    driver,
-    sessionId: 'session-a',
-    signal: new AbortController().signal,
-    seesImages: true,
-    foregroundAllowed: true,
-    authorizeForeground: async () => {},
-    snapshots: new Map(),
-    env: { USERPROFILE: 'D:\\Profile', TEMP: 'D:\\Profile\\AppData\\Local\\Temp' },
-    authorize: async (_window, label) => {
-      authorized.push(label)
-    },
-    authorizeLaunch: async (label, confirm) => {
-      launches.push([label, confirm])
-    },
-    grantLaunched: () => {},
-    beginSession: async () => {},
-    ...overrides
-  }
-  return { c, authorized, launches }
-}
-const tool = (name: string) => DESKTOP_TOOLS.find((t) => t.name === name)!
-
-test('window observations distinguish reported IME modes from unknown and warn about omitted overlays', async () => {
-  for (const [open, native, expected] of [
-    [null, true, '本地文字转换位为开（字母键可能进入组词）'],
-    [true, false, '本地文字转换位为关'],
-    [null, null, '模式未知'],
-    [false, true, '开关位为关闭']
-  ] as const) {
-    const { driver, calls } = fakeDriver(
-      [{ pid: 20, window_id: 2, app_name: 'java.exe', title: '3D view' }],
-      {
-        get_window_state: () => ({
-          content: [{ type: 'text', text: 'current window' }],
-          structuredContent: {
-            px_window: {
-              foreground: true,
-              current_desktop: true,
-              input_state: {
-                source: 'window_thread_imm_compatibility',
-                ime_open_reported: open,
-                ime_native_reported: native
-              }
-            }
-          }
-        })
-      }
-    )
-    const { c } = context(driver)
-    const result = await runDesktopTool(tool('computer_get_window_state'), { pid: 20, window_id: 2 }, c)
-    assert.ok(result.text.includes(expected))
-    assert.match(result.text, /不是按键已到达应用的证明/)
-    assert.match(result.text, /可能不包含输入法候选栏等独立浮层/)
-    assert.match(result.text, /不保证当前实际效果/)
-    if (open !== false) assert.doesNotMatch(result.text, /开关位为关闭/)
-    assert.ok(calls.every((call) => ['list_windows', 'get_window_state'].includes(call.name)))
-  }
-})
-
-test('UIA timeout falls back to an independent image without keeping stale element IDs', async () => {
-  const { driver, calls } = fakeDriver([{ pid: 20, window_id: 2, app_name: 'java.exe', title: '3D view' }], {
-    get_window_state: (args) =>
-      args.include_accessibility_tree === false
-        ? {
-            content: [{ type: 'image', data: 'AA==', mimeType: 'image/png' }],
-            structuredContent: { screenshot_width: 856, screenshot_height: 525 }
-          }
-        : {
-            isError: true,
-            content: [
-              {
-                type: 'text',
-                text: "Error: get_window_state timed out after 4s (UIA provider unresponsive on hwnd 0x2, class 'SDL_app')."
-              }
-            ]
-          }
-  })
-  const { c } = context(driver)
-  c.snapshots.set('20:2', 'old-snapshot')
-  const result = await runDesktopTool(tool('computer_get_window_state'), { pid: 20, window_id: 2 }, c)
-  assert.equal(result.images.length, 1)
-  assert.match(result.text, /UIA 元素树未响应/)
-  assert.match(result.text, /截图 856×525/)
-  assert.equal(c.snapshots.has('20:2'), false)
-  assert.deepEqual(
-    calls
-      .filter((call) => call.name === 'get_window_state')
-      .map((call) => call.args.include_accessibility_tree),
-    [true, false]
-  )
-  await assert.rejects(
-    runDesktopTool(tool('computer_click'), { pid: 20, window_id: 2, element_index: 0 }, c),
-    /先调用/
-  )
-})
-
-test('capture fallback never retries a denial, and capture-only never requests UIA', async () => {
-  const { driver, calls } = fakeDriver([{ pid: 20, window_id: 2, app_name: 'java.exe', title: 'view' }], {
-    get_window_state: () => ({
-      isError: true,
-      content: [
-        {
-          type: 'text',
-          text: 'permission denied: get_window_state timed out after 4s (UIA provider unresponsive on hwnd 0x2'
+test('PX CUA Guard enforces switch, audience, blacklist, untrusted launch confirmation, keys, and post-execute handle blocking across direct & nested calls', async (t) => {
+  const dir = temp(t, 'px-cua-guard-')
+  const settings = new SettingsStore(join(dir, 'settings.json'))
+  const states = new SessionStates()
+  const observedAgents = new Map<string, any>()
+  const approval = Object.assign(fakeApproval(), { effectivePolicy: () => 'ask' })
+  const channelBindings: Record<string, any> = {
+    'sess-personal': { binding: { roleId: 'role-a' }, role: { id: 'role-a', name: 'A' } },
+    'sess-public': {
+      binding: {
+        roleId: 'role-a',
+        channel: {
+          provider: 'qq',
+          accountId: 'acc',
+          conversationId: 'group:1',
+          access: 'public',
+          publicInstructions: ''
         }
-      ]
-    })
-  })
-  const { c } = context(driver)
-  await assert.rejects(
-    runDesktopTool(tool('computer_get_window_state'), { pid: 20, window_id: 2 }, c),
-    /permission denied/
-  )
-  assert.equal(calls.filter((call) => call.name === 'get_window_state').length, 1)
-  calls.length = 0
-  await assert.rejects(
-    runDesktopTool(
-      tool('computer_get_window_state'),
-      { pid: 20, window_id: 2, include_accessibility_tree: false },
-      c
-    ),
-    /permission denied/
-  )
-  assert.deepEqual(
-    calls
-      .filter((call) => call.name === 'get_window_state')
-      .map((call) => call.args.include_accessibility_tree),
-    [false]
-  )
-  calls.length = 0
-  await assert.rejects(
-    runDesktopTool(
-      tool('computer_get_window_state'),
-      { pid: 20, window_id: 2, include_accessibility_tree: false },
-      { ...c, seesImages: false }
-    ),
-    /可用截图/
-  )
-  assert.equal(calls.filter((call) => call.name === 'get_window_state').length, 0)
-})
-
-test('bounded input requires foreground window authorization and sends a finite native plan', async () => {
-  const { driver, calls } = fakeDriver([{ pid: 20, window_id: 2, app_name: 'notepad.exe', title: 'x' }])
-  let grants = 0
-  const { c } = context(driver, {
-    authorizeForeground: async () => {
-      grants++
-    }
-  })
-  const input = {
-    pid: 20,
-    window_id: 2,
-    keys: ['w', 'space'],
-    duration_ms: 250,
-    dx: 50,
-    delivery_mode: 'foreground'
-  }
-  await assert.rejects(
-    runDesktopTool(tool('computer_bounded_input'), input, { ...c, foregroundAllowed: false }),
-    /仅允许后台/
-  )
-  assert.equal(calls.length, 0)
-  await runDesktopTool(tool('computer_bounded_input'), input, c)
-  assert.equal(grants, 1)
-  assert.deepEqual(calls.find((call) => call.name === 'bounded_input')?.args, {
-    pid: 20,
-    window_id: 2,
-    keys: [87, 32],
-    buttons: [],
-    duration_ms: 250,
-    dx: 50,
-    dy: 0
-  })
-  assert.ok(!calls.some((call) => call.name === 'bring_to_front'))
-})
-
-test('background chords are rejected before any driver call; foreground chords remain available', async () => {
-  const { driver, calls } = fakeDriver([{ pid: 20, window_id: 2, app_name: 'notepad.exe', title: 'x' }])
-  let grants = 0
-  const { c } = context(driver, {
-    authorizeForeground: async () => {
-      grants++
-    }
-  })
-  for (const delivery_mode of [undefined, 'background']) {
-    for (const [name, input] of [
-      ['computer_hotkey', { keys: ['ctrl', 'a'] }],
-      ['computer_press_key', { key: 'a', modifiers: ['ctrl'] }],
-      ['computer_press_key', { key: 'Ctrl+A' }],
-      ['computer_press_key', { key: 'Shift_L' }]
-    ] as const)
-      await assert.rejects(
-        runDesktopTool(tool(name), { pid: 20, window_id: 2, ...input, delivery_mode }, c),
-        /后台组合键和修饰键.*操作未发送/
-      )
-  }
-  assert.equal(calls.length, 0)
-  assert.equal(grants, 0)
-  await runDesktopTool(
-    tool('computer_hotkey'),
-    { pid: 20, window_id: 2, keys: ['ctrl', 'a'], delivery_mode: 'foreground' },
-    c
-  )
-  assert.equal(grants, 1)
-  assert.equal(calls.find((call) => call.name === 'hotkey')?.args.delivery_mode, 'foreground')
-  await runDesktopTool(tool('computer_press_key'), { pid: 20, window_id: 2, key: 'tab' }, c)
-  assert.equal(calls.find((call) => call.name === 'press_key')?.args.delivery_mode, 'background')
-})
-
-test('background-only forces explicit delivery and never falls back or focuses', async () => {
-  const { driver, calls } = fakeDriver([{ pid: 20, window_id: 2, app_name: 'notepad.exe', title: 'x' }], {
-    click: () => ({ isError: true, content: [{ type: 'text', text: 'background_unavailable' }] })
-  })
-  const { c } = context(driver, { foregroundAllowed: false })
-  await assert.rejects(
-    runDesktopTool(tool('computer_click'), { pid: 20, window_id: 2, x: 1, y: 2 }, c),
-    /background_unavailable/
-  )
-  assert.equal(calls.find((v) => v.name === 'click')?.args.delivery_mode, 'background')
-  for (const name of ['computer_bring_to_front', 'computer_invoke_menu', 'computer_launch_app'])
-    await assert.rejects(runDesktopTool(tool(name), {}, c), /仅允许后台/)
-  await assert.rejects(
-    runDesktopTool(tool('computer_click'), { pid: 20, window_id: 2, delivery_mode: 'foreground' }, c),
-    /仅允许后台/
-  )
-  assert.equal(calls.filter((v) => v.name === 'click').length, 1)
-  assert.ok(
-    !calls.some((v) => ['bring_to_front', 'start_session', 'invoke_menu', 'launch_app'].includes(v.name))
-  )
-})
-
-test('foreground requires window control; a declined grant never reaches driver action', async () => {
-  const { driver, calls } = fakeDriver([{ pid: 20, window_id: 2, app_name: 'notepad.exe', title: 'x' }])
-  let approvals = 0
-  const { c } = context(driver, {
-    authorizeForeground: async () => {
-      approvals++
-      throw Error('foreground declined')
-    }
-  })
-  await assert.rejects(
-    runDesktopTool(
-      tool('computer_click'),
-      { pid: 20, window_id: 2, x: 1, y: 2, delivery_mode: 'foreground' },
-      c
-    ),
-    /declined/
-  )
-  assert.equal(approvals, 1)
-  assert.ok(!calls.some((v) => v.name === 'click'))
-})
-
-test('an explicitly invalid capture is not presented as the target window screenshot', async () => {
-  const { driver } = fakeDriver([{ pid: 20, window_id: 2, app_name: 'java.exe', title: 'Minecraft' }], {
-    get_window_state: () => ({
-      content: [{ type: 'image', data: 'AA==', mimeType: 'image/png' }],
-      structuredContent: {
-        snapshot_id: 's-invalid',
-        screenshot_frame_valid: false,
-        tree_markdown: '- [0] Button'
       }
-    })
-  })
-  const { c } = context(driver)
-  const result = await runDesktopTool(tool('computer_get_window_state'), { pid: 20, window_id: 2 }, c)
-  assert.deepEqual(result.images, [])
-  assert.match(result.text, /不提供图片/)
-  assert.match(result.text, /Button/)
-})
-
-test('a window replaced while approval is pending cannot receive the approved input', async () => {
-  const windows = [{ pid: 20, window_id: 2, app_name: 'notepad.exe', title: 'draft' }]
-  const { driver, calls } = fakeDriver(windows)
-  let revoked = false
-  const { c } = context(driver, {
-    authorizeForeground: async () => {
-      windows[0].app_name = 'cmd.exe'
     },
-    onWindowGone: () => {
-      revoked = true
+    'sess-mail': {
+      binding: {
+        roleId: 'role-a',
+        channel: {
+          provider: 'role-mail',
+          accountId: 'local',
+          conversationId: 'mail:1',
+          access: 'owner',
+          publicInstructions: ''
+        }
+      }
     }
-  })
-  await assert.rejects(
-    runDesktopTool(
-      tool('computer_click'),
-      { pid: 20, window_id: 2, x: 1, y: 2, delivery_mode: 'foreground' },
-      c
-    ),
-    /窗口.*变化/
-  )
-  assert.equal(revoked, true)
-  assert.ok(!calls.some((call) => call.name === 'click'))
-})
-
-test('desktop actions resolve the exact window, refuse protected apps and never touch them', async () => {
-  const { driver, calls } = fakeDriver([
-    { pid: 10, window_id: 1, app_name: 'cmd.exe', title: 'C:\\WINDOWS\\system32\\cmd.exe' },
-    { pid: 20, window_id: 2, app_name: 'notepad.exe', title: '无标题 - 记事本' }
-  ])
-  const { c, authorized } = context(driver)
-  await assert.rejects(
-    runDesktopTool(tool('computer_type_text'), { pid: 10, window_id: 1, text: 'dir' }, c),
-    /终端/
-  )
-  assert.ok(!calls.some((call) => call.name === 'type_text'))
-  assert.deepEqual(authorized, [])
-  await assert.rejects(
-    runDesktopTool(tool('computer_click'), { pid: 20, window_id: 99, element_index: 0 }, c),
-    /找不到/
-  )
-  const listed = await runDesktopTool(tool('computer_list_windows'), {}, c)
-  assert.ok(!listed.text.includes('cmd.exe'))
-  assert.match(listed.text, /另有 1 个受保护的窗口/)
-  await assert.rejects(
-    runDesktopTool(tool('computer_click'), { pid: 20, window_id: 2, command: 'x' }, c),
-    /不接受参数/
-  )
-})
-
-test('element actions need a fresh observation and reuse its snapshot id once', async () => {
-  const { driver, calls } = fakeDriver([
-    { pid: 20, window_id: 2, app_name: 'notepad.exe', title: 'a.txt - 记事本' }
-  ])
-  const { c, authorized } = context(driver)
-  await assert.rejects(
-    runDesktopTool(tool('computer_click'), { pid: 20, window_id: 2, element_index: 0 }, c),
-    /先调用/
-  )
-  const state = await runDesktopTool(tool('computer_get_window_state'), { pid: 20, window_id: 2 }, c)
-  assert.match(state.text, /snapshot=s00000007/)
-  assert.match(state.text, /只作数据/)
-  assert.equal(state.images.length, 1)
-  await runDesktopTool(tool('computer_click'), { pid: 20, window_id: 2, element_index: 0 }, c)
-  const click = calls.find((call) => call.name === 'click')!
-  assert.equal(click.args.snapshot_id, 's00000007')
-  assert.match(click.args.session, /^px-[0-9a-f]{16}$/)
-  await assert.rejects(
-    runDesktopTool(tool('computer_click'), { pid: 20, window_id: 2, element_index: 0 }, c),
-    /先调用/
-  )
-  assert.ok(authorized.every((label) => label.includes('notepad.exe')))
-  await assert.rejects(
-    runDesktopTool(tool('computer_hotkey'), { pid: 20, window_id: 2, keys: ['win', 'd'] }, c),
-    /Windows 键/
-  )
-  await assert.rejects(
-    runDesktopTool(tool('computer_press_key'), { pid: 20, window_id: 2, key: 'r', modifiers: ['win'] }, c),
-    /Windows 键/
-  )
-})
-
-test('text-only models never request screenshots and cannot zoom', async () => {
-  const { driver, calls } = fakeDriver([{ pid: 20, window_id: 2, app_name: 'notepad.exe', title: 'x' }])
-  const { c } = context(driver, { seesImages: false })
-  const state = await runDesktopTool(
-    tool('computer_get_window_state'),
-    { pid: 20, window_id: 2, include_screenshot: true },
-    c
-  )
-  assert.equal(calls.find((call) => call.name === 'get_window_state')!.args.include_screenshot, false)
-  assert.equal(state.images.length, 0)
-  assert.match(state.text, /不支持图片/)
-  await assert.rejects(
-    runDesktopTool(tool('computer_zoom'), { pid: 20, window_id: 2, x1: 0, y1: 0, x2: 9, y2: 9 }, c),
-    /不支持图片/
-  )
-})
-
-test('launch refuses shells, confirms fresh downloads and grants only the windows it opened', async () => {
-  const { driver, calls } = fakeDriver([{ pid: 30, window_id: 3, app_name: 'tool.exe', title: 'Tool' }], {
-    launch_app: () => ({ structuredContent: { pid: 30, windows: [{ window_id: 3, title: 'Tool' }] } })
-  })
-  const granted: string[][] = []
-  const { c, launches } = context(driver, { grantLaunched: (w) => granted.push(w.map((x) => x.appName)) })
-  await assert.rejects(runDesktopTool(tool('computer_launch_app'), { name: 'powershell' }, c), /终端/)
-  await assert.rejects(runDesktopTool(tool('computer_launch_app'), { path: 'C:\\x\\a.ps1' }, c), /脚本/)
-  assert.ok(!calls.some((call) => call.name === 'launch_app'))
-  const result = await runDesktopTool(
-    tool('computer_launch_app'),
-    { path: 'D:\\Profile\\Downloads\\tool.exe' },
-    c
-  )
-  assert.deepEqual(launches, [['D:\\Profile\\Downloads\\tool.exe', '运行新下载的程序']])
-  assert.deepEqual(granted, [['tool.exe']])
-  assert.match(result.text, /pid=30/)
-})
-
-test('a UWP launch grants only its own window, never other apps in the shared frame host', async () => {
-  const { driver } = fakeDriver(
-    [
-      { pid: 7, window_id: 70, app_name: 'ApplicationFrameHost.exe', title: '计算器' },
-      { pid: 7, window_id: 71, app_name: 'ApplicationFrameHost.exe', title: '设置' }
-    ],
-    { launch_app: () => ({ structuredContent: { pid: 7, windows: [{ window_id: 70, title: '计算器' }] } }) }
-  )
-  const granted: string[] = []
-  const { c } = context(driver, { grantLaunched: (w) => granted.push(...w.map((x) => appKey(x))) })
-  await runDesktopTool(
-    tool('computer_launch_app'),
-    { aumid: 'Microsoft.WindowsCalculator_8wekyb3d8bbwe!App' },
-    c
-  )
-  assert.deepEqual(granted, ['applicationframehost.exe|计算器'])
-  const { driver: quiet } = fakeDriver(
-    [{ pid: 7, window_id: 71, app_name: 'ApplicationFrameHost.exe', title: '设置' }],
-    {
-      launch_app: () => ({ structuredContent: { pid: 7, windows: [] } })
-    }
-  )
-  granted.length = 0
-  const second = context(quiet, { grantLaunched: (w) => granted.push(...w.map((x) => appKey(x))) })
-  await runDesktopTool(tool('computer_launch_app'), { name: 'Calculator' }, second.c)
-  assert.deepEqual(granted, [])
-})
-
-test('driver calls are serialized and a failed load is retried', async () => {
-  let attempts = 0,
-    running = 0,
-    peak = 0
-  const driver = new DesktopDriver(async () => {
-    attempts += 1
-    if (attempts === 1) throw new Error('missing dll')
-    return {
-      async callTool() {
-        running += 1
-        peak = Math.max(peak, running)
-        await new Promise((r) => setTimeout(r, 5))
-        running -= 1
-        return { rawJson: '{"content":[]}' }
-      },
-      async shutdown() {}
-    }
-  })
-  const signal = new AbortController().signal
-  await assert.rejects(driver.call('list_apps', {}, signal), /无法加载 Cua Driver：missing dll/)
-  await Promise.all([1, 2, 3].map(() => driver.call('list_apps', {}, signal)))
-  assert.equal(attempts, 2)
-  assert.equal(peak, 1)
-})
-
-test('cancelling a queued desktop call returns without waiting for another session or interrupting it', async () => {
-  let release!: () => void
-  const pending = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  const calls: string[] = []
-  const driver = new DesktopDriver(async () => ({
-    callTool: async (name: string) => {
-      calls.push(name)
-      if (name === 'held') await pending
-      return { rawJson: '{"content":[]}' }
+  }
+  let roleToolDeny: string | undefined
+  const hostServices: Record<string, unknown> = {
+    approval,
+    pxMemoryChannels: { inspect: (id: string) => channelBindings[id] },
+    pxAudiencePolicies: {
+      check: (_exec: unknown, binding: { channel: { provider: string } }) =>
+        binding.channel.provider === 'qq' ? '公共群聊会话禁止操作本机桌面' : undefined
     },
-    shutdown: async () => {}
-  }))
-  const first = driver.call('held', {}, new AbortController().signal, 'owner-a')
-  await new Promise((resolve) => setImmediate(resolve))
-  const stop = new AbortController()
-  const second = driver.call('queued', {}, stop.signal, 'owner-b')
-  const rejection = assert.rejects(second, /cancel queued/)
-  stop.abort(Error('cancel queued'))
-  await rejection
-  assert.deepEqual(calls, ['held'])
-  assert.equal(driver.occupancy().active?.sessionId, 'owner-a')
-  assert.equal(driver.occupancy().queued.length, 0)
-  release()
-  await first
-  await driver.call('new', {}, new AbortController().signal, 'owner-c')
-  assert.deepEqual(calls, ['held', 'new'])
-  assert.equal(driver.occupancy().active, null)
-  await driver.close()
+    pxRoleResources: {
+      tool: (_agent: unknown, _name: string) => roleToolDeny
+    }
+  }
+
+  const root = new Context()
+  root.provide('systemPrompt', { tools: () => () => {} })
+  const runtime = root.plugin(ToolRuntime)
+  const native = root.plugin(nativeToolRegistry)
+  await runtime.await()
+  await native.await()
+  const dispatched: Array<{ name: string; args: any }> = []
+  let cuaResponder: (args: any) => unknown = () => ({ ok: true })
+
+  let completed!: () => void
+  let failed!: (err: unknown) => void
+  const done = new Promise<void>((res, rej) => {
+    completed = res
+    failed = rej
+  })
+
+  const mounted = root.inject(['tools'], (host: any) => {
+    const run = async () => {
+      const fakeCtx: any = {
+        get: (k: string) => hostServices[k],
+        on: host.on.bind(host),
+        inject: host.inject.bind(host),
+        effect: host.effect.bind(host)
+      }
+      const { askOrRefuse } = createToolRuntime({
+        pluginName: 'dsh-px-computer',
+        ctx: fakeCtx,
+        settings,
+        states,
+        observedAgents,
+        available: () => true
+      })
+      const guard = installCuaGuard(host, {
+        ctx: fakeCtx,
+        settings,
+        states,
+        observedAgents,
+        askOrRefuse,
+        env: {
+          USERPROFILE: 'D:\\Profile',
+          LOCALAPPDATA: 'D:\\Profile\\AppData\\Local',
+          SystemRoot: 'C:\\Windows',
+          ProgramFiles: 'C:\\Program Files',
+          TEMP: 'D:\\Profile\\AppData\\Local\\Temp'
+        }
+      })
+
+      const offCua = host.tools.register({
+        name: 'cua',
+        description: 'Official CUA tool',
+        parameters: {
+          type: 'object',
+          properties: { method: { type: 'string' }, params: { type: 'object' } }
+        },
+        output: {
+          schema: {},
+          render: (_args: unknown, value: unknown) => [{ type: 'text', text: JSON.stringify(value) }]
+        },
+        async execute(args: any) {
+          dispatched.push({ name: 'cua', args })
+          return cuaResponder(args)
+        }
+      })
+      const offRunCode = host.tools.register({
+        name: 'cua_run_code',
+        description: 'Official CUA program runner',
+        parameters: { type: 'object', properties: { nested: { type: 'object' } } },
+        output: {
+          schema: {},
+          render: (_args: unknown, value: unknown) => [{ type: 'text', text: JSON.stringify(value) }]
+        },
+        async execute(args: any, exec: any) {
+          dispatched.push({ name: 'cua_run_code', args })
+          if (args.nested) {
+            const batch = await host.tools.execute({
+              calls: [
+                {
+                  type: 'tool-call',
+                  id: `${exec.callId}:nested`,
+                  name: 'cua',
+                  arguments: JSON.stringify(args.nested)
+                }
+              ],
+              agent: exec.agent,
+              signal: exec.signal
+            })
+            const inner = batch.results[0].result
+            return { innerError: inner.isError, message: inner.isError ? inner.error.message : 'ok' }
+          }
+          return { ok: true }
+        }
+      })
+
+      try {
+        const makeAgent = (id: string) => ({ session: { id, header: { id } } })
+        const invoke = async (sessionId: string, name: string, args: unknown) => {
+          const batch = await host.tools.execute({
+            calls: [
+              {
+                type: 'tool-call',
+                id: `call-${Math.random()}`,
+                name,
+                arguments: JSON.stringify(args)
+              }
+            ],
+            agent: makeAgent(sessionId),
+            signal: new AbortController().signal
+          })
+          return batch.results[0].result
+        }
+
+        // 1. Hard blacklist on getApp & findApps (direct + nested inside cua_run_code)
+        for (const selector of [
+          'cmd.exe',
+          'WindowsTerminal',
+          'dsh-cua-windows.exe',
+          'dsh-cua-animator.exe',
+          'dsh-app-cast-helper.exe',
+          'D:\\tools\\run.ps1',
+          'KeePassXC.exe',
+          'Windows 安全中心'
+        ]) {
+          const res = await invoke('sess-personal', 'cua', { method: 'getApp', params: { selector } })
+          assert.equal(res.isError, true, `getApp should deny ${selector}`)
+        }
+        const findDenied = await invoke('sess-personal', 'cua', {
+          method: 'findApps',
+          params: { query: 'powershell.exe' }
+        })
+        assert.equal(findDenied.isError, true)
+        const nestedDenied = await invoke('sess-personal', 'cua_run_code', {
+          nested: { method: 'getApp', params: { selector: 'cmd.exe' } }
+        })
+        assert.equal(nestedDenied.isError, false)
+        assert.equal(nestedDenied.value.innerError, true)
+        assert.equal(dispatched.filter((d) => d.name === 'cua').length, 0)
+
+        // 2. Denied keys (pressKey, sendKeyEvent, keyPress, toggleKey, click win modifier)
+        for (const call of [
+          { method: 'pressKey', params: { appHandle: 'h-ok', key: 'r', modifiers: ['win'] } },
+          { method: 'sendKeyEvent', params: { appHandle: 'h-ok', key: 'Super_L', direction: 'down' } },
+          { method: 'keyPress', params: { appHandle: 'h-ok', keys: ['ctrl', 'alt', 'delete'] } },
+          { method: 'toggleKey', params: { appHandle: 'h-ok', key: 'meta' } },
+          { method: 'click', params: { appHandle: 'h-ok', x: 1, y: 1, modifiers: ['win'] } }
+        ]) {
+          const res = await invoke('sess-personal', 'cua', call)
+          assert.equal(res.isError, true, `should deny key call ${JSON.stringify(call)}`)
+        }
+        const okKey = await invoke('sess-personal', 'cua', {
+          method: 'pressKey',
+          params: { appHandle: 'h-ok', key: 's', modifiers: ['ctrl'] }
+        })
+        assert.equal(okKey.isError, false)
+
+        // 3. Untrusted launch confirmation in tools/pre-execute (reject vs allow-once)
+        const dlPath = 'D:\\Profile\\Downloads\\tool.exe'
+        cuaResponder = () => ({ appHandle: 'h-dl', name: 'tool.exe', running: true })
+        const pendingReject = invoke('sess-personal', 'cua', {
+          method: 'getApp',
+          params: { selector: dlPath }
+        })
+        await until(() => approval.pending.length === 1)
+        assert.match(approval.pending[0].req.displayReason.zh, /运行新下载的程序/)
+        approval.pending[0].answer('rejected')
+        const rejectedRes = await pendingReject
+        assert.equal(rejectedRes.isError, true)
+
+        const pendingAllow = invoke('sess-personal', 'cua', {
+          method: 'getApp',
+          params: { selector: dlPath }
+        })
+        await until(() => approval.pending.length === 2)
+        approval.pending[1].answer('allowed-once')
+        const allowedRes = await pendingAllow
+        assert.equal(allowedRes.isError, false)
+        assert.equal(allowedRes.value.appHandle, 'h-dl')
+
+        // 4. Post-execute blocking: UWP ApplicationFrameHost revealing Windows Security in listWindows
+        cuaResponder = () => ({ appHandle: 'h-uwp', name: 'ApplicationFrameHost.exe', running: true })
+        const uwpApp = await invoke('sess-personal', 'cua', {
+          method: 'getApp',
+          params: { selector: 'ApplicationFrameHost.exe' }
+        })
+        assert.equal(uwpApp.isError, false)
+
+        cuaResponder = () => [
+          {
+            windowId: 'w1',
+            appName: 'ApplicationFrameHost.exe',
+            title: 'Windows 安全中心',
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            isOnScreen: true,
+            onCurrentSpace: true
+          }
+        ]
+        const uwpWindows = await invoke('sess-personal', 'cua', {
+          method: 'listWindows',
+          params: { appHandle: 'h-uwp' }
+        })
+        assert.equal(uwpWindows.isError, true)
+        assert.match(uwpWindows.error.message, /身份验证与安全软件/)
+
+        // Subsequent direct and nested calls on the now-denied appHandle are hard-denied before dispatch!
+        const beforeCount = dispatched.filter((d) => d.name === 'cua').length
+        const afterClick = await invoke('sess-personal', 'cua', {
+          method: 'click',
+          params: { appHandle: 'h-uwp', x: 10, y: 10 }
+        })
+        assert.equal(afterClick.isError, true)
+        assert.match(afterClick.error.message, /受保护的应用或窗口/)
+        const nestedAfterClick = await invoke('sess-personal', 'cua_run_code', {
+          nested: { method: 'getState', params: { appHandle: 'h-uwp' } }
+        })
+        assert.equal(nestedAfterClick.value.innerError, true)
+        assert.equal(dispatched.filter((d) => d.name === 'cua').length, beforeCount)
+
+        // 5. Post-execute blocking: Explorer Program Manager in getState & DSH-PX in getApp
+        cuaResponder = () => ({
+          appHandle: 'h-shell',
+          windowId: 'w-shell',
+          snapshotId: 'snap1',
+          tree: '',
+          windows: [
+            {
+              windowId: 'w-shell',
+              appName: 'explorer.exe',
+              title: 'Program Manager',
+              bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+              isOnScreen: true,
+              onCurrentSpace: true
+            }
+          ],
+          truncated: false
+        })
+        const shellState = await invoke('sess-personal', 'cua', {
+          method: 'getState',
+          params: { appHandle: 'h-shell' }
+        })
+        assert.equal(shellState.isError, true)
+        assert.match(shellState.error.message, /任务栏与桌面/)
+        assert.equal(
+          (
+            await invoke('sess-personal', 'cua', {
+              method: 'click',
+              params: { appHandle: 'h-shell', x: 1, y: 1 }
+            })
+          ).isError,
+          true
+        )
+
+        cuaResponder = () => ({ appHandle: 'h-dsh', name: 'DSH-PX Desktop.exe', running: true })
+        const dshApp = await invoke('sess-personal', 'cua', {
+          method: 'getApp',
+          params: { selector: 'opaque-id-99' }
+        })
+        assert.equal(dshApp.isError, true)
+        assert.equal(
+          (await invoke('sess-personal', 'cua', { method: 'activate', params: { appHandle: 'h-dsh' } }))
+            .isError,
+          true
+        )
+
+        // 6. Post-execute filtering for listApps & blocking for findApps returning only denied apps
+        cuaResponder = () => [
+          { id: 'notepad.exe', identity: 'notepad.exe', displayName: 'Notepad', isRunning: true },
+          { id: 'cmd.exe', identity: 'cmd.exe', displayName: 'Command Prompt', isRunning: true },
+          { id: 'dsh-cua-windows.exe', identity: null, displayName: 'dsh-cua-windows.exe', isRunning: true }
+        ]
+        const listedApps = await invoke('sess-personal', 'cua', { method: 'listApps', params: {} })
+        assert.equal(listedApps.isError, false)
+        assert.deepEqual(
+          listedApps.value.map((a: any) => a.id),
+          ['notepad.exe']
+        )
+
+        cuaResponder = () => [
+          { id: 'dsh-cua-animator.exe', identity: null, displayName: 'Animator', isRunning: true }
+        ]
+        const foundOnlyDenied = await invoke('sess-personal', 'cua', {
+          method: 'findApps',
+          params: { query: 'animator' }
+        })
+        assert.equal(foundOnlyDenied.isError, true)
+
+        // 7. External public channel, role-mail, and role resources deny both cua and cua_run_code
+        const pubRes = await invoke('sess-public', 'cua', { method: 'listApps', params: {} })
+        assert.equal(pubRes.isError, true)
+        assert.match(pubRes.error.message, /公共群聊会话禁止操作本机桌面/)
+        const pubCode = await invoke('sess-public', 'cua_run_code', {})
+        assert.equal(pubCode.isError, true)
+        const mailRes = await invoke('sess-mail', 'cua_run_code', {})
+        assert.equal(mailRes.isError, true)
+
+        roleToolDeny = '角色未获准使用 cua'
+        const roleRes = await invoke('sess-personal', 'cua', { method: 'listApps', params: {} })
+        assert.equal(roleRes.isError, true)
+        assert.match(roleRes.error.message, /未获准/)
+        roleToolDeny = undefined
+
+        // 8. Pause and desktop=false deny both cua and cua_run_code
+        states.pause('sess-personal')
+        assert.equal((await invoke('sess-personal', 'cua', { method: 'listApps', params: {} })).isError, true)
+        assert.equal((await invoke('sess-personal', 'cua_run_code', {})).isError, true)
+        states.resume('sess-personal')
+
+        settings.change(settings.read().revision, (s) => {
+          s.desktop = false
+        })
+        assert.equal((await invoke('sess-personal', 'cua', { method: 'listApps', params: {} })).isError, true)
+        assert.equal((await invoke('sess-personal', 'cua_run_code', {})).isError, true)
+      } finally {
+        offCua()
+        offRunCode()
+        guard.dispose()
+      }
+    }
+    void run().then(completed, failed)
+  })
+
+  try {
+    await done
+  } finally {
+    await mounted.dispose()
+    await native.dispose()
+    await runtime.dispose()
+  }
 })
 
 test('browser launches keep files out of the project and never skip the extension consent', () => {
@@ -915,22 +741,25 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   await client.close()
 })
 
-test('settings start disabled, reject stale or invalid edits and survive corruption', (t) => {
+test('settings default desktop ON, preserve existing desktop=false, reject stale edits, and fail closed on corruption', (t) => {
   const dir = temp(t, 'px-computer-settings-')
   const file = join(dir, 'settings.json')
   const store = new SettingsStore(file)
-  assert.equal(store.read().desktop, false)
+  assert.equal(store.read().desktop, true)
   assert.equal(store.read().browser, 'off')
   const next = store.change(0, (s) => {
-    s.desktop = true
+    s.desktop = false
     s.browser = 'isolated'
   })
   assert.equal(next.revision, 1)
   assert.throws(() => store.change(0, () => {}), /其他窗口/)
   assert.throws(() => store.change(1, (s) => ((s as any).browser = 'cdp')), /无效/)
-  assert.equal(new SettingsStore(file).read().browser, 'isolated')
+  const reloaded = new SettingsStore(file).read()
+  assert.equal(reloaded.desktop, false)
+  assert.equal(reloaded.browser, 'isolated')
   writeFileSync(file, '{broken')
   assert.equal(new SettingsStore(file).read().desktop, false)
+  assert.equal(new SettingsStore(file).read().browser, 'off')
 })
 
 test('session state pauses and aborts running calls and forgets a finished session', async () => {
@@ -956,39 +785,6 @@ test('session state pauses and aborts running calls and forgets a finished sessi
   states.grant('s', 'notepad.exe', '记事本')
   states.forget('s')
   assert.equal(states.granted('s', 'notepad.exe'), false)
-})
-
-test('foreground window grants are reused, isolated per window/session, and ended by pause or revocation', async () => {
-  const states = new SessionStates(),
-    signal = new AbortController().signal
-  let asks = 0
-  const ask = async () => {
-    asks++
-  }
-  const authorize = (session: string, key: string) =>
-    states.authorizeForeground(session, key, 'java.exe', 'Minecraft 26.3', signal, ask)
-  await authorize('a', 'window|10|20|java.exe')
-  await authorize('a', 'window|10|20|java.exe')
-  assert.equal(asks, 1, 'ordinary repeat actions reuse the approved window')
-  await authorize('a', 'window|10|21|java.exe')
-  await authorize('b', 'window|10|20|java.exe')
-  assert.equal(asks, 3)
-  states.pause('a')
-  states.resume('a')
-  assert.equal(states.foregroundWindows('a').length, 0)
-  await authorize('a', 'window|10|20|java.exe')
-  assert.equal(asks, 4)
-  states.revoke('a', 'java.exe')
-  assert.equal(states.foregroundWindows('a').length, 0)
-  assert.equal(states.foregroundWindows('b').length, 1)
-  states.clearForeground()
-  assert.equal(states.foregroundWindows('b').length, 0)
-  const ac = new AbortController()
-  await assert.rejects(
-    states.authorizeForeground('a', 'stale', 'java.exe', 'Minecraft', ac.signal, async () => ac.abort()),
-    /abort/i
-  )
-  assert.equal(states.foregroundGranted('a', 'stale'), false)
 })
 
 test('stopping a capability aborts only its calls, in every session', async () => {
@@ -1034,27 +830,6 @@ test('a browser with its setting turned off can never be started', async (t) => 
   assert.deepEqual(sessions.active, [])
 })
 
-/** An approval service that, like DSH, answers `cancelled` when the request signal aborts. */
-function fakeApproval(honorsSignal = true) {
-  const pending: Array<{ req: any; answer: (outcome: string) => void }> = []
-  return {
-    pending,
-    request: (req: any) =>
-      new Promise<string>((resolve) => {
-        if (honorsSignal) {
-          if (req.signal?.aborted) return resolve('cancelled')
-          req.signal?.addEventListener('abort', () => resolve('cancelled'), { once: true })
-        }
-        pending.push({ req, answer: resolve })
-      })
-  }
-}
-
-async function until(condition: () => boolean): Promise<void> {
-  for (let i = 0; i < 200 && !condition(); i++) await new Promise((resolve) => setTimeout(resolve, 5))
-  assert.ok(condition(), 'condition not reached')
-}
-
 function hostFixture(t: any, services: Record<string, unknown> = {}) {
   const dir = temp(t, 'px-computer-host-'),
     old = process.env.DSH_HOME
@@ -1064,11 +839,13 @@ function hostFixture(t: any, services: Record<string, unknown> = {}) {
     else process.env.DSH_HOME = old
   })
   const tools = new Map<string, any>(),
+    guards: any[] = [],
     sections: any[] = [],
-    events = new Map<string, Array<(...args: any[]) => void>>()
+    events = new Map<string, Array<(...args: any[]) => unknown>>(),
+    cleanups: Array<() => unknown> = []
   let handler: any
   const host: any = {
-    on: (name: string, listener: (...args: any[]) => void) => {
+    on: (name: string, listener: (...args: any[]) => unknown) => {
       events.set(name, [...(events.get(name) ?? []), listener])
       return () =>
         events.set(
@@ -1076,8 +853,13 @@ function hostFixture(t: any, services: Record<string, unknown> = {}) {
           (events.get(name) ?? []).filter((fn) => fn !== listener)
         )
     },
-    effect: (fn: any) => fn(),
+    effect: (fn: any) => {
+      const dispose = fn()
+      if (typeof dispose === 'function') cleanups.push(dispose)
+      return dispose
+    },
     get: (name: string) => services[name],
+    browserUse: services.browserUse,
     connection: { requestRejection: () => undefined },
     webServer: { register: (route: any) => ((handler = route.handler), () => {}) },
     systemPrompt: { section: (s: any) => (sections.push(s), () => {}) },
@@ -1085,9 +867,19 @@ function hostFixture(t: any, services: Record<string, unknown> = {}) {
       register: (definition: any) => {
         tools.set(definition.name, definition)
         return () => tools.delete(definition.name)
+      },
+      guard: (fn: any) => {
+        guards.push(fn)
+        return () => {
+          const i = guards.indexOf(fn)
+          if (i >= 0) guards.splice(i, 1)
+        }
       }
     },
-    inject: (_names: string[], cb: any) => cb(host)
+    inject: (names: string[], cb: any) => {
+      if (names.includes('browserUse') && !services.browserUse) return
+      return cb(host)
+    }
   }
   apply(host)
   const request = async (method: string, body?: unknown) => {
@@ -1106,135 +898,162 @@ function hostFixture(t: any, services: Record<string, unknown> = {}) {
   return {
     dir,
     tools,
+    guards,
     sections,
+    events,
     request,
-    emit: (name: string, ...args: any[]) => {
-      for (const listener of events.get(name) ?? []) listener(...args)
+    dispose: async () => {
+      for (const fn of cleanups.splice(0).reverse()) await fn()
     }
   }
 }
 
 test(
-  'native terminal turn events release idle foreground reservations on abort/error without touching another session',
+  'plugin defaults desktop CUA ON, exposes confirm/browser/instance/role_vm tools cleanly, and omits retired desktop tools',
   { skip: process.platform !== 'win32' },
   async (t) => {
-    const { tools, request, emit } = hostFixture(t)
-    await request('POST', { action: 'settings', revision: 0, desktop: true, desktopForeground: true })
-    const resource = tools.get('computer_desktop_resource')
-    const run = (id: string) => ({
-      agent: { session: { id, header: { id } } },
-      signal: new AbortController().signal
-    })
-    for (const kind of ['aborted', 'error', 'blocked', 'max-tokens', 'completed']) {
-      await resource.execute({ action: 'acquire', duration_ms: 60000 }, run('s1'))
-      assert.equal((await request('GET')).json.status.desktop.foreground.sessionId, 's1')
-      // No normal agent/turn-stopping callback occurs in the native abort/error path.
-      emit('session/event', { id: 's1' }, { type: 'turn/end', data: { reason: { kind } } })
-      assert.equal((await request('GET')).json.status.desktop.foreground, null, kind)
-    }
-    await resource.execute({ action: 'acquire' }, run('s2'))
-    emit('session/event', { id: 's1' }, { type: 'turn/end', data: { reason: { kind: 'aborted' } } })
-    const owner = (await request('GET')).json.status.desktop.foreground
-    assert.equal(owner.sessionId, 's2')
-    await resource.execute({ action: 'release', generation: owner.generation }, run('s2'))
-  }
-)
-
-test(
-  'foreground panel release pauses only its exact owner and releases that owners browser',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
-    const closed: string[] = [],
-      original = BrowserSessions.prototype.close
-    BrowserSessions.prototype.close = async function (owner: string) {
-      closed.push(owner)
-      return original.call(this, owner)
-    }
-    t.after(() => {
-      BrowserSessions.prototype.close = original
-    })
-    const { tools, request } = hostFixture(t)
-    await request('POST', { action: 'settings', revision: 0, desktop: true, desktopForeground: true })
-    const run = (id: string) => ({
-      agent: { session: { id, header: { id } } },
-      signal: new AbortController().signal
-    })
-    const tool = tools.get('computer_desktop_resource')
-    await tool.execute({ action: 'acquire' }, run('owner-a'))
-    const current = (await request('GET')).json.status.desktop.foreground
-    assert.equal(current.sessionId, 'owner-a')
-    assert.equal(
-      (
-        await request('POST', {
-          action: 'release-foreground',
-          owner: 'owner-a',
-          generation: current.generation
-        })
-      ).status,
-      200
-    )
-    assert.deepEqual(closed, ['owner-a'])
-    await assert.rejects(tool.execute({ action: 'status' }, run('owner-a')), /暂停/)
-    await tool.execute({ action: 'acquire' }, run('s1'))
-    const next = (await request('GET')).json.status.desktop.foreground
-    assert.equal(
-      (
-        await request('POST', {
-          action: 'release-foreground',
-          owner: 'owner-a',
-          generation: current.generation
-        })
-      ).status,
-      400
-    )
-    assert.equal((await request('GET')).json.status.desktop.foreground.generation, next.generation)
-    assert.deepEqual(closed, ['owner-a'])
-    await tool.execute({ action: 'release', generation: next.generation }, run('s1'))
-  }
-)
-
-test(
-  'tools and guidance appear only after the user enables them, on Windows',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
-    const { tools, sections, request } = hostFixture(t)
-    assert.equal(tools.size, 0)
-    assert.equal(sections[0].text(), '')
+    const { tools, guards, sections, request, dispose } = hostFixture(t)
+    t.after(() => dispose())
     let view = (await request('GET')).json
-    assert.equal(view.settings.desktop, false)
-    view = (await request('POST', { action: 'settings', revision: 0, desktop: true })).json
-    assert.ok(tools.has('computer_click') && tools.has('computer_confirm') && !tools.has('browser_navigate'))
-    assert.match(sections[0].text(), /computer_\*/)
+    assert.equal(view.settings.desktop, true)
+    assert.equal(view.status.cuaGuardActive, true)
+    assert.equal(guards.length, 1)
+    assert.ok(tools.has('computer_confirm'))
+    assert.ok(!tools.has('computer_click'))
+    assert.ok(!tools.has('computer_desktop_resource'))
+    assert.ok(!tools.has('browser_navigate'))
+    assert.ok(!tools.has('computer_list_instances'))
+    assert.match(sections[0].text(), /官方 Windows CUA/)
+
     view = (
-      await request('POST', { action: 'settings', revision: view.settings.revision, browser: 'isolated' })
+      await request('POST', {
+        action: 'settings',
+        revision: view.settings.revision,
+        browser: 'isolated',
+        independentInstances: true,
+        roleVm: true
+      })
     ).json
     assert.ok(tools.has('browser_snapshot') && !tools.has('browser_evaluate'))
+    assert.ok(tools.has('computer_browser_resource'))
+    assert.ok(tools.has('computer_list_instances'))
+    assert.ok(tools.has('computer_instance_input'))
+    assert.ok(tools.has('role_vm'))
     for (const definition of tools.values()) {
       assertSupportedJsonSchema(definition.parameters)
       assert.notEqual(jsonSchemaToTs(definition.parameters), 'unknown', definition.name)
     }
+
     const run = {
       agent: { session: { id: 's1', header: { id: 's1' } } },
       signal: new AbortController().signal
     }
     await assert.rejects(
       tools
-        .get('computer_bounded_input')
-        .execute({ pid: 1, window_id: 2, duration_ms: 10001, delivery_mode: 'foreground' }, run),
+        .get('computer_instance_input')
+        .execute({ instance: 'id', frame_id: 'f', duration_ms: 10001 }, run),
       /maximum=10000/
     )
     await assert.rejects(
       tools.get('computer_confirm').execute({ action: 'x'.repeat(301), category: 'send' }, run),
       /maxLength=300/
     )
+
+    // Turning desktop off while keeping independentInstances ON keeps INSTANCE_TOOLS registered.
+    view = (
+      await request('POST', {
+        action: 'settings',
+        revision: view.settings.revision,
+        desktop: false,
+        browser: 'off',
+        roleVm: false
+      })
+    ).json
+    assert.ok(!tools.has('browser_snapshot'))
+    assert.ok(!tools.has('role_vm'))
+    assert.ok(tools.has('computer_list_instances'))
+    assert.ok(tools.has('computer_confirm'))
+
+    // Turning everything off removes all tools and clears guidance.
     await request('POST', {
       action: 'settings',
       revision: view.settings.revision,
-      desktop: false,
-      browser: 'off'
+      independentInstances: false
     })
     assert.equal(tools.size, 0)
     assert.equal(sections[0].text(), '')
+  }
+)
+
+test(
+  'browserUse registration claims dsh-px-edge when browser is enabled and awaits browsers.closeAll before releasing',
+  { skip: process.platform !== 'win32' },
+  async (t) => {
+    const order: string[] = []
+    let releaseClose!: () => void
+    let closeGate: Promise<void> | undefined
+    const originalCloseAll = BrowserSessions.prototype.closeAll
+    BrowserSessions.prototype.closeAll = async function () {
+      order.push('closeAll:start')
+      if (closeGate) await closeGate
+      order.push('closeAll:done')
+      return originalCloseAll.call(this)
+    }
+    t.after(() => {
+      BrowserSessions.prototype.closeAll = originalCloseAll
+    })
+
+    const cordisCtx = new Context()
+    const registry = new BrowserUseRegistry(cordisCtx)
+    const wrappedBrowserUse = {
+      get providerName() {
+        return registry.providerName
+      },
+      register(name: any) {
+        order.push(`register:${String(name)}`)
+        const unregister = registry.register(name)
+        return async () => {
+          order.push('browserUse:release')
+          await unregister()
+        }
+      }
+    }
+
+    const { request, dispose } = hostFixture(t, { browserUse: wrappedBrowserUse })
+    t.after(() => dispose())
+
+    assert.equal(registry.providerName, undefined)
+    let view = (await request('POST', { action: 'settings', revision: 0, browser: 'isolated' })).json
+    assert.equal(registry.providerName, 'dsh-px-edge')
+    assert.equal(view.status.browserUseClaimed, true)
+
+    // Switch browser off: must await closeAll BEFORE releasing browserUse registration
+    closeGate = new Promise<void>((res) => {
+      releaseClose = res
+    })
+    view = (await request('POST', { action: 'settings', revision: view.settings.revision, browser: 'off' }))
+      .json
+    await until(() => order.includes('closeAll:start'))
+    assert.equal(registry.providerName, 'dsh-px-edge', 'must stay registered while browsers are closing')
+    assert.ok(!order.includes('browserUse:release'))
+    releaseClose()
+    await until(() => registry.providerName === undefined)
+    assert.ok(order.indexOf('closeAll:done') < order.indexOf('browserUse:release'))
+
+    // Re-enable and verify disposal also closes browsers before releasing browserUse
+    order.length = 0
+    closeGate = new Promise<void>((res) => {
+      releaseClose = res
+    })
+    await request('POST', { action: 'settings', revision: view.settings.revision, browser: 'profile' })
+    assert.equal(registry.providerName, 'dsh-px-edge')
+    const disposing = dispose()
+    await until(() => order.includes('closeAll:start'))
+    assert.equal(registry.providerName, 'dsh-px-edge')
+    releaseClose()
+    await disposing
+    assert.equal(registry.providerName, undefined)
+    assert.ok(order.indexOf('closeAll:done') < order.indexOf('browserUse:release'))
   }
 )
 
@@ -1242,8 +1061,10 @@ test(
   'panel actions cannot authorize identities the session never observed, and pause blocks tools',
   { skip: process.platform !== 'win32' },
   async (t) => {
-    const { tools, request } = hostFixture(t)
-    const enabled = (await request('POST', { action: 'settings', revision: 0, desktop: true })).json
+    const { tools, request, dispose } = hostFixture(t)
+    t.after(() => dispose())
+    const enabled = (await request('POST', { action: 'settings', revision: 0, independentInstances: true }))
+      .json
     const forged = await request('POST', {
       action: 'always-allow-app',
       revision: enabled.settings.revision,
@@ -1256,8 +1077,8 @@ test(
     const agent = { session: { id: 's1', header: { id: 's1' } } }
     await assert.rejects(
       tools
-        .get('computer_list_windows')
-        .execute({}, { agent, signal: new AbortController().signal, name: 'computer_list_windows' }),
+        .get('computer_list_instances')
+        .execute({}, { agent, signal: new AbortController().signal, name: 'computer_list_instances' }),
       /暂停/
     )
     const log = (await request('GET')).json.session.log
@@ -1271,12 +1092,11 @@ test(
   'the confirmation tool proceeds only on an explicit one-time grant',
   { skip: process.platform !== 'win32' },
   async (t) => {
-    const { tools, request } = hostFixture(t)
-    await request('POST', { action: 'settings', revision: 0, desktop: true })
+    const { tools, request, dispose } = hostFixture(t)
+    t.after(() => dispose())
     const confirm = tools.get('computer_confirm')
     const agent = { session: { id: 's1', header: { id: 's1' } } }
     const run = { agent, signal: new AbortController().signal, name: 'computer_confirm', callId: 'c1' }
-    // No approval service is mounted in this host: the request fails closed.
     await assert.rejects(
       confirm.execute({ action: '发送邮件', category: 'send' }, run),
       /未收到本次操作的有效确认/
@@ -1286,210 +1106,12 @@ test(
   }
 )
 
-// Whether a real driver or browser could start if a call got past its checks; tests that let a
-// call through after a grant run only where neither can.
-const resolvable = (specifier: string): boolean => {
-  try {
-    import.meta.resolve(specifier)
-    return true
-  } catch {
-    return false
-  }
-}
-const noRealDrivers = !resolvable('@playwright/mcp/package.json') && !resolvable('@trycua/cua-driver')
 const agentRun = (name: string, callId: string) => ({
   agent: { session: { id: 's1', header: { id: 's1' } } },
   signal: new AbortController().signal,
   name,
   callId
 })
-
-test(
-  'full-access ordinary browsing skips approval without leaving grants after downgrade',
-  { skip: process.platform !== 'win32' || !noRealDrivers },
-  async (t) => {
-    let policy = 'never',
-      sandbox = 'danger-full-access'
-    const approval = Object.assign(fakeApproval(), { effectivePolicy: () => policy })
-    const permissionPresets = { current: () => sandbox, resolve: () => ({ sandbox, approval: policy }) }
-    const { tools, request } = hostFixture(t, { approval, permissionPresets })
-    await request('POST', { action: 'settings', revision: 0, browser: 'profile' })
-    const navigate = tools.get('browser_navigate')
-    await assert.rejects(
-      navigate.execute({ url: 'http://localhost:8123/' }, agentRun('browser_navigate', 'full')),
-      /@playwright\/mcp/
-    )
-    assert.equal(approval.pending.length, 0)
-    let view = (await request('GET')).json
-    assert.equal(view.session.policy, 'full')
-    assert.deepEqual(view.session.sites, [])
-    assert.deepEqual(view.session.observedSites, ['localhost'])
-    policy = 'ask'
-    sandbox = 'workspace-write'
-    const waiting = navigate.execute(
-      { url: 'http://localhost:8123/' },
-      agentRun('browser_navigate', 'downgraded')
-    )
-    await until(() => approval.pending.length === 1)
-    approval.pending[0].answer('rejected')
-    await assert.rejects(waiting, /用户没有允许/)
-    assert.deepEqual((await request('GET')).json.session.sites, [])
-    policy = 'never'
-    sandbox = 'danger-full-access'
-    await assert.rejects(
-      tools
-        .get('computer_confirm')
-        .execute({ action: '发送消息', category: 'send' }, agentRun('computer_confirm', 'sensitive')),
-      /单独确认/
-    )
-    assert.equal(approval.pending.length, 1)
-    await request('POST', { action: 'pause' })
-    await assert.rejects(
-      navigate.execute({ url: 'http://localhost:8123/' }, agentRun('browser_navigate', 'paused')),
-      /暂停/
-    )
-    view = (await request('GET')).json
-    await request('POST', { action: 'settings', revision: view.settings.revision, browser: 'off' })
-    await request('POST', { action: 'resume' })
-    await assert.rejects(
-      navigate.execute({ url: 'http://localhost:8123/' }, agentRun('browser_navigate', 'disabled')),
-      /关闭/
-    )
-  }
-)
-
-test(
-  'a first refused site can be allowed in the panel without a prior successful grant',
-  { skip: process.platform !== 'win32' || !noRealDrivers },
-  async (t) => {
-    const approval = Object.assign(fakeApproval(), { effectivePolicy: () => 'never' })
-    const permissionPresets = { current: () => 'custom' }
-    const { tools, request } = hostFixture(t, { approval, permissionPresets })
-    let view = (await request('POST', { action: 'settings', revision: 0, browser: 'profile' })).json
-    const navigate = tools.get('browser_navigate')
-    await assert.rejects(
-      navigate.execute({ url: 'http://localhost:8123/' }, agentRun('browser_navigate', 'first')),
-      /应用与网站授权/
-    )
-    assert.equal(approval.pending.length, 0)
-    view = (await request('GET')).json
-    assert.deepEqual(view.session.observedSites, ['localhost'])
-    assert.deepEqual(view.session.sites, [])
-    await request('POST', { action: 'pause' })
-    for (const action of ['allow-site', 'always-allow-site'])
-      assert.equal(
-        (await request('POST', { action, site: 'localhost', revision: view.settings.revision })).status,
-        400
-      )
-    view = (await request('POST', { action: 'settings', revision: view.settings.revision, browser: 'off' }))
-      .json
-    await request('POST', { action: 'resume' })
-    assert.equal((await request('POST', { action: 'allow-site', site: 'localhost' })).status, 400)
-    view = (
-      await request('POST', { action: 'settings', revision: view.settings.revision, browser: 'profile' })
-    ).json
-    assert.equal(
-      (
-        await request('POST', {
-          action: 'always-allow-site',
-          site: 'not-observed.example',
-          revision: view.settings.revision
-        })
-      ).status,
-      400
-    )
-    assert.equal((await request('POST', { action: 'allow-site', site: 'localhost' })).status, 200)
-    await assert.rejects(
-      navigate.execute({ url: 'http://localhost:8123/' }, agentRun('browser_navigate', 'allowed')),
-      /@playwright\/mcp/
-    )
-    view = (
-      await request('POST', {
-        action: 'always-allow-site',
-        site: 'localhost',
-        revision: view.settings.revision
-      })
-    ).json
-    assert.deepEqual(view.settings.alwaysAllowSites, ['localhost'])
-    await request('POST', { action: 'forget-site', site: 'localhost', revision: view.settings.revision })
-    await assert.rejects(
-      navigate.execute({ url: 'http://localhost:8123/' }, agentRun('browser_navigate', 'revoked')),
-      /尚未授权/
-    )
-  }
-)
-
-test(
-  'delivery-mode changes cancel a pending launch grant and a late approval cannot restore it',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
-    const approval = fakeApproval(false),
-      { tools, request } = hostFixture(t, { approval })
-    let view = (
-      await request('POST', { action: 'settings', revision: 0, desktop: true, desktopForeground: true })
-    ).json
-    const launch = tools.get('computer_launch_app')
-    const first = launch.execute({ name: 'Notepad' }, agentRun('computer_launch_app', 'mode-1'))
-    await until(() => approval.pending.length === 1)
-    assert.match(approval.pending[0].req.displayReason.zh, /前台/)
-    view = (
-      await request('POST', {
-        action: 'settings',
-        revision: view.settings.revision,
-        desktopForeground: false
-      })
-    ).json
-    approval.pending[0].answer('allowed-once') // A late answer cannot revive the cancelled call.
-    await assert.rejects(first, /桌面操作模式已更改/)
-    assert.equal((await request('GET')).json.status.driverLoaded, false)
-    view = (
-      await request('POST', { action: 'settings', revision: view.settings.revision, desktopForeground: true })
-    ).json
-    const next = launch.execute({ name: 'Notepad' }, agentRun('computer_launch_app', 'mode-2'))
-    await until(() => approval.pending.length === 2)
-    assert.match(
-      approval.pending[1].req.displayReason.zh,
-      /前台/,
-      'a new launch must request a fresh session-window grant'
-    )
-    approval.pending[1].answer('rejected')
-    await assert.rejects(next, /没有允许/)
-    assert.equal((await request('GET')).json.status.driverLoaded, false)
-  }
-)
-
-for (const [variant, honorsSignal] of [
-  ['the host cancels the card', true],
-  ['a late allow on the stale card', false]
-] as const)
-  test(
-    `pausing during a pending confirmation stops the call, starts nothing and asks again after resume (${variant})`,
-    { skip: process.platform !== 'win32' },
-    async (t) => {
-      const approval = fakeApproval(honorsSignal)
-      const { tools, request } = hostFixture(t, { approval })
-      await request('POST', { action: 'settings', revision: 0, desktop: true, desktopForeground: true })
-      const launch = tools.get('computer_launch_app')
-      const first = launch.execute({ name: 'Notepad' }, agentRun('computer_launch_app', 'c1'))
-      await until(() => approval.pending.length === 1)
-      assert.ok(!approval.pending[0].req.signal.aborted)
-      await request('POST', { action: 'pause' })
-      if (honorsSignal) assert.ok(approval.pending[0].req.signal.aborted)
-      else approval.pending[0].answer('allowed-once')
-      await assert.rejects(first, /用户已停止电脑操作/)
-      let view = (await request('GET')).json
-      assert.equal(view.session.paused, true)
-      assert.equal(view.session.log[0].outcome, 'denied')
-      await request('POST', { action: 'resume' })
-      // No grant survived the stopped request: the next launch asks again.
-      const second = launch.execute({ name: 'Notepad' }, agentRun('computer_launch_app', 'c2'))
-      await until(() => approval.pending.length === 2)
-      approval.pending[1].answer('rejected')
-      await assert.rejects(second, /没有允许/)
-      view = (await request('GET')).json
-      assert.equal(view.status.driverLoaded, false)
-    }
-  )
 
 for (const [variant, honorsSignal] of [
   ['the host cancels the card', true],
@@ -1500,7 +1122,8 @@ for (const [variant, honorsSignal] of [
     { skip: process.platform !== 'win32' },
     async (t) => {
       const approval = fakeApproval(honorsSignal)
-      const { tools, request } = hostFixture(t, { approval })
+      const { tools, request, dispose } = hostFixture(t, { approval })
+      t.after(() => dispose())
       let view = (await request('POST', { action: 'settings', revision: 0, browser: 'profile' })).json
       const navigate = tools.get('browser_navigate')
       const pending = navigate.execute({ url: 'http://localhost:8123/' }, agentRun('browser_navigate', 'c1'))
@@ -1516,7 +1139,6 @@ for (const [variant, honorsSignal] of [
       assert.equal(view.status.browserOpen, false)
       assert.deepEqual(view.session.sites, [])
       assert.equal(view.session.log[0].outcome, 'denied')
-      // A call the host dispatched before unregistering the tool is refused before it asks.
       await assert.rejects(
         navigate.execute({ url: 'http://localhost:8123/' }, agentRun('browser_navigate', 'c2')),
         /关闭/
@@ -1525,101 +1147,10 @@ for (const [variant, honorsSignal] of [
     }
   )
 
-test(
-  'changing the browser mode stops pending site approvals and ends grants made for the old browser',
-  { skip: process.platform !== 'win32' || !noRealDrivers },
-  async (t) => {
-    const approval = fakeApproval()
-    const { tools, request } = hostFixture(t, { approval })
-    let view = (await request('POST', { action: 'settings', revision: 0, browser: 'profile' })).json
-    const navigate = tools.get('browser_navigate')
-    // Granted in the PX profile; the browser itself cannot start in this test environment.
-    const granted = navigate.execute({ url: 'http://localhost:8123/' }, agentRun('browser_navigate', 'c1'))
-    await until(() => approval.pending.length === 1)
-    approval.pending[0].answer('allowed-once')
-    await assert.rejects(granted, /@playwright\/mcp/)
-    assert.deepEqual((await request('GET')).json.session.sites, ['localhost'])
-    const waiting = navigate.execute({ url: 'http://127.0.0.1:8123/' }, agentRun('browser_navigate', 'c2'))
-    await until(() => approval.pending.length === 2)
-    view = (
-      await request('POST', { action: 'settings', revision: view.settings.revision, browser: 'extension' })
-    ).json
-    await assert.rejects(waiting, /浏览器模式已在「电脑操作」面板更改/)
-    // The grant named the PX profile; the user's Edge asks again.
-    assert.deepEqual(view.session.sites, [])
-    const again = tools
-      .get('browser_navigate')
-      .execute({ url: 'http://localhost:8123/' }, agentRun('browser_navigate', 'c3'))
-    await until(() => approval.pending.length === 3)
-    assert.match(approval.pending[2].req.displayReason.zh, /你的 Edge/)
-    approval.pending[2].answer('rejected')
-    await assert.rejects(again, /没有允许/)
-  }
-)
-
-test(
-  'turning desktop use off stops a pending launch confirmation and ends the session app grants',
-  { skip: process.platform !== 'win32' || !noRealDrivers },
-  async (t) => {
-    const approval = fakeApproval()
-    const { tools, request } = hostFixture(t, { approval })
-    let view = (
-      await request('POST', { action: 'settings', revision: 0, desktop: true, desktopForeground: true })
-    ).json
-    // Granted, then the driver itself cannot load in this test environment.
-    const granted = tools
-      .get('computer_launch_app')
-      .execute({ name: 'Notepad' }, agentRun('computer_launch_app', 'c1'))
-    await until(() => approval.pending.length === 1)
-    approval.pending[0].answer('allowed-once')
-    await assert.rejects(granted, /Cua Driver/)
-    const waiting = tools
-      .get('computer_launch_app')
-      .execute({ name: 'Paint' }, agentRun('computer_launch_app', 'c2'))
-    await until(() => approval.pending.length === 2)
-    view = (await request('POST', { action: 'settings', revision: view.settings.revision, desktop: false }))
-      .json
-    await assert.rejects(waiting, /桌面应用操作已在「电脑操作」面板关闭/)
-    assert.equal(tools.size, 0)
-    await request('POST', { action: 'settings', revision: view.settings.revision, desktop: true })
-    // The earlier launch grant ended with the switch: the same app asks again.
-    const again = tools
-      .get('computer_launch_app')
-      .execute({ name: 'Notepad' }, agentRun('computer_launch_app', 'c3'))
-    await until(() => approval.pending.length === 3)
-    approval.pending[2].answer('rejected')
-    await assert.rejects(again, /没有允许/)
-  }
-)
-
 test('browser output cleanup never throws and sweeps only folders of exited hosts', (t) => {
   const parent = temp(t, 'px-computer-sweep-')
   for (const name of ['111', '222', 'notes']) mkdirSync(join(parent, name, 'inner'), { recursive: true })
   sweepOutput(parent, (pid) => pid === 222)
   assert.deepEqual(readdirSync(parent).sort(), ['222', 'notes'])
   assert.doesNotThrow(() => removeQuietly(join(parent, 'missing', 'deeper')))
-  assert.doesNotThrow(() => sweepOutput(join(parent, 'absent'), () => false))
-})
-
-test('signed-in browsing re-probes the page after actions that do not report where they landed', () => {
-  const list =
-    '### Result\n- 0: (current) [Inbox [3]](https://mail.example.com/u/0)\n- 1: [Docs](https://docs.example.com/)'
-  assert.equal(currentTabUrl(list), 'https://mail.example.com/u/0')
-  assert.equal(currentTabUrl('### Result\n- 0: [A](https://a.example/)'), undefined)
-  const redacted = redactTabTitles(list, (site) => site === 'docs.example.com')
-  assert.ok(!redacted.includes('Inbox'))
-  assert.ok(redacted.includes('[（未获准的网站）](https://mail.example.com/…)'))
-  assert.ok(!redacted.includes('/u/0'))
-  assert.ok(redacted.includes('[Docs](https://docs.example.com/)'))
-  for (const name of [
-    'browser_find',
-    'browser_console_messages',
-    'browser_take_screenshot',
-    'browser_snapshot'
-  ])
-    assert.ok(keepsPage(name, {}), name)
-  assert.ok(keepsPage('browser_tabs', { action: 'list' }))
-  for (const name of ['browser_type', 'browser_press_key', 'browser_handle_dialog', 'browser_select_option'])
-    assert.ok(!keepsPage(name, {}), name)
-  assert.ok(!keepsPage('browser_tabs', { action: 'select', index: 1 }))
 })

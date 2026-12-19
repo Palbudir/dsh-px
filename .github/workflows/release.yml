@@ -103,13 +103,13 @@ jobs:
     env:
       UPSTREAM_REPOSITORY: deepseek-ai/deepseek-harness
       # Must equal config/native-desktop.json "commit"; the job re-checks it.
-      UPSTREAM_COMMIT: 9c2670d3bce5275e0d1610272958121af87787bb
+      UPSTREAM_COMMIT: 22a53e17f6b4c38096bfa655da76c46f2f9887b3
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       DSH_DESKTOP_TARGET_PLATFORM: win32
       DSH_DESKTOP_TARGET_ARCH: x64
       DSH_DESKTOP_APP_ID: com.palbudir.dshpx.desktop
       DSH_DESKTOP_UNSIGNED: '1'
-      # Upstream 0.2.2-rc.5 package-target.ts forces BCJ so NSIS can extract unpacked ARM64 entries.
+      # Upstream 0.3.0-rc.4 package-target.ts forces BCJ so NSIS can extract unpacked ARM64 entries.
       ELECTRON_BUILDER_7Z_FILTER: 'BCJ'
       # DSH_PX_DIRECTORY_PROBE is never set: this job runs the official installer preparation.
     steps:
@@ -163,6 +163,9 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: 11.28.5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: '10.0.x'
 
       # ---- DSH-PX: quality gates and the exact release Pack embedded in Desktop ----
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
@@ -192,6 +195,17 @@ jobs:
       - name: Build official
         working-directory: upstream
         run: pnpm run build:official
+      - name: Build Windows native helpers and shared-texture addons
+        working-directory: upstream
+        run: |
+          pnpm --dir apps/desktop run build:native --arch x64
+          if ($LASTEXITCODE -ne 0) { throw 'apps/desktop build:native failed' }
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue 'packages/computer-use/cua-windows/native/bin/win-x64'
+          pnpm --dir packages/computer-use/cua-windows run build:native:x64
+          if ($LASTEXITCODE -ne 0) { throw 'cua-windows build:native:x64 failed' }
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue 'packages/computer-use/app-cast/native/bin'
+          node --input-type=module -e "import { spawnSync } from 'node:child_process'; import { nativeBuildEnvironment } from './apps/desktop/scripts/native-package-builds.mjs'; const r = spawnSync(process.execPath, ['native/build.mjs', '--arch', 'x64'], { cwd: 'packages/computer-use/app-cast', env: nativeBuildEnvironment('x64', process.env), stdio: 'inherit' }); if (r.error) throw r.error; process.exit(r.status ?? 1);"
+          if ($LASTEXITCODE -ne 0) { throw 'app-cast build:native failed' }
       - name: Pack first-party closures
         working-directory: upstream
         run: |

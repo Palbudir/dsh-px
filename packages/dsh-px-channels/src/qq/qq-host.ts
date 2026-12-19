@@ -9,6 +9,7 @@ import { NativeQqSettings, parseQqSettings } from './settings'
 import { QqSessionPolicy } from './session-policy'
 import { QqReceipts } from './receipts'
 import { QqAttentionInbox } from './attention-inbox'
+import { publicToolBoundaryError } from '../channels-attention'
 import { getHostService, type QqAgentLike, type QqMemoryBinding, type QqToolExec } from './qq-types'
 import { registerQqHttp, type QqHttpHost } from './qq-http'
 
@@ -99,8 +100,13 @@ async function activateQqHost(ctx: QqHost): Promise<void> {
             }
             return undefined
           }
-          if (!['qq_public_knowledge', 'qq_task', ...QQ_CONVERSATION_TOOLS].includes(exec.name ?? '')) {
-            return '公共 QQ 会话没有本机执行或私有信息权限'
+          const denied = publicToolBoundaryError(
+            exec.name ?? '',
+            ['qq_public_knowledge', 'qq_task', ...QQ_CONVERSATION_TOOLS],
+            'QQ '
+          )
+          if (denied) {
+            return denied
           }
           if (exec.name === 'qq_task' && !current?.canDelegate(exec, binding.channel)) {
             return '当前 QQ 请求没有私有任务授权'

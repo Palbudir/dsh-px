@@ -3,299 +3,368 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
+import type {
+  ImChatKey,
+  ImMessage,
+  ImMessageEvent,
+  ImMessageKey,
+  ImOutcome,
+  ImSourceId
+} from '@deepseek-ai/dsh-im'
+import type { ImBot, ImBotId, ImBotState } from '@deepseek-ai/dsh-im-connector'
 import { ChannelInbox } from '../../packages/dsh-px-channels/src/core/channel-inbox'
+import { startOfficialImConsumer } from '../../packages/dsh-px-channels/src/core/feishu-consumer'
 import {
-  startFeishuConsumer,
-  type NativeFeishuIntake
-} from '../../packages/dsh-px-channels/src/core/feishu-consumer'
+  IM_STATUS_ONLINE,
+  createOfficialImRouter,
+  officialBotFingerprint,
+  type OfficialImIntake,
+  type OfficialImMessageHandler
+} from '../../packages/dsh-px-channels/src/core/official-im'
 
-test('cold adapter registration is observed before takeover; waiting can be cancelled without mutation', async () => {
-  let described = 0,
-    consumed = 0
-  const description = {
-    version: 1,
-    botId: 'bot_a',
-    channel: 'feishu',
-    connected: true,
-    account: { fingerprint: 'a'.repeat(64) },
-    capabilities: ['exclusive-text-consumer', 'reply-text-checked', 'consumer-mode-control-px1'],
-    reception: {
-      version: 1,
-      mode: 'standalone',
-      revision: '11111111-1111-4111-8111-111111111111',
-      active: false,
-      stopUncertain: false
-    }
+function makeBot(platform: 'lark' | 'qq', appId: string, id = `bot-${appId}`): ImBot {
+  return {
+    id: id as ImBotId,
+    platform,
+    label: `${platform}-${appId}`,
+    appId,
+    satoriId: `${platform}:${appId}`,
+    options: {},
+    enabled: true,
+    access: { chats: [], users: [], writable: true },
+    createdAt: 1,
+    updatedAt: 1
   }
-  const native: NativeFeishuIntake = {
-    contractVersion: 1,
-    inboundVersion: 1,
-    pxModeControlVersion: 1,
-    restoreInbound: async () => {},
-    describeBot: async () => {
-      if (++described < 3) throw Object.assign(Error('Unknown bot'), { code: 'unknown-bot' })
-      return description
+}
+
+function makeImEvent(
+  botSatoriId: string,
+  chatId: string,
+  msgId: string,
+  text = 'hello',
+  time = 1700000000000
+): ImMessageEvent {
+  const message: ImMessage = {
+    key: `${botSatoriId}|${msgId}` as ImMessageKey,
+    seq: 1,
+    chat: {
+      key: `${botSatoriId}|${chatId}` as ImChatKey,
+      bot: botSatoriId,
+      ref: { id: chatId, type: 'group' },
+      source: 'im-connector:bot-1' as ImSourceId
     },
-    consumeInbound: async () => {
-      consumed++
-      return () => {}
-    }
+    sender: { id: 'user_1', self: false },
+    content: { type: 'message', attrs: {}, children: [] } as unknown as ImMessage['content'],
+    text,
+    mentions: { self: false, all: false, users: [] },
+    addressed: false,
+    time,
+    via: 'platform'
   }
-  const options = {
-    epoch: 'epoch',
-    authorize: () => true,
-    destination: () => ({ roleId: 'p', routeRevision: 1 }),
-    available: () => {},
-    failed: () => {}
+  return {
+    message,
+    source: { id: 'im-connector:bot-1', bot: botSatoriId, writable: true, store: 'all' },
+    bot: {
+      id: botSatoriId,
+      selfId: 'self',
+      platform: botSatoriId.split(':')[0],
+      status: IM_STATUS_ONLINE
+    } as unknown as ImMessageEvent['bot'],
+    reply: async () => ({ status: 'confirmed' }),
+    send: async () => ({ status: 'confirmed' }),
+    deliver: async () => {}
+  }
+}
+
+test('cold official bot discovery retries cleanly and can be cancelled without mutating inbox', async () => {
+  const bot = makeBot('lark', 'cli_cold')
+  const fingerprint = officialBotFingerprint(bot)
+  let listCalls = 0
+  let listenerRegistered = 0
+  let listenerRemoved = 0
+  const intake: OfficialImIntake = {
+    im: { send: async () => ({ status: 'confirmed' }) },
+    imConnector: {
+      list: () => (++listCalls < 3 ? [] : [bot]),
+      state: () => ({ kind: 'running', status: IM_STATUS_ONLINE }),
+      observe: () => () => {}
+    },
+    onMessage: () => {
+      listenerRegistered++
+      return () => {
+        listenerRemoved++
+      }
+    }
   }
   let recovered = 0
   const inbox = new Proxy({} as ChannelInbox, {
     get(_target, key) {
-      if (key === 'recoverInterrupted')
+      if (key === 'recoverInterrupted') {
         return () => {
-          assert.equal(consumed, 1)
-          assert.equal(described, 3)
+          assert.equal(listenerRegistered, 1)
+          assert.equal(listCalls, 3)
           recovered++
         }
+      }
       assert.fail('registration must not fabricate input/storage work')
     }
   })
-  const lease = await startFeishuConsumer(
-    native,
-    { botId: 'bot_a', fingerprint: 'a'.repeat(64) },
+  const handle = await startOfficialImConsumer(
+    intake,
+    { botId: bot.satoriId, fingerprint, provider: 'feishu' },
     inbox,
-    options
+    {
+      epoch: 'epoch-1',
+      authorize: () => true,
+      destination: () => ({ roleId: 'role-a', routeRevision: 1 }),
+      available: () => {},
+      failed: () => {}
+    }
   )
-  assert.equal(described, 3)
-  assert.equal(consumed, 1)
+  assert.equal(listCalls, 3)
+  assert.equal(listenerRegistered, 1)
   assert.equal(recovered, 1)
-  lease.dispose()
+  assert.equal(handle.isOnline(), true)
+  handle.dispose()
+  assert.equal(listenerRemoved, 1)
+
   const cancel = new AbortController()
   let queried = false
-  native.describeBot = async () => {
+  intake.imConnector.list = () => {
     queried = true
-    throw Object.assign(Error('Unknown bot'), { code: 'unknown-bot' })
+    return []
   }
-  const waiting = startFeishuConsumer(native, { botId: 'bot_a', fingerprint: 'a'.repeat(64) }, inbox, {
-    ...options,
-    signal: cancel.signal
-  })
-  while (!queried) await new Promise((r) => setImmediate(r))
-  cancel.abort(Error('stop registration wait'))
-  await assert.rejects(waiting, /stop registration wait/)
-  assert.equal(consumed, 1)
-  native.describeBot = async () => {
-    throw Object.assign(Error('account changed'), { code: 'account-changed' })
-  }
-  await assert.rejects(
-    startFeishuConsumer(native, { botId: 'bot_a', fingerprint: 'a'.repeat(64) }, inbox, options),
-    /account changed/
+  const waiting = startOfficialImConsumer(
+    intake,
+    { botId: bot.satoriId, fingerprint, provider: 'feishu' },
+    inbox,
+    {
+      epoch: 'epoch-2',
+      signal: cancel.signal,
+      authorize: () => true,
+      destination: () => ({ roleId: 'role-a', routeRevision: 1 }),
+      available: () => {},
+      failed: () => {}
+    }
   )
-  assert.equal(consumed, 1)
+  while (!queried) {
+    await new Promise((r) => setImmediate(r))
+  }
+  cancel.abort(new Error('stop official discovery'))
+  await assert.rejects(waiting, /stop official discovery/)
+  assert.equal(listenerRegistered, 1)
 })
 
-test('takeover rejects an unadapted host, an active consumer, and an uncertain old connection before mutation', async () => {
-  const account = { botId: 'bot_a', fingerprint: 'a'.repeat(64) }
-  for (const condition of ['unadapted', 'active', 'uncertain'] as const) {
-    let consumed = false
-    const native: NativeFeishuIntake = {
-      contractVersion: 1,
-      inboundVersion: 1,
-      pxModeControlVersion: condition === 'unadapted' ? 0 : 1,
-      restoreInbound: async () => {},
-      describeBot: async () => ({
-        version: 1,
-        botId: account.botId,
-        channel: 'feishu',
-        connected: true,
-        account,
-        capabilities: ['exclusive-text-consumer', 'reply-text-checked', 'consumer-mode-control-px1'],
-        reception: {
-          version: 1,
-          mode: 'external-consumer',
-          revision: '11111111-1111-4111-8111-111111111111',
-          active: condition === 'active',
-          stopUncertain: condition === 'uncertain'
-        }
-      }),
-      consumeInbound: async () => {
-        consumed = true
-        return () => {}
-      }
+test('consumer rejects mismatched platform or fingerprint before mutating storage', async () => {
+  const qqBot = makeBot('qq', '102106848')
+  const intake: OfficialImIntake = {
+    im: { send: async () => ({ status: 'confirmed' }) },
+    imConnector: {
+      list: () => [qqBot],
+      state: () => ({ kind: 'running', status: IM_STATUS_ONLINE }),
+      observe: () => () => {}
+    },
+    onMessage: () => {
+      assert.fail('must not register listener on mismatched identity')
     }
-    const inbox = new Proxy({} as ChannelInbox, {
-      get() {
-        assert.fail('no storage mutation before takeover checks')
-      }
-    })
-    await assert.rejects(
-      startFeishuConsumer(native, account, inbox, {
+  }
+  const inbox = new Proxy({} as ChannelInbox, {
+    get() {
+      assert.fail('no storage mutation before verification')
+    }
+  })
+  await assert.rejects(
+    startOfficialImConsumer(
+      intake,
+      { botId: qqBot.satoriId, fingerprint: officialBotFingerprint(qqBot), provider: 'feishu' },
+      inbox,
+      {
         epoch: 'epoch',
         authorize: () => true,
         destination: () => ({ roleId: 'role-a', routeRevision: 1 }),
         available: () => {},
         failed: () => {}
-      })
-    )
-    assert.equal(consumed, false, condition)
-  }
-})
-
-test('native consumer commits before acknowledgment, wakes once and blocks callbacks after cancellation', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'px-feishu-intake-')),
-    account = { botId: 'bot_a', fingerprint: 'a'.repeat(64) },
-    inbox = new ChannelInbox(join(root, 'inbox.sqlite'), {
-      provider: 'feishu',
-      accountId: account.botId,
-      fingerprint: account.fingerprint
-    })
-  t.after(() => {
-    inbox.close()
-    assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep))
-    rmSync(root, { recursive: true, force: true })
-  })
-  let callback!: Parameters<NativeFeishuIntake['consumeInbound']>[1]['onEvent'],
-    released = 0,
-    notified = 0
-  const native: NativeFeishuIntake = {
-      contractVersion: 1,
-      inboundVersion: 1,
-      pxModeControlVersion: 1,
-      restoreInbound: async () => {},
-      describeBot: async () => ({
-        version: 1,
-        botId: account.botId,
-        channel: 'feishu',
-        connected: true,
-        account: { fingerprint: account.fingerprint },
-        capabilities: ['exclusive-text-consumer', 'reply-text-checked', 'consumer-mode-control-px1'],
-        reception: {
-          version: 1,
-          mode: 'standalone',
-          revision: '11111111-1111-4111-8111-111111111111',
-          active: false,
-          stopUncertain: false
-        }
-      }),
-      consumeInbound: async (_id, options) => {
-        assert.equal(options.expectedRevision, '11111111-1111-4111-8111-111111111111')
-        callback = options.onEvent
-        return () => {
-          released++
-        }
       }
-    },
-    abort = new AbortController(),
-    errors: unknown[] = []
-  const lease = await startFeishuConsumer(native, account, inbox, {
-    epoch: 'host1',
-    signal: abort.signal,
-    authorize: () => true,
-    destination: () => ({ roleId: 'role-a', routeRevision: 1 }),
-    available: async () => {
-      notified++
-      if (notified === 2) throw Error('asynchronous dispatch observer failed')
-    },
-    failed: (e) => {
-      errors.push(e)
-    }
-  })
-  const event = {
-    version: 1,
-    channel: 'feishu',
-    ...account,
-    eventId: 'event1',
-    messageId: 'om1',
-    actor: { kind: 'user', id: 'ou1' },
-    conversation: { kind: 'group', id: 'oc1' },
-    mentions: [],
-    mentionedAccount: false,
-    at: new Date().toISOString(),
-    text: 'hello',
-    reply: { messageId: 'om1', conversationId: 'oc1', actorId: 'ou1' }
-  }
-  assert.equal((await callback(event, { signal: new AbortController().signal })).accepted, true)
-  assert.equal(inbox.pending().length, 1)
-  assert.equal(notified, 2, 'startup and new durable message')
-  await callback({ ...event, eventId: 'history:om1' }, { signal: new AbortController().signal })
-  assert.equal(notified, 2, 'duplicate cannot schedule a second delivery')
-  abort.abort()
-  assert.equal(released, 1)
-  await assert.rejects(
-    callback(
-      { ...event, messageId: 'om2', reply: { ...event.reply, messageId: 'om2' } },
-      { signal: new AbortController().signal }
-    )
+    ),
+    /平台类型不匹配/
   )
-  assert.equal(inbox.pending().length, 1)
-  lease.dispose()
-  assert.equal(released, 1)
-  assert.equal(errors.length, 1, 'observer failure does not undo durable acceptance')
-  assert.match(String(errors[0]), /dispatch observer failed/)
+  await assert.rejects(
+    startOfficialImConsumer(
+      intake,
+      { botId: qqBot.satoriId, fingerprint: 'f'.repeat(64), provider: 'qq-official' },
+      inbox,
+      {
+        epoch: 'epoch',
+        authorize: () => true,
+        destination: () => ({ roleId: 'role-a', routeRevision: 1 }),
+        available: () => {},
+        failed: () => {}
+      }
+    ),
+    /身份或平台类型不匹配/
+  )
 })
 
-test('cancelled registration releases its late native handle before exposing a live consumer', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'px-feishu-connect-')),
-    account = { botId: 'bot_a', fingerprint: 'a'.repeat(64) },
-    inbox = new ChannelInbox(join(root, 'inbox.sqlite'), {
-      provider: 'feishu',
-      accountId: account.botId,
-      fingerprint: account.fingerprint
-    })
+test('im/message waterfall routes PX-managed lark and official qq bots and passes unbound bots to next()', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'px-official-im-'))
+  const larkBot = makeBot('lark', 'cli_lark_1')
+  const qqBot = makeBot('qq', '102106848')
+  const unboundBot = makeBot('lark', 'cli_native_only')
+  const larkFp = officialBotFingerprint(larkBot)
+  const qqFp = officialBotFingerprint(qqBot)
+
+  const larkInbox = new ChannelInbox(join(root, 'lark.sqlite'), {
+    provider: 'feishu',
+    accountId: larkBot.satoriId,
+    fingerprint: larkFp
+  })
+  const qqInbox = new ChannelInbox(join(root, 'qq.sqlite'), {
+    provider: 'qq-official',
+    accountId: qqBot.satoriId,
+    fingerprint: qqFp
+  })
   t.after(() => {
-    inbox.close()
+    larkInbox.close()
+    qqInbox.close()
     assert.ok(resolve(root).startsWith(resolve(tmpdir()) + sep))
     rmSync(root, { recursive: true, force: true })
   })
-  let finish!: (dispose: () => void) => void,
-    entered!: () => void,
-    released = 0
-  const entering = new Promise<void>((done) => (entered = done)),
-    ready = new Promise<() => void>((done) => (finish = done)),
-    abort = new AbortController()
-  const pending = startFeishuConsumer(
-    {
-      contractVersion: 1,
-      inboundVersion: 1,
-      pxModeControlVersion: 1,
-      restoreInbound: async () => {},
-      describeBot: async () => ({
-        version: 1,
-        botId: account.botId,
-        channel: 'feishu',
-        connected: true,
-        account: { fingerprint: account.fingerprint },
-        capabilities: ['exclusive-text-consumer', 'reply-text-checked', 'consumer-mode-control-px1'],
-        reception: {
-          version: 1,
-          mode: 'standalone',
-          revision: '11111111-1111-4111-8111-111111111111',
-          active: false,
-          stopUncertain: false
-        }
-      }),
-      consumeInbound: async () => {
-        entered()
-        return ready
+
+  const listeners: OfficialImMessageHandler[] = []
+  const observers = new Set<() => void>()
+  let qqState: ImBotState = { kind: 'stopped' }
+  const intake: OfficialImIntake = {
+    im: { send: async () => ({ status: 'confirmed' }) },
+    imConnector: {
+      list: () => [larkBot, qqBot, unboundBot],
+      state: (id) => (id === qqBot.id ? qqState : { kind: 'running', status: IM_STATUS_ONLINE }),
+      observe: (cb) => {
+        observers.add(cb)
+        return () => observers.delete(cb)
       }
     },
-    account,
-    inbox,
+    onMessage: (handler) => {
+      listeners.push(handler)
+      return () => {
+        const idx = listeners.indexOf(handler)
+        if (idx >= 0) listeners.splice(idx, 1)
+      }
+    }
+  }
+
+  let larkNotified = 0
+  let qqNotified = 0
+  const larkHandle = await startOfficialImConsumer(
+    intake,
+    { botId: larkBot.satoriId, fingerprint: larkFp, provider: 'feishu' },
+    larkInbox,
     {
-      epoch: 'host2',
-      signal: abort.signal,
+      epoch: 'host-1',
       authorize: () => true,
-      destination: () => ({ roleId: 'role-a', routeRevision: 1 }),
-      available: () => assert.fail('cancelled start cannot wake'),
+      destination: () => ({ roleId: 'role-lark', routeRevision: 1 }),
+      available: () => {
+        larkNotified++
+      },
       failed: () => {}
     }
   )
-  const rejected = assert.rejects(pending)
-  await entering
-  abort.abort()
-  finish(() => {
-    released++
+  const qqHandle = await startOfficialImConsumer(
+    intake,
+    { botId: qqBot.satoriId, fingerprint: qqFp, provider: 'qq-official' },
+    qqInbox,
+    {
+      epoch: 'host-1',
+      authorize: () => true,
+      destination: () => ({ roleId: 'role-qq', routeRevision: 1 }),
+      available: () => {
+        qqNotified++
+      },
+      failed: () => {}
+    }
+  )
+
+  const dispatchWaterfall = async (event: ImMessageEvent): Promise<ImOutcome> => {
+    let idx = 0
+    const next = (): Promise<ImOutcome> => {
+      const listener = listeners[idx++]
+      if (!listener) {
+        return Promise.resolve({ kind: 'handled', by: 'native-dispatcher' })
+      }
+      return listener(event, next)
+    }
+    return next()
+  }
+
+  const larkOutcome = await dispatchWaterfall(makeImEvent(larkBot.satoriId, 'oc_1', 'om_1', 'hello lark'))
+  assert.deepEqual(larkOutcome, { kind: 'handled', by: 'dsh-px-channels' })
+  assert.equal(larkInbox.pending().length, 1)
+  assert.equal(larkNotified, 2)
+
+  // Duplicate delivery does not double-wake
+  await dispatchWaterfall(makeImEvent(larkBot.satoriId, 'oc_1', 'om_1', 'hello lark'))
+  assert.equal(larkNotified, 2)
+
+  // Official QQ Bot message routes through PX qq-official inbox
+  const qqOutcome = await dispatchWaterfall(
+    makeImEvent(qqBot.satoriId, 'group_openid_1', 'msg_qq_1', 'hello qq')
+  )
+  assert.deepEqual(qqOutcome, { kind: 'handled', by: 'dsh-px-channels' })
+  assert.equal(qqInbox.pending().length, 1)
+  assert.equal(qqInbox.pending()[0].event.provider, 'qq-official')
+  assert.equal(qqNotified, 2)
+
+  // Unbound bot passes straight through to native ImDispatcher untouched
+  const unboundOutcome = await dispatchWaterfall(
+    makeImEvent(unboundBot.satoriId, 'oc_native', 'om_native', 'native hi')
+  )
+  assert.deepEqual(unboundOutcome, { kind: 'handled', by: 'native-dispatcher' })
+  assert.equal(larkInbox.pending().length, 1)
+  assert.equal(qqInbox.pending().length, 1)
+
+  // Connector observe reconnect wakes pending work
+  assert.equal(qqHandle.isOnline(), false)
+  qqState = { kind: 'running', status: IM_STATUS_ONLINE }
+  for (const cb of observers) cb()
+  assert.equal(qqHandle.isOnline(), true)
+  assert.equal(qqNotified, 3)
+
+  // Disposing hands bot back to native passthrough
+  larkHandle.dispose()
+  qqHandle.dispose()
+  assert.deepEqual(await dispatchWaterfall(makeImEvent(larkBot.satoriId, 'oc_1', 'om_2', 'after stop')), {
+    kind: 'handled',
+    by: 'native-dispatcher'
   })
-  await rejected
-  assert.equal(released, 1)
+})
+
+test('official IM router guards startup race, respects paused state, and passes through unbound bots', async () => {
+  let registeredListener: OfficialImMessageHandler | undefined
+  let unboundState: 'passthrough' | 'starting' | 'paused' = 'starting'
+  const router = createOfficialImRouter(
+    {
+      im: { send: async () => ({ status: 'confirmed' }) },
+      imConnector: { list: () => [], state: () => ({ kind: 'stopped' }), observe: () => () => {} },
+      on: (_event, listener) => {
+        registeredListener = listener
+        return () => {
+          registeredListener = undefined
+        }
+      }
+    },
+    () => unboundState
+  )
+  const fallback = async (): Promise<ImOutcome> => ({ kind: 'handled', by: 'dispatcher' })
+  await assert.rejects(registeredListener!(makeImEvent('lark:cli_1', 'oc_1', 'om_1'), fallback), /正在启动/)
+  unboundState = 'paused'
+  assert.deepEqual(await registeredListener!(makeImEvent('lark:cli_1', 'oc_1', 'om_1'), fallback), {
+    kind: 'ignored',
+    reason: 'px-paused'
+  })
+  unboundState = 'passthrough'
+  assert.deepEqual(await registeredListener!(makeImEvent('lark:cli_1', 'oc_1', 'om_1'), fallback), {
+    kind: 'handled',
+    by: 'dispatcher'
+  })
+  router.dispose()
+  assert.equal(registeredListener, undefined)
 })

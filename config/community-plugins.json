@@ -3,38 +3,45 @@
   "bundles": [
     {
       "name": "dsh-onebot-qq",
-      "version": "0.11.2",
-      "url": "https://registry.npmjs.org/dsh-onebot-qq/-/dsh-onebot-qq-0.11.2.tgz",
-      "integrity": "sha512-fkEn2ioLSgECZa13CAW+T+eUKlM1rciiIck1Wqx9jPJkXcMMJIU+V7iewXfDzNEwnHY3EkQYGREfHseIp2atMA==",
+      "version": "0.12.1",
+      "url": "https://registry.npmjs.org/dsh-onebot-qq/-/dsh-onebot-qq-0.12.1.tgz",
+      "integrity": "sha512-ftfx+zQ5T1TH5Q57lR0WcfBnkzAEeUELf3+Oc7y2X+riY+O+1g7JuU4DmFBFfG6rV/dmSljdhOkjL5JjefSrEw==",
       "license": "BSD-3-Clause",
       "source": "https://github.com/mario841859784/dsh-onebot",
       "compatibility": "qq-v1"
     },
     {
       "name": "dsh-context",
-      "version": "0.90.1",
-      "url": "https://registry.npmjs.org/dsh-context/-/dsh-context-0.90.1.tgz",
-      "integrity": "sha512-70eKTFiLJpZz64SoQQ/T1lsjTFNtHv3MLQ93+k7Z6KAFuZBMpkt/o3euyYfx2LXJTcAi9UGs3Ami/F606ZFkXA==",
+      "version": "0.97.0",
+      "url": "https://registry.npmjs.org/dsh-context/-/dsh-context-0.97.0.tgz",
+      "integrity": "sha512-cCX4vHe2SFwi/TBVKYkaEs0NWjwxS4qGXV88r04jWX/xF1mQ+ecuwGaAu+RXfoKCTBvsalan+XrPeoX7kKeJ/Q==",
       "license": "Apache-2.0",
       "source": "https://github.com/bowenliang123/dsh-context"
     },
     {
       "name": "dsh-mnemon",
-      "version": "0.5.60",
-      "url": "https://registry.npmjs.org/dsh-mnemon/-/dsh-mnemon-0.5.60.tgz",
-      "integrity": "sha512-TesvV6PP8eEgAXelX9s9CMV9Ppu9QEnHiRfDjjYzgF/PziquNvwg2DxzFmNeLIQ7SyZsfTjLG5KCJ8mQZbNRTw==",
+      "version": "0.5.72",
+      "url": "https://registry.npmjs.org/dsh-mnemon/-/dsh-mnemon-0.5.72.tgz",
+      "integrity": "sha512-JONTW5p9Kh78BTwWPWz7juRHqNZw3Gnf+thBC18kjfhxBk/XzkSUxvBWFPvq6lLMzSDEygkBfZPqOOY5m77+Pw==",
       "license": "MIT",
       "source": "https://github.com/omdsh-dev/dsh-mnemon",
       "defaults": "px-knowledge-v2"
     },
     {
-      "name": "@xmanrui/dsh-im",
-      "version": "5.12.0",
-      "url": "https://registry.npmjs.org/@xmanrui/dsh-im/-/dsh-im-5.12.0.tgz",
-      "integrity": "sha512-Hica+fHIfBrWWx+O0AXYOQKx98/6nyQ/co55umBe3tHUNOd7cqBQMFKht3sYmE3aP1A+qZY57ggmlzhRLuRn9w==",
+      "name": "@deepseek-ai/dsh-im-bundle",
+      "version": "0.3.0-rc.4",
+      "url": "https://registry.npmjs.org/@deepseek-ai/dsh-im-bundle/-/dsh-im-bundle-0.3.0-rc.4.tgz",
+      "integrity": "sha512-236Twdc1TaaK79RvFiAy0nx4BbrlfXRfZwWQvKJQx3Vasg/oe0eNfznwOKEFKxvdtIWrNUj/mbI6UREjoYz4uw==",
       "license": "MIT",
-      "source": "https://github.com/xmanrui/dsh-im",
-      "compatibility": "im-mode-v1"
+      "source": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "name": "@deepseek-ai/dsh-feishu",
+      "version": "0.3.0-rc.4",
+      "url": "https://registry.npmjs.org/@deepseek-ai/dsh-feishu/-/dsh-feishu-0.3.0-rc.4.tgz",
+      "integrity": "sha512-XC6dsJEejhSE3vq/65tNiXe5Y4bnqFTUroLHNuyxAVQ5MNR3ZZaDfyBEPUqp+HYFBESgiLif1wM3hINUYbeBNw==",
+      "license": "MIT",
+      "source": "https://github.com/deepseek-ai/deepseek-harness"
     }
   ]
 }

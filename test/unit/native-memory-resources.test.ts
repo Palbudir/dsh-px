@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
 import { roleSkillDirectory } from '../../packages/dsh-px-memory/src/skills/role-skills'
 import { Context } from '@deepseek-ai/cordis'
+import { SessionDataService } from '@deepseek-ai/dsh-session-data'
 import SessionProjections from '@deepseek-ai/dsh-session-projection'
 import SandboxPolicy from '@deepseek-ai/dsh-sandbox-policy'
 import { SandboxedFileSystem } from '@deepseek-ai/dsh-fs-sandbox'
@@ -262,6 +263,7 @@ test('private human saves preserve real native filesystem policy and compare-and
     rmSync(home, { recursive: true, force: true })
   })
   for (const [plugin, config] of [
+    [SessionDataService, {}],
     [SessionProjections, {}],
     [SandboxPolicy, { mode: 'read-only', workspaceRoot: project }],
     [SandboxedFileSystem, { cwd: project }]

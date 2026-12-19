@@ -86,6 +86,8 @@ function ComputerPanel({ sessionId, visible }: { sessionId: string; visible: boo
 
   const s = view?.settings
   const supported = view?.status.platform === 'win32'
+  const anyEnabled =
+    !!s && (s.desktop || s.browser !== 'off' || s.independentInstances === true || s.roleVm === true)
   return (
     <div
       className="px-ui"
@@ -93,9 +95,9 @@ function ComputerPanel({ sessionId, visible }: { sessionId: string; visible: boo
     >
       <h3>电脑操作</h3>
       <p className="px-muted">
-        开启后，agent
-        可以在你授权的范围内查看并操作本机应用和网页。普通访问遵循会话权限：完全权限直接执行，其余模式首次确认；删除、发送、付款等动作仍需单独确认。终端、密码管理器、安全软件、远程控制软件和
-        DSH 本身始终不能操作。
+        本机桌面由官方 Windows CUA（后台优先，默认开启）驱动并叠加 PX 硬安全护栏，同时提供三模式本地 Edge
+        浏览器、WSL2 角色专属虚拟空间与可选的 Minecraft 独立输入桥。终端、密码管理器、安全/UAC
+        窗口、远程控制软件与 DSH 自身始终不能操作。
       </p>
       {error && <p role="alert">{error}</p>}
       {!view && !error && <p>正在读取…</p>}
@@ -118,45 +120,15 @@ function ComputerPanel({ sessionId, visible }: { sessionId: string; visible: boo
               <button
                 className="px-danger"
                 style={controlStyle}
-                disabled={busy || (!s.desktop && s.browser === 'off')}
+                disabled={busy || !anyEnabled}
                 onClick={() => void act({ action: 'pause' })}
               >
                 停止并暂停本会话
               </button>
             )}
           </div>
-          {view.session.paused && <p role="status">已暂停：agent 在本会话中的电脑和浏览器操作都会被拒绝。</p>}
-          {view.status.desktop?.active && (
-            <p role="status">
-              {view.status.desktop.active.sessionId === sessionId ? '当前会话' : '其他会话'}正在使用桌面驱动；
-              另有 {view.status.desktop.queued.length} 项调用排队。取消排队不会中断正在操作的会话。
-            </p>
-          )}
-          {view.status.desktop?.foreground && (
-            <div className="px-card" role="status">
-              <strong>前台键鼠占用</strong>
-              <p>
-                {view.status.desktop.foreground.sessionId === sessionId ? '当前会话' : '其他会话'}
-                {view.status.desktop.foreground.releasing
-                  ? '正在释放；等待已发出的动作结束。'
-                  : '保留连续操作；到期或本轮结束后释放。'}{' '}
-                截止 {new Date(view.status.desktop.foreground.expiresAt).toLocaleTimeString()}。
-                后台查看与独立浏览器不受此占用限制。
-              </p>
-              <button
-                style={controlStyle}
-                disabled={busy || view.status.desktop.foreground.releasing}
-                onClick={() =>
-                  void act({
-                    action: 'release-foreground',
-                    owner: view.status.desktop!.foreground!.sessionId,
-                    generation: view.status.desktop!.foreground!.generation
-                  })
-                }
-              >
-                停止占用并暂停其电脑操作
-              </button>
-            </div>
+          {view.session.paused && (
+            <p role="status">已暂停：agent 在本会话中的电脑、CUA 与浏览器操作都会被拒绝。</p>
           )}
           {!!view.status.browsers?.length && (
             <div className="px-card">
@@ -194,23 +166,6 @@ function ComputerPanel({ sessionId, visible }: { sessionId: string; visible: boo
               </ul>
             </div>
           )}
-          {!!view.session.foreground?.length && (
-            <div className="px-card">
-              <strong>本会话可前台控制的窗口</strong>
-              <ul>
-                {view.session.foreground.map((window) => (
-                  <li key={window.key}>{window.label}</li>
-                ))}
-              </ul>
-              <button
-                style={controlStyle}
-                disabled={busy}
-                onClick={() => void act({ action: 'revoke-window-control' })}
-              >
-                停止并撤销窗口控制
-              </button>
-            </div>
-          )}
 
           <ComputerPermissionsSection view={view} busy={busy} onAct={act} />
           <ComputerVmSection
@@ -246,7 +201,9 @@ function ComputerPanel({ sessionId, visible }: { sessionId: string; visible: boo
               ))}
             </ol>
           )}
-          <p className="px-muted">记录只保存在本次运行中，最多 200 条；确认与拒绝也写入会话日志。</p>
+          <p className="px-muted">
+            记录只保存在本次运行中，最多 200 条；护栏拦截、确认与拒绝也写入会话日志。
+          </p>
         </>
       )}
     </div>

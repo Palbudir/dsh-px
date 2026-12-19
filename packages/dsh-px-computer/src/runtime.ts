@@ -3,6 +3,7 @@
  * the host approval service, the in-memory activity log, the pause switch and image projection.
  */
 
+import { createHash } from 'node:crypto'
 import type { ContentBlock, Image, ImageRef, Route } from '../../shared/model-media'
 export {
   imageContent,
@@ -46,7 +47,12 @@ export interface ActivityEntry {
 const LOG_LIMIT = 200
 
 /** The setting a tool call depends on; turning that setting off or changing it stops the call. */
-export type Capability = 'desktop' | 'browser' | 'confirm' | 'vm'
+export type Capability = 'desktop' | 'browser' | 'confirm' | 'vm' | 'instance'
+
+/** Stable opaque session label derived from the DSH session id. */
+export function driverSession(sessionId: string): string {
+  return 'px-' + createHash('sha256').update(sessionId).digest('hex').slice(0, 16)
+}
 
 export class SessionStates {
   private readonly grants = new Map<string, Map<string, string>>()

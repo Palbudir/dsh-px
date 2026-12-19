@@ -30,6 +30,46 @@ test('running agent or stopping job still requires confirmation and reasons are 
     emptyJobs
   )
   assert.match(describeNativeTasks(titled, true), /正在核对版本/)
+  const titledService = inspectNativeTasks(
+    [
+      {
+        ...agent('running'),
+        ctx: {
+          get: (key: string) =>
+            key === 'sessionTitle' ? { get: () => ({ title: '从服务读取' }) } : undefined
+        }
+      }
+    ],
+    emptyJobs
+  )
+  assert.match(describeNativeTasks(titledService, true), /从服务读取/)
+  const titledProjection = inspectNativeTasks(
+    [
+      {
+        ...agent('running'),
+        ctx: {
+          get: (key: string) =>
+            key === 'sessionProjections'
+              ? { getProjections: () => ({ values: { title: '从投影读取' } }) }
+              : undefined
+        }
+      }
+    ],
+    emptyJobs
+  )
+  assert.match(describeNativeTasks(titledProjection, true), /从投影读取/)
+  const titledLegacyString = inspectNativeTasks(
+    [
+      {
+        ...agent('running'),
+        ctx: {
+          get: (key: string) => (key === 'sessionProjections' ? { stateOf: () => '字符串标题' } : undefined)
+        }
+      }
+    ],
+    emptyJobs
+  )
+  assert.match(describeNativeTasks(titledLegacyString, true), /字符串标题/)
   const many = inspectNativeTasks(
     Array.from({ length: 25 }, (_, i) => ({ ...agent('running'), id: `s${i}` })),
     emptyJobs

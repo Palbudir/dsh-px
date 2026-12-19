@@ -118,8 +118,10 @@ export function importLegacyData(source: string, target: string) {
   const merged = structuredClone(current)
   if (incoming)
     for (const key of ['annotations', 'schedules'] as const) {
-      const ids = new Set(merged[key].map((x: any) => x.id))
-      for (const entry of incoming[key]) {
+      const targetList = (merged[key] ??= [])
+      const incomingList = incoming[key] ?? []
+      const ids = new Set(targetList.map((x: any) => x.id))
+      for (const entry of incomingList) {
         if (ids.has(entry.id)) throw new Error('插件记录标识冲突；导入不会覆盖现有记录')
         const item = structuredClone(entry)
         if (key === 'schedules') {
@@ -132,7 +134,7 @@ export function importLegacyData(source: string, target: string) {
               event.detail = '从旧版导入，请先核对旧会话再启用。'
             }
         }
-        merged[key].push(item)
+        targetList.push(item)
       }
     }
   validateWorkspaceState(merged)

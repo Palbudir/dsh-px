@@ -1,1 +1,1 @@
-export { validNoteDraft, validScheduleDraft } from '../../../shared/workspace/contracts'
+export { validNoteDraft } from '../../../shared/workspace/contracts'

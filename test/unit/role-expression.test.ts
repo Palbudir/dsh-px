@@ -195,7 +195,7 @@ test('public native preset uses edited expression text, not the starter label, w
   assert.match(prompt, /本次实际配置：严格回答 JSON/)
   assert.ok(!prompt.includes('OWNER-SECRET'))
   assert.ok(!prompt.includes('以有个性、有情绪色彩'))
-  assert.equal(guards[0]({ agent, name: 'write' }), '此 QQ 聊天没有本机执行或私有资料权限')
+  assert.equal(guards[0]({ agent, name: 'write' }), 'QQ 公共交流会话没有本机执行或私有信息权限')
   assert.equal(guards[0]({ agent, name: 'qq_expression' }), undefined)
   assert.equal(guards[0]({ agent, name: 'qq_task' }), '当前轮没有获授权成员的 QQ 请求，或 QQ 接入已关闭')
 })

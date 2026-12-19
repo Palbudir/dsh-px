@@ -13,10 +13,8 @@ import {
   SIDEBAR_AUTH_SOURCE
 } from '../src/patches/sidebar-auth-compatibility'
 import { buildDistribution } from './pack-distribution'
-import { stageComputerDriver } from './stage-computer-driver'
 import { validCommunityList, type CommunityBundle } from '../src/shared/distribution'
 import { stageQqCommunity } from './stage-qq-community'
-import { stageImCommunity } from './stage-im-community'
 
 const root = repoRoot()
 const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], {
@@ -97,13 +95,6 @@ for (const name of MANAGED_PLUGIN_NAMES) {
   }
   copyBundlePayload(directory, join(modules, name))
 }
-await stageComputerDriver(
-  join(modules, 'dsh-px-computer'),
-  join(output, 'computer-driver-source'),
-  process.argv
-    .find((arg) => arg.startsWith('--computer-driver-archive='))
-    ?.slice('--computer-driver-archive='.length)
-)
 execFileSync(
   process.execPath,
   [
@@ -141,7 +132,7 @@ writeFileSync(
   JSON.stringify({
     meta: {
       title: 'DSH-PX 插件整合包',
-      description: '工作区、原生任务与账本、记忆与知识、电脑操作、产物、批注及定时任务。'
+      description: '工作区、原生任务与账本、记忆与知识、电脑操作安全与浏览器扩展、引用批注及多渠道协作。'
     }
   }) + '\n'
 )
@@ -151,7 +142,7 @@ writeFileSync(
     meta: {
       title: 'DSH-PX Pack',
       description:
-        'Workspace, native tasks and ledger, memory and knowledge, computer use, artifacts, annotations and schedules.'
+        'Workspace, native tasks and ledger, memory and knowledge, computer use guard and browser extension, annotations and channels.'
     }
   }) + '\n'
 )
@@ -167,8 +158,6 @@ const community = await Promise.all(
     if ('sha512-' + createHash('sha512').update(archive).digest('base64') !== entry.integrity)
       throw Error(`Community archive integrity mismatch: ${entry.name}`)
     if (entry.compatibility !== undefined) {
-      if (entry.name === '@xmanrui/dsh-im' && entry.compatibility === 'im-mode-v1')
-        return stageImCommunity(archive, join(output, 'im-community-source'))
       if (entry.name !== 'dsh-onebot-qq' || entry.compatibility !== 'qq-v1')
         throw Error('Unknown community compatibility adapter')
       return stageQqCommunity(archive, join(output, 'qq-community-source'))

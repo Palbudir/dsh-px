@@ -6,6 +6,7 @@ import { join, resolve, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { FeishuTasks } from '../../packages/dsh-px-channels/src/feishu-tasks'
 import { FeishuChannel } from '../../packages/dsh-px-channels/src/feishu-channel'
+import { IM_STATUS_ONLINE, officialBotFingerprint } from '../../packages/dsh-px-channels/src/core/official-im'
 import {
   defaultChannelAttention,
   type ChannelAccount
@@ -18,13 +19,29 @@ async function until(check: () => boolean) {
     await delay(10)
   }
 }
-function setup(t: any) {
+function setup(t: any, provider: 'feishu' | 'qq-official' = 'feishu') {
   const directory = mkdtempSync(join(tmpdir(), 'px-feishu-recovery-'))
   const beforeClose: Array<() => Promise<void>> = []
+  const platform = provider === 'qq-official' ? 'qq' : 'lark'
+  const appId = provider === 'qq-official' ? '102106848' : 'cli_bot'
+  const satoriId = `${platform}:${appId}`
+  const botRecord = {
+    id: `bot-${appId}`,
+    platform,
+    label: `test-${appId}`,
+    appId,
+    satoriId,
+    options: {},
+    enabled: true,
+    access: { chats: [], users: [], writable: true },
+    createdAt: 1,
+    updatedAt: 1
+  }
+  const fingerprint = officialBotFingerprint(botRecord)
   const account: ChannelAccount = {
-    provider: 'feishu',
-    accountId: 'bot',
-    fingerprint: 'a'.repeat(64),
+    provider,
+    accountId: satoriId,
+    fingerprint,
     enabled: true,
     roleId: 'default',
     workspace: directory,
@@ -50,10 +67,10 @@ function setup(t: any) {
   const add = (id: string) =>
     tasks.inbox.accept(
       {
-        provider: 'feishu',
-        accountId: 'bot',
+        provider,
+        accountId: satoriId,
         fingerprint: account.fingerprint,
-        eventId: id,
+        eventId: `${satoriId}|${id}`,
         messageId: id,
         conversationId: 'chat',
         actorId: 'owner',
@@ -61,7 +78,13 @@ function setup(t: any) {
         mentioned: true,
         at: new Date().toISOString(),
         text: 'test request',
-        reply: { messageId: id, conversationId: 'chat', actorId: 'owner' }
+        reply: {
+          chatKey: `${satoriId}|chat`,
+          messageKey: `${satoriId}|${id}`,
+          messageId: id,
+          conversationId: 'chat',
+          actorId: 'owner'
+        }
       },
       { roleId: 'default', routeRevision: 1, executionSessionId: 'task-' + id }
     )
@@ -71,7 +94,7 @@ function setup(t: any) {
     assert.ok(resolve(directory).startsWith(resolve(tmpdir()) + sep))
     rmSync(directory, { recursive: true, force: true })
   })
-  return { directory, account, host, tasks, add, beforeClose }
+  return { directory, account, botRecord, host, tasks, add, beforeClose }
 }
 
 test('explicit task retry recovers a pre-admission failure without retrying uncertain native input', async (t) => {
@@ -119,71 +142,85 @@ test('explicit task retry recovers a pre-admission failure without retrying unce
   assert.ok(f.tasks.dispatch.blockedIds().includes(ambiguous.id))
 })
 
-test('disconnected task replies stay queued and resume once, while ambiguous sends remain protected', async (t) => {
-  const f = setup(t),
-    row = f.add('delivery'),
-    recipient = { roleId: 'default', routeRevision: 1, executionSessionId: 'task-delivery' },
-    claim = { ...recipient, sessionId: 'task-delivery', requestId: 'request', epoch: 'epoch' }
-  f.tasks.inbox.claim(row.id, claim)
-  f.tasks.inbox.admit(row.id, claim, 'native-message')
-  const origin = { id: row.id, receipt: f.tasks.inbox.receipt(row.id)! }
-  let connected = false,
-    mode = 'online',
-    sent = 0,
-    attempts = 0
-  f.host.dshIm = {
-    describeBot: async () => ({ botId: 'bot', account: { fingerprint: f.account.fingerprint }, connected }),
-    replyChecked: async () => {
-      attempts++
-      if (mode === 'race')
-        throw Object.assign(Error('offline before send'), { code: 'capability-unavailable' })
-      if (mode === 'unknown') throw Object.assign(Error('lost receipt'), { code: 'reply-result-unknown' })
-      sent++
-      return { sent: true, messageId: 'reply-' + sent }
+for (const provider of ['feishu', 'qq-official'] as const) {
+  test(`disconnected task replies stay queued and resume once on official IM (${provider}), while ambiguous sends remain protected`, async (t) => {
+    const f = setup(t, provider),
+      row = f.add('delivery'),
+      recipient = { roleId: 'default', routeRevision: 1, executionSessionId: 'task-delivery' },
+      claim = { ...recipient, sessionId: 'task-delivery', requestId: 'request', epoch: 'epoch' }
+    f.tasks.inbox.claim(row.id, claim)
+    f.tasks.inbox.admit(row.id, claim, 'native-message')
+    const origin = { id: row.id, receipt: f.tasks.inbox.receipt(row.id)! }
+    let connected = false,
+      mode = 'online',
+      sent = 0,
+      attempts = 0
+    f.host.imConnector = {
+      list: () => [f.botRecord],
+      state: () => (connected ? { kind: 'running', status: IM_STATUS_ONLINE } : { kind: 'stopped' }),
+      observe: () => () => {}
     }
-  }
-  const channel = new FeishuChannel(f.host, f.account, () => f.account, f.directory, f.tasks)
-  ;(channel as any).lease = { dispose() {} }
-  f.tasks.owns = () => true
-  const send = (key: string, text: string) =>
-    channel.deliverReply(f.tasks.inbox, origin, 'task-delivery', key, text, new AbortController().signal)
-  f.beforeClose.push(() => channel.dispose())
-  f.tasks.inbox.queueReply('output', row.id, 'task-delivery', 'result')
-  await assert.rejects(send('output', 'result'), /暂未连接/)
-  assert.equal(attempts, 0)
-  assert.equal(f.tasks.inbox.queuedReplies().length, 1)
-  connected = true
-  mode = 'race'
-  await assert.rejects(send('output', 'result'), /offline before send/)
-  assert.equal(f.tasks.inbox.queuedReplies().length, 1)
-  assert.equal(f.tasks.inbox.pendingReplies().length, 0)
-  mode = 'online'
-  let recoveryError: unknown
-  f.tasks.flushOutputs = async () => {
-    try {
-      await send('output', 'result')
-    } catch (e) {
-      recoveryError = e
+    f.host.im = {
+      history: { get: () => undefined },
+      send: async () => {
+        attempts++
+        if (mode === 'race') throw Object.assign(Error('offline before send'), { code: 'unavailable' })
+        if (mode === 'unknown') return { status: 'uncertain', error: 'lost receipt' }
+        sent++
+        return {
+          status: 'confirmed',
+          handle: { bot: f.botRecord.satoriId, parts: [{ id: 'reply-' + sent }] }
+        }
+      }
     }
-  }
-  await until(() => sent === 1)
-  assert.equal(recoveryError, undefined)
-  assert.equal(f.tasks.inbox.queuedReplies().length, 0)
-  connected = false
-  await send('output', 'result') // durable prior success, even while offline
-  assert.equal(sent, 1)
-  connected = true
-  mode = 'unknown'
-  f.tasks.inbox.queueReply('unknown', row.id, 'task-delivery', 'unknown result')
-  await assert.rejects(send('unknown', 'unknown result'), /lost receipt/)
-  const uncertain = f.tasks.inbox.pendingReplies()[0]
-  assert.equal(uncertain.phase, 'uncertain')
-  assert.equal(f.tasks.inbox.queuedReplies().length, 0)
-  assert.throws(
-    () => f.tasks.inbox.deferUnsentReply(uncertain.id, (channel as any).epoch, 'bot-not-connected'),
-    /状态已变化/
-  )
-})
+    const channel = new FeishuChannel(f.host, f.account, () => f.account, f.directory, f.tasks)
+    ;(channel as any).lease = {
+      satoriId: f.botRecord.satoriId,
+      connectorId: f.botRecord.id,
+      isOnline: () => connected,
+      dispose() {}
+    }
+    f.tasks.owns = () => true
+    const send = (key: string, text: string) =>
+      channel.deliverReply(f.tasks.inbox, origin, 'task-delivery', key, text, new AbortController().signal)
+    f.beforeClose.push(() => channel.dispose())
+    f.tasks.inbox.queueReply('output', row.id, 'task-delivery', 'result')
+    await assert.rejects(send('output', 'result'), /暂未连接/)
+    assert.equal(attempts, 0)
+    assert.equal(f.tasks.inbox.queuedReplies().length, 1)
+    connected = true
+    mode = 'race'
+    await assert.rejects(send('output', 'result'), /offline before send/)
+    assert.equal(f.tasks.inbox.queuedReplies().length, 1)
+    assert.equal(f.tasks.inbox.pendingReplies().length, 0)
+    mode = 'online'
+    let recoveryError: unknown
+    f.tasks.flushOutputs = async () => {
+      try {
+        await send('output', 'result')
+      } catch (e) {
+        recoveryError = e
+      }
+    }
+    await until(() => sent === 1)
+    assert.equal(recoveryError, undefined)
+    assert.equal(f.tasks.inbox.queuedReplies().length, 0)
+    connected = false
+    await send('output', 'result') // durable prior success, even while offline
+    assert.equal(sent, 1)
+    connected = true
+    mode = 'unknown'
+    f.tasks.inbox.queueReply('unknown', row.id, 'task-delivery', 'unknown result')
+    await assert.rejects(send('unknown', 'unknown result'), /lost receipt/)
+    const uncertain = f.tasks.inbox.pendingReplies()[0]
+    assert.equal(uncertain.phase, 'uncertain')
+    assert.equal(f.tasks.inbox.queuedReplies().length, 0)
+    assert.throws(
+      () => f.tasks.inbox.deferUnsentReply(uncertain.id, (channel as any).epoch, 'bot-not-connected'),
+      /状态已变化/
+    )
+  })
+}
 
 test('a transient delivery failure cannot let later pages of the same task overtake its queued head', async (t) => {
   const f = setup(t),

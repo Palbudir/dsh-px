@@ -1,34 +1,17 @@
-import { feishuEvidence, type FeishuAccountBinding } from './feishu-evidence'
-import type { ChannelInbox, ChannelInboxEvent, ChannelRecipient } from './channel-inbox'
 import { setTimeout as delay } from 'node:timers/promises'
+import type { ImBot } from '@deepseek-ai/dsh-im-connector'
+import { officialImEvidence, type FeishuAccountBinding } from './feishu-evidence'
+import type { ChannelInbox, ChannelInboxEvent, ChannelRecipient } from './channel-inbox'
+import {
+  connectorPlatformToProvider,
+  findConnectorBot,
+  isBotConnected,
+  officialBotFingerprint,
+  type OfficialImIntake
+} from './official-im'
 
-export interface NativeFeishuIntake {
-  contractVersion: number
-  inboundVersion: number
-  pxModeControlVersion: number
-  restoreInbound(
-    botId: string,
-    options: { expectedFingerprint: string; expectedRevision: string; signal?: AbortSignal }
-  ): Promise<unknown>
-  describeBot(botId: string): Promise<{
-    version: number
-    botId: string
-    channel: string
-    connected: boolean
-    account: { fingerprint: string }
-    capabilities: string[]
-    reception: { version: number; mode: string; revision: string; active: boolean; stopUncertain: boolean }
-  }>
-  consumeInbound(
-    botId: string,
-    options: {
-      expectedFingerprint: string
-      expectedRevision: string
-      signal: AbortSignal
-      onEvent: (event: unknown, context: { signal: AbortSignal }) => Promise<{ accepted: true }>
-    }
-  ): Promise<() => void>
-}
+export type NativeFeishuIntake = OfficialImIntake
+
 export interface FeishuConsumerOptions {
   epoch: string
   signal?: AbortSignal
@@ -39,128 +22,201 @@ export interface FeishuConsumerOptions {
   intercept?: (id: string, event: ChannelInboxEvent, signal: AbortSignal) => Promise<boolean>
 }
 
-/** Only call after an explicit account takeover choice; native consumption changes persistent bot mode. */
-export async function startFeishuConsumer(
-  native: NativeFeishuIntake,
+export interface OfficialImConsumerHandle {
+  readonly satoriId: string
+  readonly connectorId: string
+  isOnline(): boolean
+  dispose(): void
+}
+
+async function resolveOfficialBot(
+  intake: OfficialImIntake,
+  accountId: string,
+  signal: AbortSignal
+): Promise<ImBot> {
+  for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted()
+    const bot = findConnectorBot(intake.imConnector, accountId)
+    if (bot) {
+      return bot
+    }
+    if (attempt >= 99) {
+      throw new Error('未在官方 IM 连接器中找到对应机器人')
+    }
+    try {
+      await delay(100, undefined, { signal })
+    } catch {
+      signal.throwIfAborted()
+    }
+  }
+}
+
+/** Attach an `im/message` waterfall listener for one PX-managed official IM bot (`lark` or `qq`). */
+export async function startOfficialImConsumer(
+  intake: OfficialImIntake,
   account: FeishuAccountBinding,
   inbox: ChannelInbox,
   options: FeishuConsumerOptions
-): Promise<{ dispose: () => void }> {
+): Promise<OfficialImConsumerHandle> {
   if (
     typeof options.epoch !== 'string' ||
     !options.epoch.trim() ||
     options.epoch.length > 512 ||
     /[\r\n\0]/.test(options.epoch)
-  )
-    throw Error('接收生命周期标识无效')
-  account = Object.freeze({ botId: account.botId, fingerprint: account.fingerprint })
-  if (native.contractVersion !== 1 || native.inboundVersion !== 1) throw Error('飞书原生接收接口不兼容')
-  if (native.pxModeControlVersion !== 1 || typeof native.restoreInbound !== 'function')
-    throw Error('请使用带接收模式恢复入口的配套 IM 插件，尚未接管账号')
-  const controller = new AbortController(),
-    signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal
-  signal.throwIfAborted()
-  // The IM service is published before its channel adapters finish registering at cold start.
-  // Retry only this pinned pre-registration result, before any takeover or input mutation.
-  let description: Awaited<ReturnType<NativeFeishuIntake['describeBot']>> | undefined
-  for (let attempt = 0; ; attempt++) {
-    signal.throwIfAborted()
-    try {
-      description = await native.describeBot(account.botId)
-      break
-    } catch (error: any) {
-      signal.throwIfAborted()
-      if (error?.code !== 'unknown-bot' || attempt >= 99) throw error
-      await delay(100, undefined, { signal })
-    }
+  ) {
+    throw new Error('接收生命周期标识无效')
   }
-  signal.throwIfAborted()
   if (
-    description.version !== 1 ||
-    description.channel !== 'feishu' ||
-    description.botId !== account.botId ||
-    description.account?.fingerprint !== account.fingerprint ||
-    typeof description.connected !== 'boolean' ||
-    !['exclusive-text-consumer', 'reply-text-checked', 'consumer-mode-control-px1'].every((cap) =>
-      description.capabilities?.includes(cap)
-    ) ||
-    description.reception?.version !== 1 ||
-    !['standalone', 'external-consumer'].includes(description.reception.mode) ||
-    !/^[a-f0-9-]{36}$/.test(description.reception.revision) ||
-    description.reception.active !== false ||
-    description.reception.stopUncertain !== false
-  )
-    throw Error('飞书账号身份、接收能力或独占状态尚未就绪')
-  let active = false,
-    release: (() => void) | undefined
+    !intake?.im ||
+    typeof intake.im.send !== 'function' ||
+    !intake.imConnector ||
+    typeof intake.imConnector.list !== 'function' ||
+    typeof intake.imConnector.state !== 'function' ||
+    typeof intake.imConnector.observe !== 'function' ||
+    typeof intake.onMessage !== 'function'
+  ) {
+    throw new Error('官方 IM 运行时接口尚未就绪')
+  }
+  const provider = account.provider ?? 'feishu'
+  const binding = Object.freeze({
+    botId: account.botId,
+    fingerprint: account.fingerprint,
+    provider
+  })
+  const controller = new AbortController()
+  const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal
+  signal.throwIfAborted()
+
+  const bot = await resolveOfficialBot(intake, binding.botId, signal)
+  signal.throwIfAborted()
+
+  const actualProvider = connectorPlatformToProvider(bot.platform)
+  if (actualProvider !== binding.provider || officialBotFingerprint(bot) !== binding.fingerprint) {
+    throw new Error('官方 IM 机器人身份或平台类型不匹配')
+  }
+
+  let active = false
+  let releaseMessage: (() => void) | undefined
+  let releaseObserve: (() => void) | undefined
+
   const report = (error: unknown) => {
     try {
       void Promise.resolve(options.failed(error)).catch(() => {})
     } catch {}
   }
+
   const notify = () => {
-    if (!active || signal.aborted) return
+    if (!active || signal.aborted) {
+      return
+    }
     try {
       void Promise.resolve(options.available(signal)).catch(report)
     } catch (error) {
       report(error)
     }
   }
+
+  const isOnline = (): boolean => {
+    if (!active || signal.aborted) {
+      return false
+    }
+    const latest = findConnectorBot(intake.imConnector, bot.id)
+    if (!latest || officialBotFingerprint(latest) !== binding.fingerprint) {
+      return false
+    }
+    return isBotConnected(latest, intake.imConnector.state(latest.id))
+  }
+
   const dispose = () => {
     active = false
     signal.removeEventListener('abort', dispose)
-    const previous = release
-    release = undefined
-    controller.abort(new Error('PX 飞书接收已停止'))
-    if (typeof previous === 'function') {
+    const offMsg = releaseMessage
+    const offObs = releaseObserve
+    releaseMessage = undefined
+    releaseObserve = undefined
+    controller.abort(new Error('PX 官方 IM 接收已停止'))
+    if (typeof offMsg === 'function') {
       try {
-        previous()
+        offMsg()
+      } catch (error) {
+        report(error)
+      }
+    }
+    if (typeof offObs === 'function') {
+      try {
+        offObs()
       } catch (error) {
         report(error)
       }
     }
   }
+
   signal.addEventListener('abort', dispose, { once: true })
+
   try {
-    release = await native.consumeInbound(account.botId, {
-      expectedFingerprint: account.fingerprint,
-      expectedRevision: description.reception.revision,
-      signal,
-      onEvent: async (value, context) => {
-        const deliverySignal = AbortSignal.any([signal, context.signal])
-        deliverySignal.throwIfAborted()
-        const { event, attention } = feishuEvidence(value, account),
-          envelope: ChannelInboxEvent = {
-            provider: 'feishu',
-            accountId: account.botId,
-            fingerprint: account.fingerprint,
-            eventId: event.eventId,
-            messageId: event.messageId,
-            conversationId: event.conversation.id,
-            actorId: event.actor.id,
-            kind: attention.kind,
-            mentioned: event.mentionedAccount,
-            at: event.at,
-            text: event.text,
-            reply: { ...event.reply }
-          }
-        if (!options.authorize(envelope)) throw Error('此飞书消息不在获准接收范围内')
-        const destination = options.destination(envelope)
-        const result = inbox.accept(envelope, destination, deliverySignal)
-        if (!result.duplicate && (await options.intercept?.(result.id, envelope, deliverySignal)))
-          return { accepted: true }
-        if (!result.duplicate) notify()
-        return { accepted: true }
+    const offMsg = intake.onMessage(async (event, next) => {
+      if (event?.message?.chat?.bot !== bot.satoriId) {
+        return next()
       }
+      if (!active || signal.aborted) {
+        return next()
+      }
+      if (event.message.sender?.self === true) {
+        return { kind: 'ignored', reason: 'self' }
+      }
+      const evidence = officialImEvidence(event.message, {
+        ...binding,
+        satoriId: bot.satoriId
+      })
+      if (!evidence) {
+        return { kind: 'ignored', reason: 'empty-text' }
+      }
+      if (!options.authorize(evidence.envelope)) {
+        throw new Error('此官方 IM 消息不在当前获准接收范围内')
+      }
+      const destination = options.destination(evidence.envelope)
+      const result = inbox.accept(evidence.envelope, destination, signal)
+      if (!result.duplicate && (await options.intercept?.(result.id, evidence.envelope, signal))) {
+        return { kind: 'handled', by: 'dsh-px-channels' }
+      }
+      if (!result.duplicate) {
+        notify()
+      }
+      return { kind: 'handled', by: 'dsh-px-channels' }
     })
+    if (typeof offMsg !== 'function') {
+      throw new Error('官方 IM 接口未返回事件注销句柄')
+    }
+    releaseMessage = offMsg
+
+    let lastConnected = isBotConnected(bot, intake.imConnector.state(bot.id))
+    const offObs = intake.imConnector.observe(() => {
+      if (!active || signal.aborted) {
+        return
+      }
+      const latest = findConnectorBot(intake.imConnector, bot.id)
+      const connected = latest ? isBotConnected(latest, intake.imConnector.state(latest.id)) : false
+      if (connected && !lastConnected) {
+        notify()
+      }
+      lastConnected = connected
+    })
+    releaseObserve = typeof offObs === 'function' ? offObs : undefined
+
     signal.throwIfAborted()
-    if (typeof release !== 'function') throw Error('原生飞书接口未返回接收释放句柄')
     inbox.recoverInterrupted(options.epoch)
     active = true
     notify()
-    return { dispose }
+    return {
+      satoriId: bot.satoriId,
+      connectorId: bot.id,
+      isOnline,
+      dispose
+    }
   } catch (error) {
     dispose()
     throw error
   }
 }
+
+export const startFeishuConsumer = startOfficialImConsumer

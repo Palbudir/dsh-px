@@ -38,6 +38,9 @@ export class ChannelSupervisor<
     this.attempted.delete(id)
     this.schedule(id)
   }
+  isPaused(id: string): boolean {
+    return this.paused.has(id)
+  }
   async pause(id: string): Promise<void> {
     this.paused.add(id)
     this.runtimes.get(id)?.requestStop()

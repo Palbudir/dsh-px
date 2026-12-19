@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { validNoteDraft, type Annotation, type Client } from '../../../shared/workspace/contracts'
 import { post, errorText, useOperation } from '../../../shared/workspace/data'
-import { useDraft } from '../../../shared/workspace/drafts'
+import { useDraft } from './drafts'
 import type { AnnotationAttachments } from './attachments'
 import { selectedSession } from '../../../shared/native-navigation'
 import { Icon, ConfirmDelete } from '../../../shared/ui'

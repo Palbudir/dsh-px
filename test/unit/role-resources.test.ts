@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
-import * as nativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as nativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { MemoryStore } from '../../packages/dsh-px-memory/src/role/store'
 import { TurnIdentity } from '../../packages/dsh-px-memory/src/role/identity'
@@ -119,7 +119,7 @@ test('real native final guards constrain scoped and nested tools and cannot over
   const app = new Context()
   app.provide('systemPrompt', { tools: () => () => {} })
   const runtime = app.plugin(ToolRuntime)
-  const executor = app.plugin(nativeToolExecutor)
+  const executor = app.plugin(nativeToolRegistry)
   await runtime.await()
   await executor.await()
   let completed!: () => void, failed!: (e: unknown) => void
@@ -137,7 +137,10 @@ test('real native final guards constrain scoped and nested tools and cannot over
       name,
       description: name,
       parameters: { type: 'object', properties: {} },
-      output: { schema: { type: 'string' }, render: (value: string) => [{ type: 'text', text: value }] },
+      output: {
+        schema: { type: 'string' },
+        render: (_args: unknown, value: string) => [{ type: 'text', text: value }]
+      },
       execute
     })
     const stop = installRoleResourceAccess(host, f.access)

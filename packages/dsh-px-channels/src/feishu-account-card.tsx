@@ -3,6 +3,7 @@ import type { FeishuChannel } from './feishu-channel'
 import type { FeishuTasks } from './feishu-tasks'
 import { ChannelRoutesPanel } from './channel-routes-panel'
 import { ChannelInteractionPanel } from './core/channel-interactions-panel'
+import { providerDisplayName } from './core/channel-provider'
 import { FEISHU_MODES } from './feishu-account-editor'
 
 export type FeishuRuntime = ReturnType<FeishuChannel['status']>
@@ -173,10 +174,13 @@ export function FeishuAccountCard(props: FeishuAccountCardProps): unknown {
   }
 
   const observerPhase = runtime?.attention.observer.phase ?? ''
+  const channelLabel = providerDisplayName(account.provider)
 
   return (
-    <section className="px-card" aria-label={'飞书账号 ' + account.accountId}>
-      <h3>飞书 · {account.accountId}</h3>
+    <section className="px-card" aria-label={`${channelLabel}账号 ${account.accountId}`}>
+      <h3>
+        {channelLabel} · {account.accountId}
+      </h3>
       {runtime && (
         <details className="px-card">
           <summary>

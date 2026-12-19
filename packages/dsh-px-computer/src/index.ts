@@ -1,5 +1,4 @@
-/// <reference path="./modules.d.ts" />
-import { readFileSync } from 'node:fs'
+import type { BrowserUseProviderName } from '@deepseek-ai/dsh-browser-use/types'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,36 +10,32 @@ import {
   type BrowserLaunchOptions
 } from './browser'
 import { createBrowserResourceTool, createBrowserTool, createConfirmTool } from './computer-browser-execution'
-import {
-  createDesktopTool,
-  createForegroundResourceTool,
-  createInstanceTool
-} from './computer-desktop-execution'
 import { registerComputerHttp } from './computer-http'
+import { createInstanceTool } from './computer-instance-execution'
 import {
   bindSessionLifecycle,
   bindSettingsLifecycle,
   createToolRuntime,
   type ComputerHostContext
 } from './computer-tool-runtime'
-import { DESKTOP_TOOLS } from './desktop'
-import { DriverProcess } from './driver-process'
+import { installCuaGuard, type CuaGuardController } from './cua-guard'
 import { DesktopEnvironmentRegistry, HostWindowsEnvironmentProvider } from './environment-provider'
+import { guidance } from './guidance'
+import { InputInstances, INSTANCE_TOOLS } from './instances'
+import { BrowserResourceWaits } from './resource-wait'
+import { SessionStates, type Agent, type Capability } from './runtime'
+import { SettingsStore, type ComputerSettings } from './settings'
 import {
   RoleVmEnvironmentProvider,
   createRoleVmTool,
   resolvePrivateRoleSessionId
 } from './vm-environment-provider'
 import { RoleVmManager } from './vm-wsl-manager'
-import { InputInstances, INSTANCE_TOOLS } from './instances'
-import { BrowserResourceWaits, ForegroundResourceWaits } from './resource-wait'
-import computerDriver from '../../../config/computer-driver.json'
-import { guidance } from './guidance'
-import { ComputerUseRefusal, SessionStates, type Agent, type Capability } from './runtime'
-import { SettingsStore, type ComputerSettings } from './settings'
 
 export const name = 'dsh-px-computer'
 export const inject: string[] = []
+
+const BROWSER_USE_PROVIDER = 'dsh-px-edge' as unknown as BrowserUseProviderName
 
 export function apply(ctx: ComputerHostContext): void {
   const home = process.env.DSH_HOME
@@ -51,44 +46,11 @@ export function apply(ctx: ComputerHostContext): void {
   const settings = new SettingsStore(join(storage, 'settings.json'))
   const states = new SessionStates()
   const observedAgents = new Map<string, Agent>()
-  const snapshots = new Map<string, Map<string, string>>()
-  const cursors = new Set<string>()
   const instances = new InputInstances(
     join(process.env.LOCALAPPDATA ?? join(home, 'local'), 'DSH-PX', 'input-bridges')
   )
-  const hostProvider = new HostWindowsEnvironmentProvider(async () => {
-    const nativeDirectory = fileURLToPath(new URL('../native/win32-x64/', import.meta.url))
-    const manifest = JSON.parse(readFileSync(join(nativeDirectory, 'manifest.json'), 'utf8')) as {
-      input?: { sha256?: string }
-    }
-    if (!/^[a-f0-9]{64}$/.test(manifest.input?.sha256 ?? '')) {
-      throw Error('电脑操作执行器清单不完整，请更新插件包')
-    }
-    return new DriverProcess(
-      import.meta.resolve('@trycua/cua-driver'),
-      () => {
-        driver.foreground.reset()
-        for (const observed of snapshots.values()) {
-          observed.clear()
-        }
-        snapshots.clear()
-        instances.forget()
-        cursors.clear()
-        states.clearForeground()
-        states.stop(
-          'desktop',
-          new ComputerUseRefusal('电脑驱动已重置，待执行的桌面操作已中止。请重新观察并取得窗口控制授权。')
-        )
-      },
-      45000,
-      {
-        binaryPath: join(nativeDirectory, 'cua-driver.exe'),
-        version: computerDriver.version,
-        files: computerDriver.files,
-        input: { binaryPath: join(nativeDirectory, 'px-windows-input.exe'), sha256: manifest.input!.sha256! }
-      }
-    )
-  })
+
+  const hostProvider = new HostWindowsEnvironmentProvider()
   const environments = new DesktopEnvironmentRegistry(hostProvider)
   const roleVmManager = new RoleVmManager(join(storage, 'vms'))
   roleVmManager.setToolEnabled(settings.read().roleVm === true)
@@ -104,8 +66,8 @@ export function apply(ctx: ComputerHostContext): void {
       }
     }
   }, 'computer: role VM service')
+
   const defaultEnvironment = environments.defaultProvider()
-  const driver = defaultEnvironment.createDesktopDriver()
   const launchOptions = (): BrowserLaunchOptions | undefined => {
     const current = settings.read()
     if (current.browser === 'off') {
@@ -134,19 +96,21 @@ export function apply(ctx: ComputerHostContext): void {
     (hostEnv, electron) => defaultEnvironment.browserLaunchEnv(hostEnv, electron)
   )
   const resourceWaits = new BrowserResourceWaits(browsers, states)
-  const foregroundWaits = new ForegroundResourceWaits(driver.foreground, states)
   sweepOutput(join(tmpdir(), 'dsh-px-computer'), (pid) => pid === process.pid || processAlive(pid))
 
   const windows = process.platform === 'win32'
-  const enabled = (current: ComputerSettings) => windows && (current.desktop || current.browser !== 'off')
+  const enabled = (current: ComputerSettings) =>
+    windows && (current.desktop || current.browser !== 'off' || current.independentInstances === true)
   const available = (capability: Capability, current: ComputerSettings): boolean =>
     capability === 'desktop'
       ? windows && current.desktop
       : capability === 'browser'
         ? windows && current.browser !== 'off'
-        : capability === 'vm'
-          ? current.roleVm === true
-          : enabled(current)
+        : capability === 'instance'
+          ? windows && current.independentInstances === true
+          : capability === 'vm'
+            ? current.roleVm === true
+            : enabled(current)
 
   const { askOrRefuse, tool } = createToolRuntime({
     pluginName: name,
@@ -154,32 +118,30 @@ export function apply(ctx: ComputerHostContext): void {
     settings,
     states,
     observedAgents,
-    snapshots,
-    cursors,
     available
   })
-  const desktopDeps = {
-    ctx,
-    settings,
-    states,
-    driver,
-    snapshots,
-    cursors,
-    instances,
-    foregroundWaits,
-    askOrRefuse,
-    tool
-  }
+  const instanceDeps = { ctx, settings, states, instances, askOrRefuse, tool }
   const browserDeps = { ctx, settings, states, browsers, resourceWaits, askOrRefuse, tool }
-  const foregroundResourceTool = createForegroundResourceTool(desktopDeps)
   const browserResourceTool = createBrowserResourceTool(browserDeps)
   const confirmTool = createConfirmTool(browserDeps)
 
+  let cuaGuard: CuaGuardController | undefined
+  let browserUseClaimed = false
+  let browserUseProviderName: string | undefined
+
   ctx.inject(['tools'], (host) => {
+    const installedGuard = installCuaGuard(host, {
+      ctx,
+      settings,
+      states,
+      observedAgents,
+      askOrRefuse
+    })
+    cuaGuard = installedGuard
     let registered: Array<() => void> = []
     let shape = ''
     const sync = (current: ComputerSettings): void => {
-      const next = `${windows && current.desktop}|${windows && current.browser !== 'off'}|${current.independentInstances === true}|${current.roleVm === true}`
+      const next = `${windows && current.desktop}|${windows && current.browser !== 'off'}|${windows && current.independentInstances === true}|${current.roleVm === true}`
       if (next === shape) {
         return
       }
@@ -188,15 +150,9 @@ export function apply(ctx: ComputerHostContext): void {
       }
       registered = []
       shape = next
-      if (windows && current.desktop) {
-        for (const spec of DESKTOP_TOOLS) {
-          registered.push(host.tools!.register(createDesktopTool(desktopDeps, spec)))
-        }
-        registered.push(host.tools!.register(foregroundResourceTool))
-      }
-      if (windows && current.desktop && current.independentInstances) {
+      if (windows && current.independentInstances === true) {
         for (const spec of INSTANCE_TOOLS) {
-          registered.push(host.tools!.register(createInstanceTool(desktopDeps, spec)))
+          registered.push(host.tools!.register(createInstanceTool(instanceDeps, spec)))
         }
       }
       if (windows && current.browser !== 'off') {
@@ -221,8 +177,97 @@ export function apply(ctx: ComputerHostContext): void {
           dispose()
         }
         registered = []
+        installedGuard.dispose()
+        if (cuaGuard === installedGuard) {
+          cuaGuard = undefined
+        }
       },
       'computer: tools'
+    )
+  })
+
+  ctx.inject(['browserUse'], (host) => {
+    const registry = host.browserUse
+    if (!registry || typeof registry.register !== 'function') {
+      return
+    }
+    let releaseRegistration: (() => Promise<void>) | undefined
+    let pendingRelease: Promise<void> | undefined
+    let disposed = false
+
+    const updateStatus = (): void => {
+      browserUseClaimed = releaseRegistration !== undefined
+      browserUseProviderName = registry.providerName ?? (browserUseClaimed ? 'dsh-px-edge' : undefined)
+    }
+
+    const claim = (): void => {
+      if (disposed || !windows || releaseRegistration || settings.read().browser === 'off') {
+        updateStatus()
+        return
+      }
+      try {
+        releaseRegistration = registry.register(BROWSER_USE_PROVIDER)
+      } catch (error) {
+        ctx.logger?.warn?.('dsh-px-computer: browserUse registration conflict: %s', String(error))
+      }
+      updateStatus()
+    }
+
+    const release = async (): Promise<void> => {
+      if (pendingRelease) {
+        await pendingRelease
+        return
+      }
+      const unregister = releaseRegistration
+      if (!unregister) {
+        updateStatus()
+        return
+      }
+      const job = (async () => {
+        try {
+          await browsers.closeAll()
+        } catch (error) {
+          ctx.logger?.warn?.(
+            'dsh-px-computer: closing browsers before releasing browserUse failed: %s',
+            String(error)
+          )
+        } finally {
+          releaseRegistration = undefined
+          await unregister()
+          updateStatus()
+        }
+      })()
+      pendingRelease = job
+      try {
+        await job
+      } finally {
+        if (pendingRelease === job) {
+          pendingRelease = undefined
+        }
+      }
+    }
+
+    const sync = (current: ComputerSettings): void => {
+      if (!disposed && windows && current.browser !== 'off') {
+        if (pendingRelease) {
+          void pendingRelease.then(() => claim())
+        } else {
+          claim()
+        }
+        return
+      }
+      void release()
+    }
+
+    sync(settings.read())
+    const off = settings.subscribe(sync)
+    host.effect(
+      () => async () => {
+        disposed = true
+        off()
+        await release()
+      },
+      'computer: browserUse registration'
     )
   })
 
@@ -266,14 +311,20 @@ export function apply(ctx: ComputerHostContext): void {
     )
   )
 
-  bindSettingsLifecycle({ settings, states, driver, browsers, instances, enabled })
-  bindSessionLifecycle({ ctx, driver, browsers, instances, states, snapshots, cursors, observedAgents })
+  bindSettingsLifecycle({ ctx, settings, states, browsers, instances, observedAgents, enabled })
+  bindSessionLifecycle({
+    ctx,
+    browsers,
+    instances,
+    states,
+    observedAgents,
+    onSessionClosed: (sessionId) => cuaGuard?.forgetSession(sessionId)
+  })
 
   ctx.effect(
     () => async () => {
       const results = await Promise.allSettled([
         resourceWaits.dispose(),
-        foregroundWaits.dispose(),
         browsers.closeAll(),
         environments.dispose()
       ])
@@ -293,13 +344,18 @@ export function apply(ctx: ComputerHostContext): void {
     settings,
     states,
     observedAgents,
-    snapshots,
-    cursors,
     instances,
-    driver,
     browsers,
     environments,
     roleVm: roleVmManager,
-    available
+    available,
+    cuaGuardStatus: () => ({
+      active: cuaGuard !== undefined,
+      ...(cuaGuard?.counts() ?? { tracked: 0, blocked: 0 })
+    }),
+    browserUseStatus: () => ({
+      claimed: browserUseClaimed,
+      providerName: browserUseProviderName
+    })
   })
 }

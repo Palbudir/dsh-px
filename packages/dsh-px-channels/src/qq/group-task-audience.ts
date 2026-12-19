@@ -136,6 +136,7 @@ export function installGroupTaskAudience(
   ctx.effect(() => installConversationTools(ctx, true, false), 'qq: group conversation tools')
   const excluded = (name: string) =>
     name.startsWith('dsh_im_') ||
+    name.startsWith('im_') ||
     name.startsWith('schedule_') ||
     name.startsWith('mnemon_') ||
     name === 'role_memory' ||

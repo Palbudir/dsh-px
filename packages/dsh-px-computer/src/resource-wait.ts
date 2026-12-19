@@ -1,6 +1,5 @@
 import { ComputerUseRefusal, type SessionStates } from './runtime'
 import type { BrowserSessions } from './browser'
-import type { ForegroundResource } from './foreground-resource'
 
 /** Native Job owns waiting, cancellation and notification; this producer never retries an action. */
 class NativeResourceWaits {
@@ -82,10 +81,5 @@ class NativeResourceWaits {
 export class BrowserResourceWaits extends NativeResourceWaits {
   constructor(browsers: BrowserSessions, states: SessionStates) {
     super(browsers, states, 'browser', 'browser', '浏览器')
-  }
-}
-export class ForegroundResourceWaits extends NativeResourceWaits {
-  constructor(resource: ForegroundResource, states: SessionStates) {
-    super(resource, states, 'desktop', 'desktop-foreground', '前台键鼠')
   }
 }

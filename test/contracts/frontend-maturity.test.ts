@@ -4,10 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createDraftRegistry, createDraftCell } from '../../packages/shared/draft-store'
-import {
-  validNoteDraft,
-  validScheduleDraft
-} from '../../packages/dsh-px-workspace/src/client/draft-validation'
+import { validNoteDraft } from '../../packages/dsh-px-workspace/src/client/draft-validation'
 import { createOperationRegistry, createQuoteRequests } from '../../packages/shared/workspace/contracts'
 import { pageCarrier } from '../../packages/shared/client-capabilities'
 import { activitySnapshot, isIdle, registerActivity } from '../../packages/dsh-px-workbench/src/activity'
@@ -75,7 +72,6 @@ test('malformed nested draft records cannot crash an editor or overwrite the ori
   )
   assert.equal(cell.isUnreadable(), false)
   assert.equal(records.has('a'), false)
-  assert.equal(validScheduleDraft({ kind: 'once', editing: { id: 'a', timing: null } }), false)
 })
 test('drafts used by a pending save are pinned until the original operation settles', () => {
   let pending = true

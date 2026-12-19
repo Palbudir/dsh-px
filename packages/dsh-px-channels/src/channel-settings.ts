@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto'
 import { isAbsolute } from 'node:path'
 import type { ChannelAttentionRouting } from './core/channel-attention'
+import { isOfficialImProvider, OFFICIAL_IM_PROVIDERS, type ChannelProvider } from './core/channel-provider'
 import { parseMailRelations } from '../../shared/role-mail-policy'
 
+export { isOfficialImProvider, OFFICIAL_IM_PROVIDERS, type ChannelProvider }
+
 export interface ChannelAccount {
-  provider: 'feishu'
+  provider: ChannelProvider
   accountId: string
   fingerprint: string
   enabled: boolean
@@ -54,6 +57,7 @@ export function channelRoute(account: ChannelAccount, conversationId: string) {
 }
 export function sameChannelAccount(a: ChannelAccount, b: ChannelAccount): boolean {
   return (
+    a.provider === b.provider &&
     a.accountId === b.accountId &&
     a.fingerprint === b.fingerprint &&
     a.workspace === b.workspace &&
@@ -89,9 +93,9 @@ export function parseChannelConfiguration(
         'routes',
         'routeCounter'
       ]) ||
-      raw.provider !== 'feishu' ||
+      (raw.provider !== undefined && !isOfficialImProvider(raw.provider)) ||
       !identifier(raw.accountId, 128) ||
-      !/^[A-Za-z0-9_-]+$/.test(raw.accountId) ||
+      !/^[A-Za-z0-9_.:-]+$/.test(raw.accountId) ||
       typeof raw.fingerprint !== 'string' ||
       !/^[a-f0-9]{64}$/.test(raw.fingerprint) ||
       typeof raw.enabled !== 'boolean' ||
@@ -108,7 +112,7 @@ export function parseChannelConfiguration(
       raw.publicInstructions.includes('\0')
     )
       throw new ChannelError('渠道账号、角色、工作区或授权成员无效')
-    if (ids.has(raw.accountId)) throw new ChannelError('同一飞书机器人只能配置一个接收方')
+    if (ids.has(raw.accountId)) throw new ChannelError('同一机器人账号只能配置一个接收方')
     if (
       raw.routeCounter !== undefined &&
       (!Number.isSafeInteger(raw.routeCounter) || Number(raw.routeCounter) < 1)
@@ -157,7 +161,9 @@ export function parseChannelConfiguration(
       (attention.allowAgentChanges !== undefined && typeof attention.allowAgentChanges !== 'boolean')
     )
       throw new ChannelError('渠道接收模式与关注设置无效')
-    return structuredClone(raw) as unknown as ChannelAccount
+    const normalized = structuredClone(raw) as unknown as ChannelAccount
+    normalized.provider = raw.provider ?? 'feishu'
+    return normalized
   })
   return { version: 1, accounts }
 }

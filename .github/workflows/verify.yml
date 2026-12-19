@@ -40,11 +40,11 @@ jobs:
           java-version: '25'
       - name: Install locked dependencies
         run: npm ci
-      - name: Install Windows helper cross-compiler
+      - name: Install Linux archive tools
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends mono-mcs libmono-system-web-extensions4.0-cil libmono-system-drawing4.0-cil unzip
+          sudo apt-get install -y --no-install-recommends unzip
       - name: Shared quality gates
         run: node scripts/release-quality.mjs
       - name: Determine whether upstream contracts need verification

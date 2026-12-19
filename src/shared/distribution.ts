@@ -2,21 +2,13 @@ export const FOUNDATION_PLUGINS = ['dsh-px-updater', 'dsh-px-workbench', 'dsh-px
 export const FEATURE_BUNDLES = [
   'dsh-px-files',
   'dsh-px-taskflow',
-  'dsh-px-artifacts',
   'dsh-px-annotations',
-  'dsh-px-schedules',
   'dsh-px-memory',
   'dsh-px-computer',
   'dsh-px-channels'
 ] as const
 /** Legacy receipts did not record the names a user had already been offered. */
-export const LEGACY_FEATURE_BUNDLES = [
-  'dsh-px-files',
-  'dsh-px-taskflow',
-  'dsh-px-artifacts',
-  'dsh-px-annotations',
-  'dsh-px-schedules'
-]
+export const LEGACY_FEATURE_BUNDLES = ['dsh-px-files', 'dsh-px-taskflow', 'dsh-px-annotations']
 export function isFeatureName(value: unknown): value is string {
   return (
     typeof value === 'string' &&

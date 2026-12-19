@@ -334,6 +334,10 @@ export class DevHostRig {
   private installBuiltInServices(): void {
     this.services.set('connection', {
       token: FIXTURE_TOKEN,
+      admit: (request: { headers?: Record<string, string | string[] | undefined> }) =>
+        request?.headers?.authorization === `Bearer ${FIXTURE_TOKEN}`
+          ? { peer: { id: 'fixture', token: FIXTURE_TOKEN } }
+          : { rejection: 401 },
       requestRejection: (request: { headers?: Record<string, string | string[] | undefined> }) =>
         request?.headers?.authorization === `Bearer ${FIXTURE_TOKEN}` ? undefined : 401
     })

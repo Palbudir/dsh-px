@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { createDraftCell, createDraftRegistry } from '../draft-store'
-import { useSnapshot, isOperationPending } from './data'
+import { createDraftCell, createDraftRegistry } from '../../../shared/draft-store'
+import { useSnapshot, isOperationPending } from '../../../shared/workspace/data'
 
 const prefix = 'dsh-px.draft.v1.'
 const cells = createDraftRegistry(48, (key) => !isOperationPending(key.slice(prefix.length)))

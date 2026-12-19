@@ -25,7 +25,15 @@ export function inspectNativeTasks(
     const sessionId = String(agent.id ?? agent.session?.id ?? '')
     let sessionTitle: string | undefined
     try {
-      const value = agent.ctx?.get?.('sessionProjections')?.stateOf?.(agent.session, 'title')?.title
+      const fromService = agent.ctx?.get?.('sessionTitle')?.get?.(agent.session)?.title
+      const fromProjections =
+        fromService ??
+        agent.ctx?.get?.('sessionProjections')?.getProjections?.(agent.session, ['title'])?.values?.title
+      const legacy =
+        fromProjections === undefined
+          ? agent.ctx?.get?.('sessionProjections')?.stateOf?.(agent.session, 'title')
+          : undefined
+      const value = fromProjections ?? (typeof legacy === 'string' ? legacy : legacy?.title)
       if (typeof value === 'string' && value.trim()) sessionTitle = value.slice(0, 80)
     } catch {}
     if (sessionTitle) titles.set(sessionId, sessionTitle)

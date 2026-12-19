@@ -4,7 +4,7 @@
 
 ## 开发环境
 
-使用 Node 24 或更新的兼容版本，通过 `npm ci` 安装锁定依赖。仓库不再包含 Electron 外壳；Desktop 由锁定的官方源码在 GitHub Windows runner 上构建，本机不需要 C++ 工具链。
+使用 Node 24 或更新的兼容版本（已验证 Node 24 / Node 26），通过 `npm ci` 安装锁定依赖。仓库不再包含 Electron 外壳；Desktop 由锁定的官方源码在 GitHub Windows runner 上构建，本机不需要 C++ 工具链。
 
 ```powershell
 npm ci
@@ -13,11 +13,9 @@ npm run build
 
 `npm run build` 按需重建自制插件的 `lib` 产物，清单以 `config/plugins.json` 为准。需要完整 Pack 时运行 `npm run build:pack -- build-test/<新目录> --candidate`，输出目录必须不存在；`--candidate` 只用于隔离验证。本机 Desktop 验证与目录构建步骤见 [PACKAGING.md](docs/PACKAGING.md)。
 
-完整 Pack 包含 Windows 原生电脑驱动与输入执行器。Windows 使用系统附带的 .NET Framework C# 编译器；Linux 构建 Pack 需要 `mono-mcs`、`libmono-system-web-extensions4.0-cil`、`libmono-system-drawing4.0-cil` 和 `unzip`，仅交叉编译 Windows 执行器，不在 Linux 注入输入。双平台 CI 都会构建并核对完整候选 Pack；原生输入与安装器运行验收在 Windows 进行。
+自 0.14 起桌面驱动全面采用官方 `@deepseek-ai/dsh-cua` / `@deepseek-ai/dsh-cua-windows`，仓库不再需要 .NET Framework C# 编译器或 Linux `mono-mcs`。完整 Pack 构建仍需要 Java 25（设置 `JAVA_HOME`）以及 Linux 侧的 `unzip`（用于解压 Gradle 9.6.0 分发包）。可选 Minecraft 输入桥由 `integrations/minecraft-input` 源码构建；构建器校验 Gradle 9.6.0 分发摘要，并将输入桥 JAR 与摘要清单装入电脑操作功能包。JAR 不自动安装到用户游戏中；使用方法见 [后台操作与独立实例](docs/INDEPENDENT-INPUT.md)。双平台 CI 都会构建并核对完整候选 Pack；原生桌面操作与安装器运行验收在 Windows 进行。
 
 隔离实例显式设置独立数据目录，不共享同一个 DSH_HOME。评测使用专用目录与会话，常规测试不写入日常数据。
-
-完整 Pack 构建还需要 Java 25（设置 `JAVA_HOME`）。可选 Minecraft 输入桥由 `integrations/minecraft-input` 源码构建；构建器校验 Gradle 9.6.0 分发摘要，并将输入桥 JAR 与摘要清单装入电脑操作功能包。JAR 不自动安装到用户游戏中；使用方法见 [后台操作与独立实例](docs/INDEPENDENT-INPUT.md)。
 
 ## 实现约定
 
