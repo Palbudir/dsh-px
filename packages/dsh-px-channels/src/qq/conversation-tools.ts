@@ -1,4 +1,5 @@
 import { QqError } from './policy'
+import { getHostService } from '../../../shared/host-contracts'
 import {
   imageContent,
   modelSeesImages,
@@ -150,7 +151,7 @@ export function installConversationTools(
           render: (_: unknown, value: unknown) => [{ type: 'text', text: JSON.stringify(value) }]
         },
         execute: async (args: Record<string, unknown> | undefined, exec: ToolExecLike) => {
-          const service = (ctx.get?.('pxQq') ?? ctx.pxQq) as PxQqConversationService | undefined
+          const service = getHostService<PxQqConversationService>(ctx, 'pxQq')
           if (!service?.conversation) {
             throw new QqError('QQ 接入尚未就绪', 409)
           }

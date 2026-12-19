@@ -11,6 +11,7 @@ import type {
   ToolGuard,
   ToolGuardDenial
 } from '@deepseek-ai/dsh-tools'
+import { getHostService } from '../../shared/host-contracts'
 import { audienceOf, type SessionChannel } from '../../shared/subject-context'
 import {
   AnswerRefusal,
@@ -118,8 +119,7 @@ export function installCuaGuard(host: ComputerInjectedHost, deps: CuaGuardDeps):
     sessionId: string | undefined
   ): string | undefined => {
     if (sessionId) {
-      const memory = (ctx.get?.('pxMemoryChannels') ?? ctx.pxMemoryChannels) as
-        MemoryChannelInspector | undefined
+      const memory = getHostService<MemoryChannelInspector>(ctx, 'pxMemoryChannels')
       const binding = memory?.inspect?.(sessionId)?.binding
       if (binding?.channel) {
         try {

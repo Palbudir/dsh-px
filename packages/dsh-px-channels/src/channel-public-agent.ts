@@ -1,5 +1,6 @@
 import { CONVERSATION_MEMORY_DEFINITIONS } from './conversation-memory-tools'
 import { CHANNEL_CONVERSATION_TOOLS } from '../../shared/channel-source'
+import { presentNativeTools } from '../../shared/host-contracts'
 import { renderRoleExpression } from '../../shared/role-expression'
 import { publicInputBoundary } from './core/public-input'
 import { providerDisplayName } from './core/official-im'
@@ -31,7 +32,7 @@ export function installPublicChannelAgent(ctx: any): void {
     return { memory, ...current, role: memory.currentRole(agent) }
   }
   ctx.effect(function* () {
-    yield ctx.tools.presentAs('native')
+    yield presentNativeTools(ctx.tools, CHANNEL_CONVERSATION_TOOLS)
     yield ctx.tools.guard((exec: any) => {
       try {
         const { binding } = audience(exec.agent)
@@ -72,7 +73,9 @@ export function installPublicChannelAgent(ctx: any): void {
         return {
           ...result,
           contexts: [],
-          tools: result.tools.filter((tool: any) => CHANNEL_CONVERSATION_TOOLS.includes(tool.name))
+          ...(Array.isArray(result.tools)
+            ? { tools: result.tools.filter((tool: any) => CHANNEL_CONVERSATION_TOOLS.includes(tool.name)) }
+            : {})
         }
       },
       { prepend: true }

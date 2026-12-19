@@ -3,6 +3,7 @@
  */
 import type { BrowserUseProviderName } from '@deepseek-ai/dsh-browser-use/types'
 import type { ToolGuard } from '@deepseek-ai/dsh-tools'
+import { getHostService } from '../../shared/host-contracts'
 import type { HostAuthentication } from '../../shared/request-trust'
 import { accessPolicy } from './authorization'
 import type { BrowserSessions } from './browser'
@@ -135,7 +136,7 @@ export function createToolRuntime(deps: ToolRuntimeDeps): {
 } {
   const { pluginName, ctx, settings, states, observedAgents, available } = deps
   const projections = new WeakMap<object, ContentBlock[]>()
-  const approval = (): unknown => ctx.get?.('approval') ?? ctx.approval
+  const approval = (): unknown => getHostService(ctx, 'approval')
 
   const sessionOf = (run: ToolRun): { agent: Agent; id: string } => {
     if (!run.agent) {

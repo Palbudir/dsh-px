@@ -28,7 +28,12 @@ interface ChannelsConfig {
 
 export async function apply(ctx: ChannelsHost, config: ChannelsConfig = {}): Promise<void> {
   if (config.channelSettings === true) {
-    const owner = ctx.root ?? ctx
+    const owner =
+      typeof ctx.emit === 'function'
+        ? ctx
+        : Object.prototype.hasOwnProperty.call(ctx, 'root')
+          ? (ctx.root ?? ctx)
+          : ctx
     const notify = () => {
       owner.emit?.('px/channels-settings')
     }

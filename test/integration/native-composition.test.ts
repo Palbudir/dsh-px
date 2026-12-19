@@ -562,3 +562,41 @@ test('upgrade to 0.14 retires PX-owned schedules, artifacts and @xmanrui/dsh-im 
   assert.ok(nextPatch.includes('custom-row'))
   assert.equal(await provisionNativeComposition(f), 'unchanged')
 })
+
+test('provisionNativeComposition writes pnpm-workspace.yaml build policy, preserves user choice, and recovers legacy 4-key rollback', async (t) => {
+  const f = fixture(t)
+  assert.equal(await provisionNativeComposition(f), 'installed')
+  const workspacePath = join(f.profile, 'pnpm-workspace.yaml')
+  assert.ok(existsSync(workspacePath))
+  const firstPolicy = readFileSync(workspacePath, 'utf8')
+  assert.match(firstPolicy, /allowBuilds:/)
+  assert.match(firstPolicy, /@larksuite\/cli['"]?:\s*false/)
+  assert.equal(await provisionNativeComposition(f), 'unchanged')
+
+  // User explicitly approves @larksuite/cli and adds another workspace key: provision preserves both.
+  const customWorkspace = 'packages:\n  - .\nallowBuilds:\n  "@larksuite/cli": true\n  esbuild: true\n'
+  writeFileSync(workspacePath, customWorkspace)
+  assert.equal(await provisionNativeComposition(f), 'unchanged')
+  assert.equal(readFileSync(workspacePath, 'utf8'), customWorkspace)
+
+  // Simulate an interrupted legacy 0.12 rollback containing only the original 4 tracked files (no pnpm-workspace.yaml).
+  const own = join(f.profile, '.dsh-px')
+  const statePath = join(own, 'composition-state.json')
+  const backupPath = join(own, 'composition-rollback.json')
+  const priorState = JSON.parse(readFileSync(statePath, 'utf8'))
+  writeFileSync(
+    backupPath,
+    JSON.stringify({
+      previousState: priorState,
+      files: {
+        'package.json': readFileSync(join(f.profile, 'package.json')).toString('base64'),
+        'pnpm-lock.yaml': null,
+        'cordis.patch.yml': readFileSync(join(f.profile, 'cordis.patch.yml')).toString('base64'),
+        'cordis.yml': null
+      }
+    })
+  )
+  writeFileSync(statePath, JSON.stringify({ ...priorState, phase: 'pending' }))
+  assert.equal(await provisionNativeComposition(f), 'unchanged')
+  assert.equal(readFileSync(workspacePath, 'utf8'), customWorkspace)
+})

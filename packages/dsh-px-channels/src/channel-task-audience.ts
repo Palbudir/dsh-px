@@ -1,3 +1,4 @@
+import { listRegisteredTools, restrictAgentTools } from '../../shared/host-contracts'
 import { publicInputBoundary } from './core/public-input'
 import { publicTaskCanAsk } from '../../shared/work-continuity-policy'
 import { renderRoleExpression } from '../../shared/role-expression'
@@ -79,6 +80,15 @@ export function installChannelTaskAudience(ctx: any, agent: any): void {
       )
     }
   })
+  ctx.effect?.(() => {
+    const denied = listRegisteredTools(ctx.tools)
+      .map((tool) => tool.name)
+      .filter(
+        (name) =>
+          excluded(name) || (name === 'ask_user_question' && !publicTaskCanAsk(agent, get(ctx, 'agents')))
+      )
+    return restrictAgentTools(ctx, denied)
+  }, 'channels: task tool visibility')
   ctx.on(
     'system-prompt/assemble',
     async (_: any, context: any, next: any) => {
@@ -88,11 +98,15 @@ export function installChannelTaskAudience(ctx: any, agent: any): void {
       return {
         ...assembly,
         contexts: assembly.contexts.filter(publicTaskContext),
-        tools: assembly.tools.filter(
-          (tool: any) =>
-            !excluded(tool.name) &&
-            (tool.name !== 'ask_user_question' || publicTaskCanAsk(context.agent, get(ctx, 'agents')))
-        )
+        ...(Array.isArray(assembly.tools)
+          ? {
+              tools: assembly.tools.filter(
+                (tool: any) =>
+                  !excluded(tool.name) &&
+                  (tool.name !== 'ask_user_question' || publicTaskCanAsk(context.agent, get(ctx, 'agents')))
+              )
+            }
+          : {})
       }
     },
     { prepend: true }

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { getHostService } from '../../../shared/host-contracts'
 import { renderRoleExpression, type RoleExpression } from '../../../shared/role-expression'
 import type { ChannelNotice, AttentionDecision } from './channel-attention-observer'
 
@@ -46,7 +47,7 @@ interface JobsServiceLike {
   read: (jobId: string, owner: string) => unknown
 }
 
-const getService = (ctx: HostRecord, name: string): unknown => ctx.get?.(name) ?? ctx[name]
+const getService = (ctx: HostRecord, name: string): unknown => getHostService(ctx, name)
 const terminal = (status: string) => ['completed', 'failed', 'killed'].includes(status)
 
 const schema = {

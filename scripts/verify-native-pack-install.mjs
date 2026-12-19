@@ -60,6 +60,7 @@ try {
         env: {
           ELECTRON_RUN_AS_NODE: '1',
           DSH_DESKTOP_NODE_EXECUTABLE: process.execPath,
+          NPM_CONFIG_USERCONFIG: join(profile, '.empty-npmrc'),
           PATH: bin + delimiter + (process.env.PATH || '')
         }
       }
@@ -91,6 +92,9 @@ try {
     )
     archives.set(item.name, destination)
   }
+  // Isolate pnpm 11 build-script enforcement from runner-global npmrc and keep @larksuite/cli offline-safe.
+  writeFileSync(join(profile, '.empty-npmrc'), '')
+  writeFileSync(join(profile, 'pnpm-workspace.yaml'), "allowBuilds:\n  '@larksuite/cli': false\n")
   // All sources live outside node_modules: pnpm may replace the installed dependency tree.
   await install([
     'add',

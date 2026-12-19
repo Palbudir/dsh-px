@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { canPresentNativeTools, getHostService, presentNativeTools } from '../../../shared/host-contracts'
 import { MemoryError } from '../role/store'
 import { experienceOutput } from './experience-output'
 import { redactExperienceText } from './experience-context'
@@ -44,6 +45,8 @@ interface AnalysisToolsService {
   restrict?: (options: { allow: string[] }) => void
   guard?: (handler: (exec: { name?: string }) => string | undefined) => void
   presentAs?: (mode: string) => void
+  setRoot?: (registry: unknown) => () => void
+  registrations?: { get?: (name: string, agent: unknown) => unknown }
   get?: (name: string, agent: unknown) => unknown
 }
 
@@ -91,9 +94,8 @@ export async function runAnalysisTask(
 ): Promise<{ childId: string; value: unknown }> {
   const analysisHost = host as AnalysisHostLike
   const parentAgent = parent as AnalysisParentLike | undefined
-  const subagents = (analysisHost.get?.('subagents') ?? analysisHost.subagents) as
-    AnalysisSubagentsService | undefined
-  const agents = (analysisHost.get?.('agents') ?? analysisHost.agents) as AnalysisAgentsService | undefined
+  const subagents = getHostService<AnalysisSubagentsService>(analysisHost, 'subagents')
+  const agents = getHostService<AnalysisAgentsService>(analysisHost, 'agents')
   if (!subagents?.startActivation || !agents?.isOwnedBy || typeof analysisHost.on !== 'function') {
     throw new MemoryError('原生后台智能体服务暂不可用', 503)
   }
@@ -127,7 +129,7 @@ export async function runAnalysisTask(
     void activation?.dispose().catch(() => {})
   }
   try {
-    const llm = (analysisHost.get?.('llm') ?? analysisHost.llm) as AnalysisLlmService | undefined
+    const llm = getHostService<AnalysisLlmService>(analysisHost, 'llm')
     const info = options.fast
       ? await llm?.resolveModelInfo?.(parentAgent.options?.provider, parentAgent.options?.model, combined)
       : undefined
@@ -153,21 +155,20 @@ export async function runAnalysisTask(
           if (!agents.isOwnedBy!(agent.id, parentAgent)) {
             throw new MemoryError('经验任务的原生归属校验失败', 409)
           }
-          const tools = (agent.ctx.get?.('tools') ?? agent.ctx.tools) as AnalysisToolsService | undefined
-          const systemPrompt = (agent.ctx.get?.('systemPrompt') ?? agent.ctx.systemPrompt) as
-            AnalysisSystemPromptService | undefined
+          const tools = getHostService<AnalysisToolsService>(agent.ctx, 'tools')
+          const systemPrompt = getHostService<AnalysisSystemPromptService>(agent.ctx, 'systemPrompt')
           if (
             !tools?.restrict ||
             !tools.guard ||
-            !tools.presentAs ||
-            !tools.get?.(RESULT_TOOL, agent) ||
+            !canPresentNativeTools(tools) ||
+            !(tools.registrations?.get?.(RESULT_TOOL, agent) ?? tools.get?.(RESULT_TOOL, agent)) ||
             !systemPrompt?.section
           ) {
             throw new MemoryError('宿主不能隔离经验任务的工具范围', 503)
           }
           // Native restrictions cover inherited global tools; structured_output is child-scoped.
           tools.restrict({ allow: [] })
-          tools.presentAs('native')
+          presentNativeTools(tools, [RESULT_TOOL])
           tools.guard((exec) =>
             exec.name === RESULT_TOOL ? undefined : '经验整理只允许提交结构化结果，不执行操作'
           )

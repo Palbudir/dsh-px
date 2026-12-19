@@ -362,7 +362,7 @@ main = replaceOnce(
 main = replaceOnce(
   main,
   'const updateSchedule = new DesktopUpdateSchedule(',
-  `const pxUpdateWindow = createPackUpdateWindow({app, BrowserWindow, ipcMain, net}, {assets: fileURLToPath(new URL('.', import.meta.url)), deployment: currentPackDeployment, desktop: updates, restart: (version, commit) => updates.restartPack(version, commit), revealConfirmation: () => { const owner = currentDialogWindow(); if (owner && !owner.isDestroyed()) { if (owner.isMinimized()) owner.restore(); owner.show(); owner.focus(); } }, checkInstall: app.isPackaged ? checkPxInstall : undefined, installFailure: pxInstallFailure});
+  `const pxUpdateWindow = createPackUpdateWindow({app, BrowserWindow, ipcMain, net: __pxElectronNet}, {assets: fileURLToPath(new URL('.', import.meta.url)), deployment: currentPackDeployment, desktop: updates, restart: (version, commit) => updates.restartPack(version, commit), revealConfirmation: () => { const owner = currentDialogWindow(); if (owner && !owner.isDestroyed()) { if (owner.isMinimized()) owner.restore(); owner.show(); owner.focus(); } }, checkInstall: app.isPackaged ? checkPxInstall : undefined, installFailure: pxInstallFailure});
 \tconst updateSchedule = new DesktopUpdateSchedule(`
 )
 main = replaceOnce(main, 'await openUpdatePrompt();', 'pxUpdateWindow.open();')
@@ -439,7 +439,8 @@ if (
   throw Error('Upstream withLock no longer holds the profile lock across an awaited operation')
 writeFileSync(
   join(lib, 'px-main.mjs'),
-  'import { configurePxUpdates, preparePxDefaults, preparePxPack, openDesktopInBrowser, createUpdateJournal, createPackUpdateWindow, currentPackDeployment, confirmPackStartup, checkPxInstall, pxInstallFailure, describeNativeTasks } from "./px-updates.mjs";\n' +
+  'import { net as __pxElectronNet } from "electron";\n' +
+    'import { configurePxUpdates, preparePxDefaults, preparePxPack, openDesktopInBrowser, createUpdateJournal, createPackUpdateWindow, currentPackDeployment, confirmPackStartup, checkPxInstall, pxInstallFailure, describeNativeTasks } from "./px-updates.mjs";\n' +
     main
 )
 // The patched entry is text surgery on the pinned bundle; parse it now (including every injected

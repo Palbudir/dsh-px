@@ -6,9 +6,10 @@ import {
   type ContextTier
 } from './context-policy-model'
 import { contextState } from './context-state'
+import { getHostService } from '../../shared/host-contracts'
 import { skipRepeatedCheckpoint } from './compaction-progress'
 
-const get = (ctx: any, key: string): any => ctx.get?.(key) ?? ctx[key]
+const get = (ctx: any, key: string): any => getHostService(ctx, key)
 export interface ModelRoute {
   provider: string
   model: string

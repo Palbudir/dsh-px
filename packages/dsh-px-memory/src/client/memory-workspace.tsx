@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
+import { getHostService } from '../../../shared/host-contracts'
 import { selectedSession } from '../../../shared/native-navigation'
 import {
   memoryNavigation,
@@ -64,8 +65,7 @@ export function registerMemoryWorkspace(
     }
   }
   const openSettings = () => {
-    const navigation = (host.get?.('pluginNavigation') ?? host.pluginNavigation) as
-      PluginNavigationService | undefined
+    const navigation = getHostService<PluginNavigationService>(host, 'pluginNavigation')
     if (!navigation?.openBundle) {
       throw Error('原生插件配置入口尚未加载，请从左侧“插件”打开 Mnemon。')
     }
