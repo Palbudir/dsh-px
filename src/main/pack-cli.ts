@@ -25,5 +25,5 @@ export async function runPackCli(
   const { runDesktopCli } = await import(
     pathToFileURL(join(runtime, 'node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')).href
   )
-  await runDesktopCli(runtime, resolve(__dirname, '../..'))
+  await runDesktopCli(resolve(__dirname, '../..'))
 }

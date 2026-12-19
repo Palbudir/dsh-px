@@ -1,4 +1,5 @@
 /** A responsive observation over native work. Never consumes job output, wakes peers or cancels work. */
+import { getHostService } from '../../shared/host-contracts'
 export { EXECUTION_POLICY } from '../../shared/work-continuity-policy'
 
 export interface WaitAgent {
@@ -19,7 +20,7 @@ export interface WorkWake {
   note: string
 }
 const active = (job: any) => job.status === 'running' || job.status === 'stopping'
-const service = (host: WaitHost, name: 'jobs' | 'agentTeams') => host.get?.(name) ?? host[name]
+const service = (host: WaitHost, name: 'jobs' | 'agentTeams') => getHostService<any>(host, name)
 
 export async function waitForNativeWork(
   host: WaitHost,

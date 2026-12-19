@@ -1,4 +1,5 @@
 import * as z from 'zod/mini'
+import { getHostService } from '../../shared/host-contracts'
 import type { ContextTier } from './context-policy-model'
 
 const route = { provider: z.string(), model: z.string(), reasoningEffort: z.optional(z.string()) }
@@ -22,7 +23,7 @@ export function contextState(ctx: any) {
   let opened: Promise<any> | undefined
   const domain = (): Promise<any> => {
     if (!opened) {
-      const facility = ctx.get?.('storageDomain') ?? ctx.storageDomain
+      const facility = getHostService<any>(ctx, 'storageDomain')
       if (!facility) throw Error('原生上下文档位存储尚未就绪')
       opened = facility.open({
         name: 'px_context_policy',

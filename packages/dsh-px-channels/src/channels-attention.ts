@@ -1,4 +1,5 @@
 import { CHANNEL_CONVERSATION_TOOLS } from '../../shared/channel-source'
+import { restrictAgentTools } from '../../shared/host-contracts'
 import { audienceOf } from '../../shared/subject-context'
 import { ChannelError, OFFICIAL_IM_PROVIDERS } from './channel-settings'
 import { providerDisplayName } from './core/official-im'
@@ -102,15 +103,7 @@ interface ToolsPromptHost {
       text: (input: { agent: ChannelsAgentLike }) => string
     }): () => void
   }
-  on(
-    event: string,
-    handler: (
-      payload: unknown,
-      context: { agent: ChannelsAgentLike },
-      next: () => Promise<{ tools: Array<{ name: string }>; [key: string]: unknown }>
-    ) => Promise<unknown>,
-    options?: { prepend?: boolean }
-  ): () => void
+  on(event: string, handler: (...args: unknown[]) => unknown, options?: { prepend?: boolean }): () => void
 }
 
 export function registerChannelAudiencePolicy(hostInput: unknown): void {
@@ -206,20 +199,56 @@ export function registerChannelAttentionTools(
       }),
     'channels: private attention tools'
   )
-  host.effect(
-    () =>
-      host.on(
-        'system-prompt/assemble',
-        async (_payload, context, next) => {
-          const assembled = await next()
-          return privateRole(context.agent)
-            ? assembled
-            : { ...assembled, tools: assembled.tools.filter((tool) => tool.name !== 'channel_attention') }
-        },
-        { prepend: true }
-      ),
-    'channels: attention visibility'
-  )
+  host.effect(() => {
+    const masks = new Map<object, () => void>()
+    const offCreated = host.on('agent/created', (...args: unknown[]) => {
+      const payload = args[0] as { agent?: ChannelsAgentLike & { ctx?: unknown } } | undefined
+      const agent = payload?.agent
+      if (!agent?.ctx || privateRole(agent)) {
+        return
+      }
+      const dispose = restrictAgentTools(agent.ctx, ['channel_attention'])
+      if (dispose) {
+        masks.set(agent, dispose)
+      }
+    })
+    const offDisposed = host.on('agent/disposed', (...args: unknown[]) => {
+      const payload = args[0] as { agent?: object } | undefined
+      const agent = payload?.agent
+      const dispose = agent ? masks.get(agent) : undefined
+      if (dispose && agent) {
+        masks.delete(agent)
+        dispose()
+      }
+    })
+    const offAssemble = host.on(
+      'system-prompt/assemble',
+      async (...args: unknown[]) => {
+        const context = args[1] as { agent?: ChannelsAgentLike } | undefined
+        const next = args[2] as () => Promise<{ tools?: Array<{ name: string }>; [key: string]: unknown }>
+        const assembled = await next()
+        return privateRole(context?.agent) || !Array.isArray(assembled.tools)
+          ? assembled
+          : { ...assembled, tools: assembled.tools.filter((tool) => tool.name !== 'channel_attention') }
+      },
+      { prepend: true }
+    )
+    return () => {
+      for (const dispose of masks.values()) {
+        dispose()
+      }
+      masks.clear()
+      if (typeof offCreated === 'function') {
+        offCreated()
+      }
+      if (typeof offDisposed === 'function') {
+        offDisposed()
+      }
+      if (typeof offAssemble === 'function') {
+        offAssemble()
+      }
+    }
+  }, 'channels: attention visibility')
   host.effect(
     () =>
       host.systemPrompt.context({

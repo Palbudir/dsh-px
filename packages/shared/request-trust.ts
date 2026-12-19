@@ -19,23 +19,33 @@ export interface HostAuthentication {
   }): 401 | 403 | undefined
 }
 
+const CORDIS_ORIGINAL = Symbol.for('cordis.original')
+
 /** Keep authentication with the host instead of treating loopback access as a login. */
 export function rejectUnauthenticatedRequest(
   req: Request,
   res: Response,
   connection: HostAuthentication | undefined
 ): boolean {
+  // Cordis 4.2 wraps Services in a caller-scoped traceable Proxy; invoking admit() through that proxy
+  // makes HostConnectionService read `this.authentication` against the caller's inject list and throw
+  // `cannot get property "connection.authentication" without inject`. Unwrap to the raw service target.
+  const target =
+    connection && typeof connection === 'object'
+      ? (((connection as Record<symbol, HostAuthentication | undefined>)[CORDIS_ORIGINAL] as
+          HostAuthentication | undefined) ?? connection)
+      : connection
   let rejection: 401 | 403 | 503 | undefined
-  if (connection && typeof connection.admit === 'function') {
-    const admitted = connection.admit({
+  if (target && typeof target.admit === 'function') {
+    const admitted = target.admit({
       headers: req.headers ?? {},
       method: req.method,
       url: req.url
     })
     rejection = admitted && 'rejection' in admitted ? admitted.rejection : undefined
-  } else if (connection && typeof connection.requestRejection === 'function') {
-    rejection = connection.requestRejection({ headers: req.headers ?? {} })
-  } else if (connection) {
+  } else if (target && typeof target.requestRejection === 'function') {
+    rejection = target.requestRejection({ headers: req.headers ?? {} })
+  } else if (target) {
     rejection = 503
   }
   if (!connection || rejection !== undefined) {

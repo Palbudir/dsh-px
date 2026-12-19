@@ -2,6 +2,7 @@ import type { BrowserUseProviderName } from '@deepseek-ai/dsh-browser-use/types'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { restrictAgentTools } from '../../shared/host-contracts'
 import {
   BrowserSessions,
   BROWSER_TOOLS,
@@ -272,13 +273,33 @@ export function apply(ctx: ComputerHostContext): void {
   })
 
   ctx.effect(() => {
+    const vmMasks = new Map<object, () => void>()
+    const offCreated = ctx.on('agent/created', (...args: unknown[]) => {
+      const payload = args[0] as { agent?: { ctx?: unknown; session?: { id?: string } } } | undefined
+      const agent = payload?.agent
+      if (!agent?.ctx || resolvePrivateRoleSessionId(ctx, agent.session?.id)) {
+        return
+      }
+      const dispose = restrictAgentTools(agent.ctx, ['role_vm'])
+      if (dispose) {
+        vmMasks.set(agent, dispose)
+      }
+    })
+    const offDisposed = ctx.on('agent/disposed', (...args: unknown[]) => {
+      const agent = (args[0] as { agent?: object } | undefined)?.agent
+      const dispose = agent ? vmMasks.get(agent) : undefined
+      if (dispose && agent) {
+        vmMasks.delete(agent)
+        dispose()
+      }
+    })
     const off = ctx.on(
       'system-prompt/assemble',
       async (...args: unknown[]) => {
         const context = args[1] as { agent?: { session?: { id?: string } } } | undefined
         const next = args[2] as () => Promise<{ tools?: Array<{ name: string }> }>
         const assembled = await next()
-        if (!assembled?.tools?.some((t) => t.name === 'role_vm')) {
+        if (!Array.isArray(assembled?.tools) || !assembled.tools.some((t) => t.name === 'role_vm')) {
           return assembled
         }
         const sessionId = context?.agent?.session?.id
@@ -289,6 +310,16 @@ export function apply(ctx: ComputerHostContext): void {
       { prepend: true }
     )
     return () => {
+      for (const dispose of vmMasks.values()) {
+        dispose()
+      }
+      vmMasks.clear()
+      if (typeof offCreated === 'function') {
+        offCreated()
+      }
+      if (typeof offDisposed === 'function') {
+        offDisposed()
+      }
       if (typeof off === 'function') {
         off()
       }

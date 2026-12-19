@@ -1,3 +1,4 @@
+import { getHostService } from '../../shared/host-contracts'
 import type { Agent } from './runtime'
 
 export type AccessPolicy = 'full' | 'ask' | 'never' | 'unknown'
@@ -5,7 +6,7 @@ export type AccessPolicy = 'full' | 'ask' | 'never' | 'unknown'
 /** Read the effective native policy, not model text or a cached grant from an earlier preset. */
 export function accessPolicy(ctx: any, agent?: Agent): AccessPolicy {
   if (!agent) return 'unknown'
-  const get = (name: string) => ctx.get?.(name) ?? ctx[name]
+  const get = (name: string) => getHostService<any>(ctx, name)
   try {
     const approval = get('approval')?.effectivePolicy?.(agent.session)
     if (approval === 'ask') return 'ask'

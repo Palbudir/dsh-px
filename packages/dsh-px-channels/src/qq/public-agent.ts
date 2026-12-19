@@ -1,4 +1,5 @@
 import { QqError } from './policy'
+import { getHostService, presentNativeTools } from '../../../shared/host-contracts'
 import {
   renderRoleExpression,
   type RoleExpression,
@@ -72,7 +73,7 @@ interface PublicAgentContext {
 }
 
 const allowed = ['qq_public_knowledge', 'qq_task', ...QQ_CONVERSATION_TOOLS]
-const get = (ctx: PublicAgentContext, key: string): unknown => ctx.get?.(key) ?? ctx[key]
+const get = (ctx: PublicAgentContext, key: string): unknown => getHostService(ctx, key)
 
 /** Mounted by the native preset for every entry path, including GUI resume with QQ disconnected. */
 export function installPublicQqAgent(ctxInput: unknown): void {
@@ -103,7 +104,7 @@ export function installPublicQqAgent(ctxInput: unknown): void {
     }
   }
   ctx.effect(function* () {
-    yield ctx.tools.presentAs('native')
+    yield presentNativeTools(ctx.tools, allowed)
     // A preset is an ancestor scope: an empty inherited-tool filter would also hide
     // this preset's public tools from its Agents. The monotonic guard below is the
     // execution whitelist; the assembly filter is the matching visible surface.
@@ -162,7 +163,9 @@ export function installPublicQqAgent(ctxInput: unknown): void {
         return {
           ...result,
           contexts: [],
-          tools: result.tools.filter((tool) => allowed.includes(tool.name))
+          ...(Array.isArray(result.tools)
+            ? { tools: result.tools.filter((tool) => allowed.includes(tool.name)) }
+            : {})
         }
       },
       { prepend: true }

@@ -1,5 +1,5 @@
 /**
- * Structural host contracts for pinned DSH 0.2.2-rc.5 plugins.
+ * Structural host contracts for pinned DSH 0.3.0-rc.4 plugins.
  * Pure TypeScript (no React imports) so both host plugins and Node tests share one contract surface.
  */
 
@@ -242,4 +242,116 @@ export function isHostSessionNotFoundError(error: unknown): boolean {
     err.name === 'SessionPersistenceNotFoundError' ||
     err.code === 'ENOENT'
   )
+}
+
+interface NativeToolSourceLike {
+  get: (name: string, scope?: unknown) => unknown
+  getAll: (scope?: unknown) => Array<{ name: string; description?: string }>
+}
+
+interface ToolsRootCapableLike {
+  setRoot?: (registry: {
+    register: () => () => void
+    include: (source: NativeToolSourceLike) => () => void
+    get: (name: string, scope?: unknown) => unknown
+    getAll: (scope?: unknown) => Array<{ name: string; description?: string }>
+  }) => () => void
+  presentAs?: (mode: string) => (() => void) | void
+  registrations?: {
+    get?: (name: string, scope?: unknown) => unknown
+    getAll?: (scope?: unknown) => Iterable<{ name: string; description?: string }>
+  }
+  schemas?: (scope?: unknown) => Iterable<{ name: string; description?: string }>
+  getAll?: (scope?: unknown) => Iterable<{ name: string; description?: string }>
+  restrict?: (filter: { allow?: string[]; deny?: string[] }) => () => void
+}
+
+export function canPresentNativeTools(tools: unknown): boolean {
+  if (!tools || typeof tools !== 'object') {
+    return false
+  }
+  const candidate = tools as ToolsRootCapableLike
+  return typeof candidate.setRoot === 'function' || typeof candidate.presentAs === 'function'
+}
+
+/**
+ * Select native (non-PTC) tool presentation for a scoped context (preset or child agent).
+ * Uses `tools.setRoot` on DSH 0.3+, falling back to `tools.presentAs('native')` on legacy test mocks.
+ */
+export function presentNativeTools(tools: unknown, allow?: readonly string[]): (() => void) | undefined {
+  if (!tools || typeof tools !== 'object') {
+    return undefined
+  }
+  const candidate = tools as ToolsRootCapableLike
+  if (typeof candidate.setRoot === 'function') {
+    const allowed = allow ? new Set(allow) : undefined
+    let source: NativeToolSourceLike | undefined
+    return candidate.setRoot({
+      register: () => () => {},
+      include(included) {
+        source = included
+        return () => {
+          if (source === included) {
+            source = undefined
+          }
+        }
+      },
+      get(name, scope) {
+        if (allowed && !allowed.has(name)) {
+          return undefined
+        }
+        return source?.get(name, scope)
+      },
+      getAll(scope) {
+        const list = source?.getAll(scope) ?? []
+        return allowed ? list.filter((tool) => allowed.has(tool.name)) : list
+      }
+    })
+  }
+  const disposer = candidate.presentAs?.('native')
+  return typeof disposer === 'function' ? disposer : undefined
+}
+
+/** Enumerate registered tools across DSH 0.3 (`tools.registrations.getAll`) and legacy mocks (`tools.schemas`). */
+export function listRegisteredTools(
+  tools: unknown,
+  scope?: unknown
+): Array<{ name: string; description?: string }> {
+  if (!tools || typeof tools !== 'object') {
+    return []
+  }
+  const candidate = tools as ToolsRootCapableLike
+  try {
+    if (typeof candidate.registrations?.getAll === 'function') {
+      return [...candidate.registrations.getAll(scope)]
+    }
+    if (typeof candidate.schemas === 'function') {
+      return [...candidate.schemas(scope)]
+    }
+    if (typeof candidate.getAll === 'function') {
+      return [...candidate.getAll(scope)]
+    }
+  } catch {
+    return []
+  }
+  return []
+}
+
+/** Apply a scoped inherited-tool deny list on an agent/preset context, skipping reserved `run_code`. */
+export function restrictAgentTools(agentCtx: unknown, deny: readonly string[]): (() => void) | undefined {
+  const clean = [
+    ...new Set(deny.filter((name) => typeof name === 'string' && name.length > 0 && name !== 'run_code'))
+  ].sort()
+  if (clean.length === 0) {
+    return undefined
+  }
+  const tools = getHostService<ToolsRootCapableLike>(agentCtx, 'tools')
+  if (typeof tools?.restrict !== 'function') {
+    return undefined
+  }
+  try {
+    return tools.restrict({ deny: clean })
+  } catch {
+    return undefined
+  }
 }

@@ -1,3 +1,4 @@
+import { getHostService, listRegisteredTools } from '../../../shared/host-contracts'
 import { service } from '../history/history'
 
 interface RestrictableTools {
@@ -51,7 +52,7 @@ export function installKnowledgeToolRouting(host: KnowledgeToolRoutingHost): () 
         }
       }
       const toolsService = service(serviceHost, 'tools') as ToolSchemasService | undefined
-      const names = (toolsService?.schemas?.() ?? [])
+      const names = listRegisteredTools(toolsService)
         .map((t) => t.name)
         .filter(
           (n): n is string =>
@@ -62,7 +63,7 @@ export function installKnowledgeToolRouting(host: KnowledgeToolRoutingHost): () 
         .sort()
       const key = names.join(',')
       for (const agent of agents) {
-        const tools = (agent.ctx?.get?.('tools') ?? agent.ctx?.tools) as RestrictableTools | undefined
+        const tools = getHostService<RestrictableTools>(agent.ctx, 'tools')
         if (!tools?.restrict) {
           continue
         }

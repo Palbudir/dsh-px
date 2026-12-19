@@ -179,3 +179,29 @@ export function migrateChannelsUpgradePatch(text: string, opts: ChannelsPatchMig
   }
   return changed ? String(doc) : text
 }
+
+/**
+ * pnpm 11 enforces strict dependency build approvals (`strict-dep-builds: true`).
+ * `@deepseek-ai/dsh-feishu` depends on `@larksuite/cli`, whose postinstall script downloads a binary
+ * from GitHub and already auto-downloads on demand when executed; setting `allowBuilds: { '@larksuite/cli': false }`
+ * keeps Desktop provisioning offline-safe without overriding an explicit user `true`/`false` preference.
+ */
+export function migrateWorkspaceBuildPolicy(text: string): string {
+  const doc = parseDocument(text)
+  if (doc.errors.length > 0) {
+    throw Error('Profile workspace configuration cannot be migrated')
+  }
+  const existing = doc.getIn(['allowBuilds', '@larksuite/cli'])
+  if (typeof existing === 'boolean') {
+    return text
+  }
+  if (!isMap(doc.contents)) {
+    return "allowBuilds:\n  '@larksuite/cli': false\n"
+  }
+  if (!isMap(doc.get('allowBuilds', true))) {
+    doc.set('allowBuilds', doc.createNode({ '@larksuite/cli': false }))
+  } else {
+    doc.setIn(['allowBuilds', '@larksuite/cli'], false)
+  }
+  return String(doc)
+}

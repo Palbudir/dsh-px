@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ModelSelection } from '@deepseek-ai/dsh-agent'
+import { presentNativeTools } from '../../shared/host-contracts'
 import type { RoleExpression, RoleInteraction } from '../../shared/role-expression'
 import { renderRoleExpression } from '../../shared/role-expression'
 import type { SessionChannel } from '../../shared/subject-context'
@@ -59,7 +60,8 @@ type AgentContext = Parameters<typeof import('@deepseek-ai/dsh-agent').installMo
 type AgentSetupCtx = AgentContext & {
   effect(fn: () => unknown, label: string): void
   tools: {
-    presentAs(mode: string): void
+    presentAs?(mode: string): void
+    setRoot?(registry: unknown): () => void
     guard(fn: (exec: RoleMailToolExec) => string | undefined): void
     register(spec: Record<string, unknown>): void
   }
@@ -156,7 +158,7 @@ export async function runRoleMailDelivery(
             label: 'role-mail: input boundary'
           })
           ctx.effect(() => installModelSelection(ctx), 'role-mail: model')
-          ctx.tools.presentAs('native')
+          presentNativeTools(ctx.tools, ROLE_MAIL_TOOLS)
           ctx.tools.guard((exec) => {
             try {
               check()
@@ -195,15 +197,13 @@ export async function runRoleMailDelivery(
               if (context.agent) {
                 boundary(context.agent.ctx, context.agent)
               }
-              const tools = Array.isArray((assembly as { tools?: Array<{ name: string }> }).tools)
-                ? (assembly as { tools: Array<{ name: string }> }).tools.filter((tool) =>
-                    ROLE_MAIL_TOOLS.includes(tool.name)
-                  )
-                : []
+              const assemblyTools = (assembly as unknown as { tools?: Array<{ name: string }> }).tools
               return {
                 ...assembly,
                 contexts: [],
-                tools
+                ...(Array.isArray(assemblyTools)
+                  ? { tools: assemblyTools.filter((tool) => ROLE_MAIL_TOOLS.includes(tool.name)) }
+                  : {})
               }
             },
             { prepend: true }

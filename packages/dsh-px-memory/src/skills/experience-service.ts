@@ -7,7 +7,7 @@ import type { HistoryEvent } from '../history/history'
 import { awaitSkillDiscovery } from './native-resources'
 import { skillDraftContent } from './experience-format'
 import { inspectMemorySession } from '../role/session-context'
-import { inspectHostSession } from '../../../shared/host-contracts'
+import { getHostService, inspectHostSession } from '../../../shared/host-contracts'
 import {
   BACKTEST_JUDGE_PROMPT_PREFIX,
   BACKTEST_SIMULATION_PROMPT_PREFIX,
@@ -179,7 +179,7 @@ export class ExperienceService {
     const host = this.host as ExperienceHost
     return {
       on: host.on.bind(host),
-      get: (name: string) => parent.ctx.get?.(name) ?? host.get?.(name) ?? host[name]
+      get: (name: string) => getHostService(parent.ctx, name) ?? getHostService(host, name)
     }
   }
   private async sourceModel(caller: ExperienceCaller, id = caller.sessionId) {

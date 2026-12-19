@@ -15,7 +15,11 @@ import {
 } from '../shared/distribution'
 import { assertRegularOrAbsent, renameWithRetry, writeAtomic } from './native-atomic'
 import { projectKnowledgeDefaults, scopedKnowledgeDefaults } from './community-defaults'
-import { migrateChannelsUpgradePatch, migratePatch } from './native-composition-patch'
+import {
+  migrateChannelsUpgradePatch,
+  migratePatch,
+  migrateWorkspaceBuildPolicy
+} from './native-composition-patch'
 
 type Files = Record<string, string | null>
 interface State {
@@ -35,7 +39,8 @@ export interface CompositionOptions {
   onFailure?: (error: unknown) => void
   knowledgeDirectory?: string
 }
-const TRACKED = ['package.json', 'pnpm-lock.yaml', 'cordis.patch.yml', 'cordis.yml']
+const TRACKED = ['package.json', 'pnpm-lock.yaml', 'cordis.patch.yml', 'cordis.yml', 'pnpm-workspace.yaml']
+const OPTIONAL_IN_LEGACY_BACKUP = new Set(['pnpm-workspace.yaml'])
 const RETIRED_FEATURES: ReadonlyArray<{ name: string; replacedBy?: string }> = [
   { name: 'dsh-px-qq', replacedBy: 'dsh-px-channels' },
   { name: 'dsh-px-schedules' },
@@ -59,19 +64,27 @@ function restore(profile: string, files: Files): void {
   if (
     !files ||
     typeof files !== 'object' ||
-    TRACKED.some(
-      (name) =>
-        !Object.hasOwn(files, name) ||
-        (files[name] !== null &&
+    TRACKED.some((name) =>
+      !Object.hasOwn(files, name)
+        ? !OPTIONAL_IN_LEGACY_BACKUP.has(name)
+        : files[name] !== null &&
           (typeof files[name] !== 'string' ||
-            Buffer.from(files[name]!, 'base64').toString('base64') !== files[name]))
+            Buffer.from(files[name]!, 'base64').toString('base64') !== files[name])
     )
   )
     throw Error('Invalid composition backup; original files preserved')
   for (const name of TRACKED) {
-    if (!Object.hasOwn(files, name)) throw Error('Incomplete composition backup')
-    if (files[name] === null) rmSync(join(profile, name), { force: true })
-    else writeAtomic(join(profile, name), Buffer.from(files[name]!, 'base64'))
+    if (!Object.hasOwn(files, name)) {
+      if (OPTIONAL_IN_LEGACY_BACKUP.has(name)) {
+        continue
+      }
+      throw Error('Incomplete composition backup')
+    }
+    if (files[name] === null) {
+      rmSync(join(profile, name), { force: true })
+    } else {
+      writeAtomic(join(profile, name), Buffer.from(files[name]!, 'base64'))
+    }
   }
 }
 function validState(value: any): value is State {
@@ -340,6 +353,9 @@ export async function provisionNativeComposition(
       communityDefaults[entry.name] = entry.defaults
     }
   }
+  const workspacePath = join(options.profile, 'pnpm-workspace.yaml')
+  const workspaceText = existsSync(workspacePath) ? readFileSync(workspacePath, 'utf8') : ''
+  const nextWorkspace = migrateWorkspaceBuildPolicy(workspaceText)
   const identityMatches = (name: string): boolean => {
     try {
       const pkg = readJson(join(options.profile, 'node_modules', name, 'package.json'))
@@ -354,6 +370,7 @@ export async function provisionNativeComposition(
     state.version === options.version &&
     JSON.stringify(next) === JSON.stringify(manifest) &&
     migrated === patch &&
+    nextWorkspace === workspaceText &&
     JSON.stringify(state.communityDefaults ?? {}) === JSON.stringify(communityDefaults) &&
     identities
   )
@@ -371,7 +388,12 @@ export async function provisionNativeComposition(
   writeAtomic(statePath, JSON.stringify(pending))
   try {
     writeAtomic(join(options.profile, 'package.json'), JSON.stringify(next, null, 2) + '\n')
-    if (migrated !== patch) writeAtomic(patchPath, migrated)
+    if (migrated !== patch) {
+      writeAtomic(patchPath, migrated)
+    }
+    if (nextWorkspace !== workspaceText) {
+      writeAtomic(workspacePath, nextWorkspace)
+    }
     await options.install(['install'])
     for (const name of Object.keys(specs))
       if (!identityMatches(name))

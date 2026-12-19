@@ -1,3 +1,4 @@
+import { getHostService } from '../../shared/host-contracts'
 import { isValidDropzoneBox, type PxRoleVmService } from '../../shared/role-vm-contract'
 import { audienceOf, type SessionChannel } from '../../shared/subject-context'
 import type { DesktopEnvironmentProvider, EnvironmentCapabilities } from './environment-provider'
@@ -90,7 +91,7 @@ export function resolvePrivateRoleSessionId(
   if (!sessionId || INTERNAL_SESSION_RE.test(sessionId)) {
     return undefined
   }
-  const memory = (ctx.get?.('pxMemoryChannels') ?? ctx.pxMemoryChannels) as MemoryChannelInspector | undefined
+  const memory = getHostService<MemoryChannelInspector>(ctx, 'pxMemoryChannels')
   const inspected = memory?.inspect?.(sessionId)
   const binding = inspected?.binding
   if (!binding || binding.pending || binding.purpose) {

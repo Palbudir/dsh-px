@@ -21,8 +21,8 @@
 
 ## 2. PX Desktop 覆盖层 vs 独立 `dsh web`
 
-- **PX Desktop**：构建脚本 [prepare-native-desktop.mjs](../../scripts/prepare-native-desktop.mjs) 从干净的锁定官方构建产出生成独立私有的覆盖副本（不修改上游源码树），注入应用身份（`com.palbudir.dshpx.desktop` / `dsh-px://`）、离线 Ed25519 签名更新器（`src/main/signed-update-provider.ts`）、Pack 独立更新窗口（`src/main/pack-update-window.ts`）、首次/升级组合包装配与迁移（`src/main/native-composition.ts`、`src/main/native-composition-patch.ts`）以及品牌化安装脚本（`scripts/brand-native-installer.mjs`）。
-- **独立 `dsh web`**：直接加载同一份 `dsh-px-pack-<version>.tgz` 与配套社区包；Web 形态不接管宿主停机、重启或应用更新，也不替换官方宿主原生 JS 文件（需完整覆盖层能力时使用 PX Desktop）。
+- **PX Desktop**：构建脚本 [prepare-native-desktop.mjs](../../scripts/prepare-native-desktop.mjs) 从干净的锁定官方构建产出生成独立私有的覆盖副本（不修改上游源码树），注入应用身份（`com.palbudir.dshpx.desktop` / `dsh-px://`）、离线 Ed25519 签名更新器（`src/main/signed-update-provider.ts`）、Pack 独立更新窗口（`src/main/pack-update-window.ts`）、首次/升级组合包装配与迁移（`src/main/native-composition.ts`、`src/main/native-composition-patch.ts`，含 `pnpm-workspace.yaml` 的 `allowBuilds: { '@larksuite/cli': false }` 离线安装策略）以及品牌化安装脚本（`scripts/brand-native-installer.mjs`）。
+- **独立 `dsh web`**：直接加载同一份 `dsh-px-pack-<version>.tgz` 与配套社区包（在 `pnpm 11` 默认严格构建脚本策略下，安装 `@deepseek-ai/dsh-feishu` 需在目标 profile 的 `pnpm-workspace.yaml` 中声明 `allowBuilds: { '@larksuite/cli': false }`；同时安装 `dsh-mnemon` 与 `dsh-px-pack` 时需在 profile 的 `cordis.patch.yml` 或 Mnemon 设置中启用 `mnemon-strategy-general` 与 `memoryView.strategyTypeId: general`，与 Desktop 首次装配的 `scopedKnowledgeDefaults` 保持一致）；Web 形态不接管宿主停机、重启或应用更新，也不替换官方宿主原生 JS 文件（需完整覆盖层能力时使用 PX Desktop）。
 
 ## 3. 上游与社区补丁完整台账
 

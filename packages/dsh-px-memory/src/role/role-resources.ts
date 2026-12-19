@@ -6,27 +6,22 @@ import {
 } from './role-resources-schema'
 import { MemoryError, validId, type MemoryStore } from './store'
 import type { TurnIdentity, AgentIdentity } from './identity'
-import { getHostService } from '../../../shared/host-contracts'
+import { getHostService, listRegisteredTools, restrictAgentTools } from '../../../shared/host-contracts'
 
 interface SystemPromptAssembly {
-  tools: Array<{ name: string }>
+  tools?: Array<{ name: string }>
   [key: string]: unknown
 }
 
 interface ResourceToolsHost {
   tools: {
     guard: (handler: (exec: { agent?: AgentIdentity; name: string }) => string | undefined) => unknown
+    registrations?: { getAll?: (scope?: unknown) => Iterable<ToolSchemaLike> }
+    schemas?: (agent?: unknown) => Iterable<ToolSchemaLike>
+    getAll?: (scope?: unknown) => Iterable<ToolSchemaLike>
   }
   effect: (factory: () => Generator<unknown, void, unknown>, label?: string) => unknown
-  on: (
-    event: string,
-    listener: (
-      eventPayload: unknown,
-      context: { agent?: AgentIdentity },
-      next: () => Promise<SystemPromptAssembly>
-    ) => Promise<SystemPromptAssembly>,
-    options?: { prepend?: boolean }
-  ) => unknown
+  on: (event: string, listener: (...args: unknown[]) => unknown, options?: { prepend?: boolean }) => unknown
 }
 
 interface ResourceInstallContext {
@@ -167,22 +162,104 @@ export class RoleResourceAccess {
 /** Monotonic native guard covers scoped tools, direct dispatch and PTC subcalls. */
 export function installRoleResourceAccess(ctx: unknown, access: RoleResourceAccess): () => void {
   const pluginCtx = ctx as ResourceInstallContext
+  let syncMasks = (): void => {}
   const provided = pluginCtx.provide('pxRoleResources', {
     version: 1,
     allowsChannel: (roleId: string, provider: string, accountId: string) =>
       access.channel(roleId, provider, accountId),
     inspect: (roleId: string) => access.snapshot(roleId),
-    save: (roleId: string, revision: unknown, input: unknown) => access.save(roleId, revision, input)
+    save: (roleId: string, revision: unknown, input: unknown) => {
+      access.save(roleId, revision, input)
+      syncMasks()
+    }
   })
   const injection = pluginCtx.inject(['tools'], (host) =>
     host.effect(function* () {
+      const masks = new Map<object, { key: string; dispose: () => void }>()
+      let syncing = false
+      const syncAgent = (agent: AgentIdentity & { ctx?: unknown }) => {
+        if (!agent?.ctx) {
+          return
+        }
+        const candidates = listRegisteredTools(host.tools, agent)
+        const allowed = new Set(access.filter(agent, candidates).map((tool) => tool.name))
+        const denied = candidates
+          .map((tool) => tool.name)
+          .filter((name) => !allowed.has(name) && name !== 'run_code')
+          .sort()
+        const key = denied.join(',')
+        const old = masks.get(agent)
+        if (old?.key === key) {
+          return
+        }
+        if (old) {
+          masks.delete(agent)
+          old.dispose()
+        }
+        if (denied.length > 0) {
+          const dispose = restrictAgentTools(agent.ctx, denied)
+          if (dispose) {
+            masks.set(agent, { key, dispose })
+          }
+        }
+      }
+      const syncAll = () => {
+        if (syncing) {
+          return
+        }
+        syncing = true
+        try {
+          const agents = getHostService<AgentListService>(pluginCtx, 'agents')
+          const live = [...(agents?.list?.() ?? [])] as Array<AgentIdentity & { ctx?: unknown }>
+          const liveSet = new Set<object>(live)
+          for (const [agent, mask] of masks) {
+            if (!liveSet.has(agent)) {
+              masks.delete(agent)
+              mask.dispose()
+            }
+          }
+          for (const agent of live) {
+            syncAgent(agent)
+          }
+        } finally {
+          syncing = false
+        }
+      }
+      syncMasks = syncAll
+      yield () => {
+        syncMasks = () => {}
+        for (const mask of masks.values()) {
+          mask.dispose()
+        }
+        masks.clear()
+      }
       yield host.tools.guard((exec) => (exec.agent ? access.tool(exec.agent, exec.name) : undefined))
-      // Filtering is guidance only; the guard is the authoritative execution boundary.
+      yield host.on('agent/created', (...args: unknown[]) => {
+        const payload = args[0] as { agent?: AgentIdentity & { ctx?: unknown } } | undefined
+        if (payload?.agent) {
+          syncAgent(payload.agent)
+        }
+      })
+      yield host.on('agent/disposed', (...args: unknown[]) => {
+        const payload = args[0] as { agent?: object } | undefined
+        const old = payload?.agent ? masks.get(payload.agent) : undefined
+        if (old && payload?.agent) {
+          masks.delete(payload.agent)
+          old.dispose()
+        }
+      })
+      yield host.on('tools/change', () => {
+        syncAll()
+      })
+      syncAll()
+      // Legacy 0.2 assembly filtering when tests pass `assembly.tools`; DSH 0.3 uses `tools.restrict` above.
       yield host.on(
         'system-prompt/assemble',
-        async (_event, context, next) => {
+        async (...args: unknown[]) => {
+          const context = args[1] as { agent?: AgentIdentity } | undefined
+          const next = args[2] as () => Promise<SystemPromptAssembly>
           const assembly = await next()
-          if (!context.agent) {
+          if (!context?.agent || !Array.isArray(assembly.tools)) {
             return assembly
           }
           return {
@@ -205,12 +282,12 @@ export function installRoleResourceAccess(ctx: unknown, access: RoleResourceAcce
 export function resourceToolCatalog(ctx: unknown): Array<{ name: string; description: string }> {
   const tools = getHostService<ToolCatalogService>(ctx, 'tools')
   const agents = getHostService<AgentListService>(ctx, 'agents')
-  if (!tools?.schemas) {
+  if (!tools) {
     return []
   }
   const seen = new Map<string, string>()
   for (const agent of [undefined, ...(agents?.list?.() ?? [])]) {
-    for (const schema of tools.schemas(agent)) {
+    for (const schema of listRegisteredTools(tools, agent)) {
       seen.set(schema.name, (schema.description ?? '').slice(0, 240))
     }
   }

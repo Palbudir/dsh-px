@@ -3,6 +3,7 @@
  */
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { getHostService } from '../../shared/host-contracts'
 import { rejectUnauthenticatedRequest } from '../../shared/request-trust'
 import { accessPolicy } from './authorization'
 import type { BrowserSessions } from './browser'
@@ -86,8 +87,7 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
     browserUseStatus
   } = d
   const resolveSessionRoleId = (sessionId: string): string | undefined => {
-    const memory = (ctx.get?.('pxMemoryChannels') ??
-      ctx.pxMemoryChannels) as ComputerHostContext['pxMemoryChannels']
+    const memory = getHostService<ComputerHostContext['pxMemoryChannels']>(ctx, 'pxMemoryChannels')
     try {
       return memory?.inspect?.(sessionId)?.role?.id
     } catch {
@@ -234,9 +234,8 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
   function view(sessionId: string) {
     const granted = states.grantedApps(sessionId)
     const holder = browsers.holder()
-    const titles = (ctx.get?.('sessionTitle') ?? ctx.sessionTitle) as ComputerHostContext['sessionTitle']
-    const memory = (ctx.get?.('pxMemoryChannels') ??
-      ctx.pxMemoryChannels) as ComputerHostContext['pxMemoryChannels']
+    const titles = getHostService<ComputerHostContext['sessionTitle']>(ctx, 'sessionTitle')
+    const memory = getHostService<ComputerHostContext['pxMemoryChannels']>(ctx, 'pxMemoryChannels')
     const observed = states.observedApps(sessionId)
     const roleId = resolveSessionRoleId(sessionId)
     const vmHost = roleVm.cachedHostStatus()
