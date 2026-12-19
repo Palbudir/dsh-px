@@ -204,7 +204,9 @@ jobs:
           pnpm --dir packages/computer-use/cua-windows run build:native:x64
           if ($LASTEXITCODE -ne 0) { throw 'cua-windows build:native:x64 failed' }
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue 'packages/computer-use/app-cast/native/bin'
-          node --input-type=module -e "import { spawnSync } from 'node:child_process'; import { nativeBuildEnvironment } from './apps/desktop/scripts/native-package-builds.mjs'; const r = spawnSync(process.execPath, ['native/build.mjs', '--arch', 'x64'], { cwd: 'packages/computer-use/app-cast', env: nativeBuildEnvironment('x64', process.env), stdio: 'inherit' }); if (r.error) throw r.error; process.exit(r.status ?? 1);"
+          # Windows SDK C++/WinRT headers include <experimental/coroutine> under /std:c++17,
+          # which VS 18 (MSVC 14.52+) on windows-2025 gates behind STL1011 unless silenced via CL.
+          node --input-type=module -e "import { spawnSync } from 'node:child_process'; import { nativeBuildEnvironment } from './apps/desktop/scripts/native-package-builds.mjs'; const env = nativeBuildEnvironment('x64', process.env); const r = spawnSync(process.execPath, ['native/build.mjs', '--arch', 'x64'], { cwd: 'packages/computer-use/app-cast', env: { ...env, CL: ((env.CL ? env.CL + ' ' : '') + '/D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS') }, stdio: 'inherit' }); if (r.error) throw r.error; process.exit(r.status ?? 1);"
           if ($LASTEXITCODE -ne 0) { throw 'app-cast build:native failed' }
       - name: Pack first-party closures
         working-directory: upstream
