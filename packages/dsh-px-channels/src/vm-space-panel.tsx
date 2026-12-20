@@ -4,12 +4,14 @@ import { cardStyle, controlStyle } from '../../shared/ui'
 import type {
   RoleVmDropzoneListing,
   RoleVmHostStatus,
+  RoleVmPresetInfo,
   RoleVmSummary,
   VmSpaceEvent
 } from '../../shared/role-vm-contract'
 
 interface VmSpaceView {
   host: RoleVmHostStatus
+  presets?: RoleVmPresetInfo[]
   roles: Array<{
     roleId: string
     roleName: string
@@ -20,12 +22,21 @@ interface VmSpaceView {
   pendingInboxCount: number
 }
 
+interface DropzonePreview {
+  roleId: string
+  box: 'inbox' | 'outbox'
+  name: string
+  content: string
+  bytes: number
+}
+
 export function VmSpacePanel(): unknown {
   const [view, setView] = useState<VmSpaceView | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [noteText, setNoteText] = useState<Record<string, string>>({})
+  const [preview, setPreview] = useState<DropzonePreview | null>(null)
 
   async function refresh(): Promise<void> {
     try {
@@ -67,6 +78,26 @@ export function VmSpacePanel(): unknown {
     }
   }
 
+  async function inspectDropzone(roleId: string, box: 'inbox' | 'outbox', fileName: string): Promise<void> {
+    setBusy(true)
+    setError('')
+    try {
+      const res = await requestJson<{ file: { name: string; content: string; bytes: number } }>(
+        '/dsh-px-vm-space',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'read-dropzone', roleId, box, fileName })
+        }
+      )
+      setPreview({ roleId, box, ...res.file })
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (unavailable) {
     return (
       <div style={cardStyle}>
@@ -77,6 +108,8 @@ export function VmSpacePanel(): unknown {
       </div>
     )
   }
+
+  const alpine = view?.presets?.[0]
 
   return (
     <div>
@@ -92,6 +125,12 @@ export function VmSpacePanel(): unknown {
                 : '加载中…'}
               {view ? ` · 收件箱事件：${view.pendingInboxCount}` : ''}
             </div>
+            {alpine ? (
+              <div style={{ fontSize: 12, opacity: 0.78, marginTop: 2 }}>
+                一键预置镜像：{alpine.label} ·{' '}
+                {alpine.cached ? '已缓存（SHA-256 已校验）' : '首次初始化将自动下载并校验 SHA-256'}
+              </div>
+            ) : null}
           </div>
           <button type="button" disabled={busy} onClick={() => void refresh()} style={controlStyle}>
             刷新
@@ -131,28 +170,115 @@ export function VmSpacePanel(): unknown {
             >
               投递便签
             </button>
-            {row.vm.state === 'taken-over' ? (
+            {row.vm.state === 'unprovisioned' ? (
               <button
                 type="button"
-                disabled={busy}
-                onClick={() => void act({ type: 'return-control', roleId: row.roleId })}
+                disabled={busy || !view.host.wslInstalled}
+                onClick={() =>
+                  void act({
+                    type: 'bootstrap-provision',
+                    roleId: row.roleId,
+                    presetId: alpine?.id ?? 'alpine-3.21-x86_64'
+                  })
+                }
                 style={controlStyle}
               >
-                交还给角色继续
+                {alpine?.cached ? '一键初始化 Alpine 环境' : '一键下载并初始化 Alpine'}
               </button>
-            ) : row.vm.state !== 'unprovisioned' ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void act({ type: 'takeover', roleId: row.roleId })}
-                style={controlStyle}
-              >
-                接管空间
-              </button>
-            ) : null}
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={busy || !view.host.wslInstalled}
+                  onClick={() => void act({ type: 'open-takeover-terminal', roleId: row.roleId })}
+                  style={controlStyle}
+                >
+                  打开接管终端
+                </button>
+                {row.vm.state === 'taken-over' ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void act({ type: 'return-control', roleId: row.roleId })}
+                    style={controlStyle}
+                  >
+                    交还给角色继续
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void act({ type: 'takeover', roleId: row.roleId })}
+                    style={controlStyle}
+                  >
+                    接管空间
+                  </button>
+                )}
+              </>
+            )}
           </div>
+          {row.dropzone.inbox.length > 0 || row.dropzone.outbox.length > 0 ? (
+            <div style={{ marginTop: 8, fontSize: 12, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {row.dropzone.inbox.slice(0, 8).map((f) => (
+                <button
+                  key={`in:${f.name}`}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void inspectDropzone(row.roleId, 'inbox', f.name)}
+                  style={controlStyle}
+                >
+                  收件箱: {f.name}
+                </button>
+              ))}
+              {row.dropzone.outbox.slice(0, 8).map((f) => (
+                <button
+                  key={`out:${f.name}`}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void inspectDropzone(row.roleId, 'outbox', f.name)}
+                  style={controlStyle}
+                >
+                  发件箱: {f.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       ))}
+
+      {preview ? (
+        <div style={{ ...cardStyle, marginBottom: 10 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 6
+            }}
+          >
+            <div style={{ fontWeight: 600 }}>
+              交换区文件预览：{preview.box}/{preview.name}（{preview.bytes} 字节）
+            </div>
+            <button type="button" onClick={() => setPreview(null)} style={controlStyle}>
+              关闭预览
+            </button>
+          </div>
+          <pre
+            style={{
+              margin: 0,
+              padding: 8,
+              maxHeight: 220,
+              overflow: 'auto',
+              whiteSpace: 'pre-wrap',
+              fontSize: 12,
+              background: 'rgba(128,128,128,0.08)',
+              borderRadius: 6
+            }}
+          >
+            {preview.content.slice(0, 8000)}
+          </pre>
+        </div>
+      ) : null}
 
       {view?.events.length ? (
         <div style={cardStyle}>

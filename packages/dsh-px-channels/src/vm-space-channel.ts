@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { AudiencePolicies } from '../../shared/audience-policy'
 import { rejectUnauthenticatedRequest, type HostAuthentication } from '../../shared/request-trust'
-import type { PxRoleVmService, VmSpaceEvent } from '../../shared/role-vm-contract'
+import {
+  isValidDropzoneBox,
+  type PxRoleVmService,
+  type RoleVmPresetId,
+  type VmSpaceEvent
+} from '../../shared/role-vm-contract'
 import { ChannelInbox } from './core/channel-inbox'
 import { readJsonBody } from './http'
 import { ChannelError } from './channel-settings'
@@ -143,6 +148,28 @@ export function registerVmSpaceChannel(ctx: {
                         ? body.fileName.trim()
                         : `note-${Date.now()}.txt`
                     host.pxRoleVm.dropFile(roleId, 'inbox', fileName, body.text)
+                  } else if (body.type === 'bootstrap-provision') {
+                    if (!host.pxRoleVm.bootstrapProvision) {
+                      throw new ChannelError('当前版本不支持一键初始化虚拟空间', 501)
+                    }
+                    const presetId =
+                      typeof body.presetId === 'string' ? (body.presetId as RoleVmPresetId) : undefined
+                    await host.pxRoleVm.bootstrapProvision(roleId, presetId)
+                  } else if (body.type === 'open-takeover-terminal') {
+                    if (!host.pxRoleVm.openTakeoverTerminal) {
+                      throw new ChannelError('当前版本不支持打开接管终端', 501)
+                    }
+                    const reason =
+                      typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim() : undefined
+                    await host.pxRoleVm.openTakeoverTerminal(roleId, reason)
+                  } else if (body.type === 'read-dropzone') {
+                    const box = body.box
+                    const fileName = typeof body.fileName === 'string' ? body.fileName.trim() : ''
+                    if (!isValidDropzoneBox(box) || !fileName) {
+                      throw new ChannelError('请指定合法的交换区目录和文件名')
+                    }
+                    const file = host.pxRoleVm.readDropzone(roleId, box, fileName)
+                    return send(res, 200, { file })
                   } else {
                     throw new ChannelError('未知的虚拟空间渠道操作')
                   }
@@ -157,6 +184,7 @@ export function registerVmSpaceChannel(ctx: {
                 }))
                 send(res, 200, {
                   host: await host.pxRoleVm.hostStatus(),
+                  presets: host.pxRoleVm.listPresets?.() ?? [],
                   roles: vms,
                   events: [...recent].reverse(),
                   pendingInboxCount: inbox.counts().inputs.received

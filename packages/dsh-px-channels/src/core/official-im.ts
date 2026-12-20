@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
+import type { Fragment } from '@deepseek-ai/cordis-plugin-im-core'
 import type {
+  ImApi,
   ImChatKey,
   ImHistory,
   ImMessage,
@@ -26,7 +28,8 @@ export const IM_STATUS_ONLINE = 1 as const
 
 export interface OfficialImService {
   readonly history?: Pick<ImHistory, 'before' | 'after' | 'get' | 'latest'>
-  send(chat: ImChatKey, content: string, options?: ImSendOptions): Promise<ImSendResult>
+  readonly format?: ImApi['format']
+  send(chat: ImChatKey, content: Fragment, options?: ImSendOptions): Promise<ImSendResult>
 }
 
 export interface OfficialImConnectorService {
@@ -204,11 +207,22 @@ export async function sendOfficialImReply(params: {
   expectedFingerprint: string
   reply: Record<string, string>
   text: string
+  content?: Fragment
   operationId?: string
   signal: AbortSignal
 }): Promise<{ sent: true; messageId: string }> {
-  const { im, imConnector, provider, accountId, expectedFingerprint, reply, text, operationId, signal } =
-    params
+  const {
+    im,
+    imConnector,
+    provider,
+    accountId,
+    expectedFingerprint,
+    reply,
+    text,
+    content,
+    operationId,
+    signal
+  } = params
   signal.throwIfAborted()
   const bot = findConnectorBot(imConnector, accountId)
   if (!bot) {
@@ -253,15 +267,24 @@ export async function sendOfficialImReply(params: {
         : undefined
   const storedQuote = rawQuoteKey ? im.history?.get(rawQuoteKey) : undefined
   const quote = storedQuote?.chat.key === chatKey ? rawQuoteKey : undefined
+  let passiveReferrer: unknown
+  if (!quote && typeof reply.referrerJson === 'string' && reply.referrerJson) {
+    try {
+      passiveReferrer = JSON.parse(reply.referrerJson)
+    } catch {
+      passiveReferrer = undefined
+    }
+  }
   const options: ImSendOptions = {
     ...(quote ? { quote } : {}),
+    ...(passiveReferrer !== undefined ? { referrer: passiveReferrer } : {}),
     ...(typeof reply.threadId === 'string' && reply.threadId ? { thread: reply.threadId } : {}),
     ...(operationId ? { operationId } : {}),
     signal
   }
   let result: ImSendResult
   try {
-    result = await im.send(chatKey, text, options)
+    result = await im.send(chatKey, content ?? text, options)
   } catch (error: unknown) {
     const imCode = (error as { code?: unknown } | undefined)?.code
     if (imCode === 'unavailable') {

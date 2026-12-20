@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import type { ImBot } from '@deepseek-ai/dsh-im-connector'
-import { officialImEvidence, type FeishuAccountBinding } from './feishu-evidence'
+import { officialImEvidence, type FeishuAccountBinding } from './official-im-evidence'
 import type { ChannelInbox, ChannelInboxEvent, ChannelRecipient } from './channel-inbox'
 import {
   connectorPlatformToProvider,

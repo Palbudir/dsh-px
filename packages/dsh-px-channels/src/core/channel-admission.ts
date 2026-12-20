@@ -34,6 +34,8 @@ export interface NativeChannelAdmission {
   validate: (message: PendingChannelMessage, claim: IngressClaim) => boolean
   /** An explicit continuation can steer an existing task instead of waiting for a new turn. */
   steer?: boolean
+  /** Optional async multimodal content resolver (executed before the synchronous claim/insert critical section). */
+  resolveContent?: (row: PendingChannelMessage, signal: AbortSignal) => Promise<UserMessage['content']>
 }
 
 function sourceFor(row: PendingChannelMessage, claim: IngressClaim): ChannelMessageSource {
@@ -65,6 +67,10 @@ export async function admitChannelMessage(
 ): Promise<boolean> {
   const { createUserMessage } = await import('@deepseek-ai/dsh-llm')
   signal.throwIfAborted()
+  const content: UserMessage['content'] = native.resolveContent
+    ? await native.resolveContent(row, signal)
+    : [{ type: 'text', text: row.event.text }]
+  signal.throwIfAborted()
   if (
     native.agent.session.id !== claim.sessionId ||
     (row.recipient.executionSessionId !== undefined &&
@@ -74,7 +80,7 @@ export async function admitChannelMessage(
     throw Error('渠道消息的原生会话、角色或受众已改变，未投递')
   const message = createUserMessage({
     source: { ...sourceFor(row, claim), ...(wake ? {} : { delivery: 'context' as const }) },
-    content: [{ type: 'text', text: row.event.text }]
+    content
   })
   claim = {
     ...claim,

@@ -206,6 +206,25 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
         await roleVm.provision(roleId, String(body.rootfsArchivePath ?? ''))
         return
       }
+      case 'vm-bootstrap': {
+        const roleId = resolveSessionRoleId(sessionId)
+        if (!roleId) {
+          throw new SettingsError('当前会话尚未绑定角色，无法一键初始化专属虚拟空间')
+        }
+        const presetId =
+          typeof body.presetId === 'string' ? (body.presetId as 'alpine-3.21-x86_64') : undefined
+        await roleVm.bootstrapProvision(roleId, presetId)
+        return
+      }
+      case 'vm-open-terminal': {
+        const roleId = resolveSessionRoleId(sessionId)
+        if (!roleId) {
+          throw new SettingsError('当前会话尚未绑定角色')
+        }
+        const reason = typeof body.reason === 'string' ? body.reason : undefined
+        await roleVm.openTakeoverTerminal(roleId, reason)
+        return
+      }
       case 'vm-start':
       case 'vm-stop':
       case 'vm-takeover':
@@ -246,6 +265,7 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
       settings: current,
       environments: environments.list(),
       vmHost,
+      vmPresets: roleVm.listPresets(),
       roleVm: roleId ? roleVm.inspect(roleId) : undefined,
       session: {
         policy: accessPolicy(ctx, observedAgents.get(sessionId)),

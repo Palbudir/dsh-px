@@ -11,7 +11,8 @@ import { nativeModelSelection } from './core/native-model-selection'
 import { stopNativeTaskActors } from './core/native-task-stop'
 import { installChannelTaskAudience } from './channel-task-audience'
 import { ChannelError, type ChannelAccount, type ChannelProvider } from './channel-settings'
-import { providerDisplayName } from './core/official-im'
+import { providerDisplayName, type OfficialImService } from './core/official-im'
+import { resolveOfficialImFormattedBlocks } from './core/official-im-media'
 
 type AgentContext = Parameters<typeof import('@deepseek-ai/dsh-agent').installModelSelection>[0] & {
   effect(fn: () => unknown, label: string): void
@@ -145,6 +146,13 @@ export async function prepareTaskInput(
     agent,
     steer: !!deps.rootSource(id) && deps.rootSource(id)!.id !== row.id,
     sessions: taskServiceOf(deps.host)<Pick<SessionStore, 'flush'>>('sessions'),
+    resolveContent: (item, sig) =>
+      resolveOfficialImFormattedBlocks(
+        taskServiceOf(deps.host)<OfficialImService | undefined>('im'),
+        item.event.reply,
+        item.event.text,
+        sig
+      ),
     validate: () =>
       !deps.isReceptionPaused() &&
       deps.authorized(row) &&

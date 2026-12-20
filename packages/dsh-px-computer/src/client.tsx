@@ -172,6 +172,7 @@ function ComputerPanel({ sessionId, visible }: { sessionId: string; visible: boo
             enabled={view.settings.roleVm === true}
             revision={view.settings.revision}
             vmHost={view.vmHost}
+            vmPresets={view.vmPresets}
             roleVm={view.roleVm}
             busy={busy}
             onAct={act}

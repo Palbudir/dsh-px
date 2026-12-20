@@ -134,5 +134,35 @@ export function installChannelTaskAudience(ctx: any, agent: any): void {
         )
       }
     })
+  ctx.tools.register({
+    name: 'channel_send_file',
+    description:
+      '将当前任务工作区内的图片或文件（≤ 20 MB，非符号链接）发送到当前渠道任务对应的原始聊天。仅已授权的官方飞书/官方 QQ 渠道任务主会话可用。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['path'],
+      properties: {
+        path: { type: 'string', minLength: 1, maxLength: 500, description: '相对当前任务工作区的文件路径' },
+        caption: { type: 'string', maxLength: 1000, description: '可选附带说明文字' }
+      }
+    },
+    output: {
+      schema: { type: 'string' },
+      render: (_: unknown, value: string) => [{ type: 'text', text: value }]
+    },
+    execute: async (
+      args: { path: string; caption?: string },
+      exec: { agent: unknown; signal: AbortSignal }
+    ) => {
+      audience(exec.agent)
+      exec.signal.throwIfAborted()
+      const pxChannels = get(ctx, 'pxChannels')
+      if (typeof pxChannels?.sendTaskFile !== 'function') {
+        throw Error('当前渠道不支持发送工作区文件')
+      }
+      return JSON.stringify(await pxChannels.sendTaskFile(exec.agent, args, exec.signal))
+    }
+  })
   installed.add(agent)
 }

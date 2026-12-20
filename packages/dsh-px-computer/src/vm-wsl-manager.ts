@@ -1,19 +1,29 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { writeAtomic } from '../../shared/atomic-fs'
 import type {
   PxRoleVmService,
+  RoleVmBgJob,
+  RoleVmBgOutput,
   RoleVmDropzoneEntry,
   RoleVmDropzoneListing,
   RoleVmExecResult,
   RoleVmHostStatus,
-  RoleVmState,
+  RoleVmPresetId,
+  RoleVmPresetInfo,
   RoleVmSummary,
   VmSpaceEvent,
   VmSpaceEventKind
 } from '../../shared/role-vm-contract'
 import { ComputerUseRefusal } from './runtime'
+import { RoleVmBackgroundJobs } from './vm-background-jobs'
+import {
+  ensureRootfsPreset,
+  listRoleVmPresets,
+  seedAlpineGuestBaseline,
+  type RootfsFetcher
+} from './vm-rootfs-bootstrap'
+import { launchTakeoverTerminal, type TakeoverTerminalLauncher } from './vm-takeover-terminal'
 import {
   defaultWslRunner,
   enforceWslIsolationConfig,
@@ -23,13 +33,20 @@ import {
   MAX_EXEC_TIMEOUT_MS,
   probeWslHostStatus,
   readDropzoneFile,
-  ROLE_ID_PATTERN,
   roleVmDistroName,
   roleVmStorageDir,
   validRoleId,
   writeDropzoneFile,
   type WslCommandRunner
 } from './vm-wsl-runner'
+import {
+  buildRoleVmSummary,
+  exportVmSnapshot,
+  importVmSnapshot,
+  loadPersistedVmRecords,
+  persistVmRecord,
+  type PersistedVmRecord
+} from './vm-wsl-state'
 
 export {
   defaultWslRunner,
@@ -40,23 +57,30 @@ export {
   type WslCommandRunner
 } from './vm-wsl-runner'
 
-interface PersistedVmRecord {
-  schemaVersion: 1
-  roleId: string
-  distroName: string
-  state: RoleVmState
-  autonomousInVm: boolean
-  takeoverNote?: string
-  updatedAt: string
+export interface RoleVmManagerOptions {
+  fetcher?: RootfsFetcher
+  terminalLauncher?: TakeoverTerminalLauncher
 }
 
 export class RoleVmManager implements PxRoleVmService {
   readonly version = 1 as const
   private readonly listeners = new Set<(event: VmSpaceEvent) => void>()
-  private readonly records = new Map<string, PersistedVmRecord>()
+  private readonly records: Map<string, PersistedVmRecord>
+  private readonly bgJobs: RoleVmBackgroundJobs
   private hostStatusCache?: { value: RoleVmHostStatus; at: number }
   private hostStatusPending?: Promise<RoleVmHostStatus>
   private toolEnabled = false
+
+  constructor(
+    private readonly rootDir: string,
+    private readonly runner: WslCommandRunner = defaultWslRunner,
+    private readonly platform: NodeJS.Platform = process.platform,
+    private readonly options: RoleVmManagerOptions = {}
+  ) {
+    mkdirSync(rootDir, { recursive: true })
+    this.bgJobs = new RoleVmBackgroundJobs(this.runner)
+    this.records = loadPersistedVmRecords(rootDir)
+  }
 
   setToolEnabled(enabled: boolean): void {
     this.toolEnabled = enabled
@@ -64,46 +88,6 @@ export class RoleVmManager implements PxRoleVmService {
 
   isToolEnabled(): boolean {
     return this.toolEnabled
-  }
-
-  constructor(
-    private readonly rootDir: string,
-    private readonly runner: WslCommandRunner = defaultWslRunner,
-    private readonly platform: NodeJS.Platform = process.platform
-  ) {
-    mkdirSync(rootDir, { recursive: true })
-    this.loadExisting()
-  }
-
-  private loadExisting(): void {
-    if (!existsSync(this.rootDir)) {
-      return
-    }
-    for (const entry of readdirSync(this.rootDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) {
-        continue
-      }
-      const stateFile = join(this.rootDir, entry.name, 'vm-state.json')
-      if (!existsSync(stateFile)) {
-        continue
-      }
-      try {
-        const parsed = JSON.parse(readFileSync(stateFile, 'utf8')) as PersistedVmRecord
-        if (parsed?.schemaVersion === 1 && ROLE_ID_PATTERN.test(parsed.roleId ?? '')) {
-          this.records.set(parsed.roleId, parsed)
-        }
-      } catch {
-        /* ignore corrupt individual VM metadata; inspect() reports unprovisioned */
-      }
-    }
-  }
-
-  private dirOf(roleId: string): string {
-    return roleVmStorageDir(this.rootDir, roleId)
-  }
-
-  private snapPath(dir: string): string {
-    return join(dir, 'snapshots', 'clean.tar')
   }
 
   private requireRecord(roleId: string): { valid: string; saved: PersistedVmRecord } {
@@ -115,10 +99,27 @@ export class RoleVmManager implements PxRoleVmService {
     return { valid, saved }
   }
 
+  private async ensureRunnable(roleId: string): Promise<PersistedVmRecord> {
+    const valid = validRoleId(roleId)
+    const saved = this.records.get(valid)
+    if (!saved || saved.state === 'unprovisioned') {
+      throw new ComputerUseRefusal('该角色尚未配置专属虚拟空间，请先一键初始化 Alpine 轻量环境或导入根镜像。')
+    }
+    if (saved.state === 'taken-over') {
+      throw new ComputerUseRefusal('用户正在接管此角色的专属虚拟空间，请等待交还后再继续操作。')
+    }
+    if (saved.state === 'stopped') {
+      await this.start(valid)
+    }
+    const latest = this.records.get(valid)
+    if (!latest || latest.state === 'taken-over') {
+      throw new ComputerUseRefusal('用户正在接管此角色的专属虚拟空间，请等待交还后再继续操作。')
+    }
+    return latest
+  }
+
   private saveRecord(record: PersistedVmRecord): void {
-    const dir = this.dirOf(record.roleId)
-    mkdirSync(dir, { recursive: true })
-    writeAtomic(join(dir, 'vm-state.json'), JSON.stringify(record, null, 2) + '\n')
+    persistVmRecord(this.rootDir, record)
     this.records.set(record.roleId, record)
   }
 
@@ -141,31 +142,7 @@ export class RoleVmManager implements PxRoleVmService {
   }
 
   private toSummary(roleId: string): RoleVmSummary {
-    const valid = validRoleId(roleId)
-    const dir = this.dirOf(valid)
-    const snap = this.snapPath(dir)
-    const saved = this.records.get(valid)
-    if (!saved) {
-      return {
-        roleId: valid,
-        distroName: roleVmDistroName(valid),
-        state: 'unprovisioned',
-        storageDir: dir,
-        autonomousInVm: true,
-        snapshotAvailable: existsSync(snap),
-        updatedAt: new Date(0).toISOString()
-      }
-    }
-    return {
-      roleId: saved.roleId,
-      distroName: saved.distroName,
-      state: saved.state,
-      storageDir: dir,
-      autonomousInVm: saved.autonomousInVm,
-      takeoverNote: saved.takeoverNote,
-      snapshotAvailable: existsSync(snap),
-      updatedAt: saved.updatedAt
-    }
+    return buildRoleVmSummary(this.rootDir, this.records, roleId)
   }
 
   cachedHostStatus(): RoleVmHostStatus {
@@ -199,8 +176,8 @@ export class RoleVmManager implements PxRoleVmService {
     return this.toSummary(roleId)
   }
 
-  private enforceIsolationConfig(distroName: string): Promise<void> {
-    return enforceWslIsolationConfig(this.runner, distroName)
+  listPresets(): RoleVmPresetInfo[] {
+    return listRoleVmPresets(this.rootDir)
   }
 
   async provision(roleId: string, rootfsArchivePath: string): Promise<RoleVmSummary> {
@@ -208,7 +185,7 @@ export class RoleVmManager implements PxRoleVmService {
     if (!rootfsArchivePath || !existsSync(rootfsArchivePath) || !lstatSync(rootfsArchivePath).isFile()) {
       throw new Error('根镜像压缩包不存在或不是常规文件')
     }
-    const dir = this.dirOf(valid)
+    const dir = roleVmStorageDir(this.rootDir, valid)
     const vhdxDir = join(dir, 'vhdx')
     mkdirSync(vhdxDir, { recursive: true })
     mkdirSync(join(dir, 'dropzone', 'inbox'), { recursive: true })
@@ -224,7 +201,7 @@ export class RoleVmManager implements PxRoleVmService {
       throw new Error(`导入角色虚拟空间失败：${imported.stderr.trim() || imported.stdout.trim()}`)
     }
     try {
-      await this.enforceIsolationConfig(distroName)
+      await enforceWslIsolationConfig(this.runner, distroName)
     } catch (error) {
       await this.runner(['--unregister', distroName], { timeoutMs: 30_000, utf16Output: true }).catch(
         () => {}
@@ -242,19 +219,24 @@ export class RoleVmManager implements PxRoleVmService {
     return this.toSummary(valid)
   }
 
+  async bootstrapProvision(roleId: string, presetId?: RoleVmPresetId): Promise<RoleVmSummary> {
+    const valid = validRoleId(roleId)
+    const archivePath = await ensureRootfsPreset(this.rootDir, presetId, this.options.fetcher)
+    const summary = await this.provision(valid, archivePath)
+    await seedAlpineGuestBaseline(this.runner, summary.distroName, valid).catch(() => {})
+    return summary
+  }
+
   async start(roleId: string): Promise<RoleVmSummary> {
     const { valid, saved } = this.requireRecord(roleId)
     if (saved.state === 'taken-over') {
       throw new ComputerUseRefusal('当前虚拟空间处于人工接管状态，请先交还控制权后再启动。')
     }
-    const res = await this.runner(['-d', saved.distroName, '--', 'true'], {
-      timeoutMs: 15_000
-    })
+    const res = await this.runner(['-d', saved.distroName, '--', 'true'], { timeoutMs: 15_000 })
     if (res.code !== 0) {
       throw new Error(`启动角色虚拟空间失败：${res.stderr.trim() || res.stdout.trim()}`)
     }
-    const current = this.records.get(valid)
-    if (current?.state === 'taken-over') {
+    if (this.records.get(valid)?.state === 'taken-over') {
       throw new ComputerUseRefusal('用户正在接管此角色的专属虚拟空间，已取消启动切换。')
     }
     this.saveRecord({
@@ -268,6 +250,7 @@ export class RoleVmManager implements PxRoleVmService {
 
   async stop(roleId: string): Promise<RoleVmSummary> {
     const { valid, saved } = this.requireRecord(roleId)
+    await this.bgJobs.stopAllForRole(valid)
     const terminated = await this.runner(['--terminate', saved.distroName], {
       timeoutMs: 15_000,
       utf16Output: true
@@ -289,44 +272,29 @@ export class RoleVmManager implements PxRoleVmService {
     command: string,
     options: { cwd?: string; timeoutMs?: number; signal?: AbortSignal } = {}
   ): Promise<RoleVmExecResult> {
-    const valid = validRoleId(roleId)
-    const saved = this.records.get(valid)
-    if (!saved || saved.state === 'unprovisioned') {
-      throw new ComputerUseRefusal('该角色尚未配置专属虚拟空间，请先在设置中导入隔离根镜像。')
-    }
-    if (saved.state === 'taken-over') {
-      throw new ComputerUseRefusal('用户正在接管此角色的专属虚拟空间，请等待交还后再继续操作。')
-    }
+    const latest = await this.ensureRunnable(roleId)
     if (typeof command !== 'string' || !command.trim() || command.length > 8000) {
       throw new Error('虚拟空间命令无效或超过长度限制')
     }
-    if (options.cwd !== undefined) {
-      if (
-        typeof options.cwd !== 'string' ||
+    if (
+      options.cwd !== undefined &&
+      (typeof options.cwd !== 'string' ||
         !options.cwd.startsWith('/') ||
         options.cwd.length > 512 ||
-        /[\x00-\x1f\x7f]/.test(options.cwd)
-      ) {
-        throw new Error('虚拟空间工作目录必须是合法的 Linux 绝对路径')
-      }
+        /[\x00-\x1f\x7f]/.test(options.cwd))
+    ) {
+      throw new Error('虚拟空间工作目录必须是合法的 Linux 绝对路径')
     }
-    if (saved.state === 'stopped') {
-      await this.start(valid)
-    }
-    const latest = this.records.get(valid)
-    if (!latest || latest.state === 'taken-over') {
-      throw new ComputerUseRefusal('用户正在接管此角色的专属虚拟空间，请等待交还后再继续操作。')
-    }
-    const args: string[] = []
-    args.push('-d', latest.distroName)
-    if (options.cwd) {
-      args.push('--cd', options.cwd)
-    }
-    args.push('--', 'sh', '-lc', command)
-    const out = await this.runner(args, {
-      signal: options.signal,
-      timeoutMs: options.timeoutMs
-    })
+    const args = [
+      '-d',
+      latest.distroName,
+      ...(options.cwd ? ['--cd', options.cwd] : []),
+      '--',
+      'sh',
+      '-lc',
+      command
+    ]
+    const out = await this.runner(args, { signal: options.signal, timeoutMs: options.timeoutMs })
     const truncated =
       out.truncated === true ||
       out.stdout.length > MAX_EXEC_OUTPUT_BYTES ||
@@ -339,6 +307,23 @@ export class RoleVmManager implements PxRoleVmService {
     }
   }
 
+  async execBackground(roleId: string, command: string, options?: { cwd?: string }): Promise<RoleVmBgJob> {
+    const latest = await this.ensureRunnable(roleId)
+    return this.bgJobs.execBackground(latest.distroName, latest.roleId, command, options)
+  }
+
+  async listBackground(roleId: string): Promise<RoleVmBgJob[]> {
+    return this.bgJobs.listBackground(this.requireRecord(roleId).valid)
+  }
+
+  async readBackground(roleId: string, jobId: string, tailChars?: number): Promise<RoleVmBgOutput> {
+    return this.bgJobs.readBackground(this.requireRecord(roleId).valid, jobId, tailChars)
+  }
+
+  async stopBackground(roleId: string, jobId: string): Promise<RoleVmBgJob> {
+    return this.bgJobs.stopBackground(this.requireRecord(roleId).valid, jobId)
+  }
+
   requestTakeover(roleId: string, reason: string): RoleVmSummary {
     const { valid, saved } = this.requireRecord(roleId)
     const note = (reason || '等待人工处理登录或验证').slice(0, 500)
@@ -348,8 +333,30 @@ export class RoleVmManager implements PxRoleVmService {
       takeoverNote: note,
       updatedAt: new Date().toISOString()
     })
+    void this.bgJobs.stopAllForRole(valid)
     this.emitEvent(valid, 'takeover-requested', note)
     return this.toSummary(valid)
+  }
+
+  async openTakeoverTerminal(
+    roleId: string,
+    reason?: string
+  ): Promise<{ launched: boolean; summary: RoleVmSummary; detail: string }> {
+    if (this.platform !== 'win32') {
+      throw new Error('交互式接管终端仅支持 Windows 宿主环境')
+    }
+    const { valid, saved } = this.requireRecord(roleId)
+    const summary =
+      saved.state === 'taken-over'
+        ? this.toSummary(valid)
+        : this.requestTakeover(valid, reason?.trim() || '用户打开交互式接管终端')
+    const res = await launchTakeoverTerminal(
+      summary.distroName,
+      valid,
+      this.platform,
+      this.options.terminalLauncher
+    )
+    return { launched: res.launched, summary, detail: res.detail }
   }
 
   returnControl(roleId: string, note = '人工接管已完成，交还给角色继续处理'): RoleVmSummary {
@@ -382,45 +389,21 @@ export class RoleVmManager implements PxRoleVmService {
     return listDropzoneFiles(this.rootDir, roleId)
   }
 
-  readDropzone(
-    roleId: string,
-    box: 'inbox' | 'outbox',
-    fileName: string
-  ): { name: string; content: string; bytes: number } {
+  readDropzone(roleId: string, box: 'inbox' | 'outbox', fileName: string) {
     return readDropzoneFile(this.rootDir, roleId, box, fileName)
   }
 
   async snapshot(roleId: string): Promise<RoleVmSummary> {
     const { valid, saved } = this.requireRecord(roleId)
-    const dir = this.dirOf(valid)
-    const snapFile = this.snapPath(dir)
-    mkdirSync(join(dir, 'snapshots'), { recursive: true })
-    const res = await this.runner(['--export', saved.distroName, snapFile], {
-      timeoutMs: MAX_EXEC_TIMEOUT_MS
-    })
-    if (res.code !== 0) {
-      throw new Error(`导出虚拟空间快照失败：${res.stderr.trim() || res.stdout.trim()}`)
-    }
+    await exportVmSnapshot(this.runner, roleVmStorageDir(this.rootDir, valid), saved.distroName)
     this.saveRecord({ ...saved, updatedAt: new Date().toISOString() })
     return this.toSummary(valid)
   }
 
   async restoreSnapshot(roleId: string): Promise<RoleVmSummary> {
     const { valid, saved } = this.requireRecord(roleId)
-    const dir = this.dirOf(valid)
-    const snapFile = this.snapPath(dir)
-    if (!existsSync(snapFile)) {
-      throw new Error('尚未创建可恢复的虚拟空间快照')
-    }
-    await this.runner(['--unregister', saved.distroName], { timeoutMs: 30_000 })
-    const imported = await this.runner(
-      ['--import', saved.distroName, join(dir, 'vhdx'), snapFile, '--version', '2'],
-      { timeoutMs: MAX_EXEC_TIMEOUT_MS }
-    )
-    if (imported.code !== 0) {
-      throw new Error(`恢复虚拟空间快照失败：${imported.stderr.trim() || imported.stdout.trim()}`)
-    }
-    await this.enforceIsolationConfig(saved.distroName)
+    await this.bgJobs.stopAllForRole(valid)
+    await importVmSnapshot(this.runner, roleVmStorageDir(this.rootDir, valid), saved.distroName)
     this.saveRecord({
       ...saved,
       state: 'stopped',
@@ -436,6 +419,7 @@ export class RoleVmManager implements PxRoleVmService {
   }
 
   async dispose(): Promise<void> {
+    await this.bgJobs.stopAll()
     this.listeners.clear()
   }
 }

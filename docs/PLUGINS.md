@@ -8,17 +8,17 @@ Desktop 将 updater、workbench、workspace 装配为 installation 层的 `dsh-p
 
 “插件”主页管理六个 PX 可选能力与独立官方/社区成员；基础组件通过真实部署进入内置运行清单。版本与诊断使用常规设置页。独立 `dsh web` 安装聚合 Pack 时仍显示一个可展开成员的整合包；它与 Desktop 使用同一份插件实现。
 
-| 插件               | 功能                                                                                | 必需或可降级的依赖                                                                          |
-| ------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| dsh-px-updater     | Pack 版本、签名 Pack 更新清单检查与提示                                             | HTTP 服务；检查需要网络；仅打开 Desktop 更新窗口，不在插件内安装或停止宿主                  |
-| dsh-px-workbench   | 运行诊断、工作区入口、上下文档位护栏、活动快照                                      | 活动判断依赖 Agent、任务与终端合约；其它操作依赖对应原生服务                                |
-| dsh-px-taskflow    | 原生 Goal/Team 总览、账本关联与执行证据；组合 dsh-context 观测                      | 原生目标、团队、投影与会话存储；团队可选，Agent 工具不依赖侧栏                              |
-| dsh-px-workspace   | 会话头工作工具入口、会话内容索引与共享存储                                          | 原生会话、输入与 HTTP 服务；保留旧数据格式读兼容                                            |
-| dsh-px-annotations | 会话选句、内容引用、批注与草稿插入                                                  | workspace 与原生会话视图、结构化输入引用、侧栏服务                                          |
-| dsh-px-memory      | 新会话角色选择、会话头角色徽章、固定角色与接续、原生历史检索及四范围知识与 Skills   | 原生 systemPrompt、工具、会话与侧栏；默认不启用自动记忆模型请求                             |
-| dsh-px-computer    | 叠加官方 DSH CUA 的硬安全护栏 + 三模式本机 Edge（`ctx.browserUse`）+ WSL2 `role_vm` | 官方 `@deepseek-ai/dsh-cua`、`ctx.browserUse`、Playwright MCP、本机 Edge、可选 Minecraft 桥 |
-| dsh-px-channels    | 统一左侧“渠道与协作”入口（官方飞书 + 双模式 QQ + 角色通信）及内部渠道预设隔离       | 官方 `@deepseek-ai/dsh-im-bundle` / `@deepseek-ai/dsh-feishu`、`dsh-onebot-qq`、原生权限    |
-| dsh-better-sidebar | 文件、编辑器、终端、文件变动与任务视图                                              | 原生终端及对应工具依赖；随 Pack 提供适配 0.3 `connection.admit()` 的固定版本（0.35.1）      |
+| 插件               | 功能                                                                                                                 | 必需或可降级的依赖                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| dsh-px-updater     | Pack 版本、签名 Pack 更新清单检查与提示                                                                              | HTTP 服务；检查需要网络；仅打开 Desktop 更新窗口，不在插件内安装或停止宿主                  |
+| dsh-px-workbench   | 运行诊断、工作区入口、上下文档位护栏、活动快照                                                                       | 活动判断依赖 Agent、任务与终端合约；其它操作依赖对应原生服务                                |
+| dsh-px-taskflow    | 原生 Goal/Team 总览、账本关联与执行证据；组合 dsh-context 观测                                                       | 原生目标、团队、投影与会话存储；团队可选，Agent 工具不依赖侧栏                              |
+| dsh-px-workspace   | 会话头工作工具入口、会话内容索引与共享存储                                                                           | 原生会话、输入与 HTTP 服务；保留旧数据格式读兼容                                            |
+| dsh-px-annotations | 会话选句、内容引用、批注与草稿插入                                                                                   | workspace 与原生会话视图、结构化输入引用、侧栏服务                                          |
+| dsh-px-memory      | 新会话角色选择、会话头角色徽章、固定角色与接续、定时任务角色归属与主动汇报、原生历史检索及四范围知识与 Skills        | 原生 systemPrompt、工具、会话、`schedule` 与侧栏；默认不启用自动记忆模型请求                |
+| dsh-px-computer    | 叠加官方 DSH CUA 的硬安全护栏 + 三模式本机 Edge（`ctx.browserUse`）+ WSL2 `role_vm`（一键 Alpine/接管终端/后台作业） | 官方 `@deepseek-ai/dsh-cua`、`ctx.browserUse`、Playwright MCP、本机 Edge、可选 Minecraft 桥 |
+| dsh-px-channels    | 统一左侧“渠道与协作”入口（官方飞书/官方 QQ 多模态 + OneBot QQ + 角色通信 + 虚拟空间）及内部渠道预设隔离              | 官方 `@deepseek-ai/dsh-im-bundle` / `@deepseek-ai/dsh-feishu`、`dsh-onebot-qq`、原生权限    |
+| dsh-better-sidebar | 文件、编辑器、终端、文件变动与任务视图                                                                               | 原生终端及对应工具依赖；随 Pack 提供适配 0.3 `connection.admit()` 的固定版本（0.35.1）      |
 
 “已安装”“已加入组合包”和“实际服务已激活”是不同状态。在“运行与帮助”检查实际依赖。禁用 betterSidebar 会影响由它提供的文件变动等面板；PX 的批注、执行记录和官方定时/产物视图使用原生侧栏注册，官方会话侧栏仍可使用。
 

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { cardStyle, controlStyle } from '../../shared/ui'
-import type { RoleVmHostStatus, RoleVmSummary } from '../../shared/role-vm-contract'
+import type { RoleVmHostStatus, RoleVmPresetInfo, RoleVmSummary } from '../../shared/role-vm-contract'
 
 const STATE_LABEL: Record<string, string> = {
-  unprovisioned: '未初始化（需导入根镜像）',
+  unprovisioned: '未初始化（支持一键下载 Alpine 轻量环境或导入自定义镜像）',
   stopped: '已停止',
   running: '运行中（隔离模式）',
   'taken-over': '人工接管中（已暂停角色执行）'
@@ -13,6 +13,7 @@ export function ComputerVmSection({
   enabled,
   revision,
   vmHost,
+  vmPresets,
   roleVm,
   busy,
   onAct
@@ -20,12 +21,15 @@ export function ComputerVmSection({
   enabled: boolean
   revision: number
   vmHost?: RoleVmHostStatus
+  vmPresets?: RoleVmPresetInfo[]
   roleVm?: RoleVmSummary
   busy: boolean
   onAct: (action: Record<string, unknown>) => Promise<boolean | void>
 }): unknown {
   const [rootfsPath, setRootfsPath] = useState('')
   const [returnNote, setReturnNote] = useState('')
+  const [showCustomImport, setShowCustomImport] = useState(false)
+  const alpine = vmPresets?.[0]
 
   return (
     <div style={{ ...cardStyle, margin: '12px 0' }}>
@@ -52,22 +56,52 @@ export function ComputerVmSection({
           </div>
           {roleVm.takeoverNote ? <div style={{ marginTop: 4 }}>接管原因：{roleVm.takeoverNote}</div> : null}
           {roleVm.state === 'unprovisioned' ? (
-            <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-              <input
-                type="text"
-                value={rootfsPath}
-                placeholder="输入本机 Linux rootfs .tar/.tar.gz 路径"
-                onChange={(e: { target: { value: string } }) => setRootfsPath(e.target.value)}
-                style={{ ...controlStyle, flex: 1 }}
-              />
-              <button
-                type="button"
-                disabled={busy || !vmHost?.wslInstalled || !rootfsPath.trim()}
-                onClick={() => void onAct({ action: 'vm-provision', rootfsArchivePath: rootfsPath.trim() })}
-                style={controlStyle}
-              >
-                初始化空间
-              </button>
+            <div style={{ marginTop: 8 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                <button
+                  type="button"
+                  disabled={busy || !vmHost?.wslInstalled}
+                  onClick={() =>
+                    void onAct({ action: 'vm-bootstrap', presetId: alpine?.id ?? 'alpine-3.21-x86_64' })
+                  }
+                  style={controlStyle}
+                >
+                  {alpine?.cached ? '使用已缓存 Alpine 一键初始化' : '一键下载并初始化 Alpine 轻量环境'}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setShowCustomImport((v) => !v)}
+                  style={controlStyle}
+                >
+                  {showCustomImport ? '收起自定义镜像导入' : '导入本地自定义 .tar 镜像'}
+                </button>
+              </div>
+              <div style={{ opacity: 0.78, marginTop: 4 }}>
+                预置镜像：{alpine?.label ?? 'Alpine Linux 3.21.3 (x86_64)'} · SHA-256 强制校验
+                {alpine?.cached ? ' · 已本地缓存' : ''}
+              </div>
+              {showCustomImport ? (
+                <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                  <input
+                    type="text"
+                    value={rootfsPath}
+                    placeholder="输入本机 Linux rootfs .tar/.tar.gz 路径"
+                    onChange={(e: { target: { value: string } }) => setRootfsPath(e.target.value)}
+                    style={{ ...controlStyle, flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || !vmHost?.wslInstalled || !rootfsPath.trim()}
+                    onClick={() =>
+                      void onAct({ action: 'vm-provision', rootfsArchivePath: rootfsPath.trim() })
+                    }
+                    style={controlStyle}
+                  >
+                    初始化空间
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
@@ -86,6 +120,14 @@ export function ComputerVmSection({
                 style={controlStyle}
               >
                 停止
+              </button>
+              <button
+                type="button"
+                disabled={busy || !vmHost?.wslInstalled}
+                onClick={() => void onAct({ action: 'vm-open-terminal' })}
+                style={controlStyle}
+              >
+                打开接管终端
               </button>
               {roleVm.state === 'taken-over' ? (
                 <>

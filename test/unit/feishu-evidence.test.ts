@@ -4,7 +4,7 @@ import {
   feishuEvidence,
   officialImEvidence,
   type FeishuTextEvidence
-} from '../../packages/dsh-px-channels/src/core/feishu-evidence'
+} from '../../packages/dsh-px-channels/src/core/official-im-evidence'
 import type { ImChatKey, ImMessage, ImMessageKey, ImSourceId } from '@deepseek-ai/dsh-im'
 import { decideChannelAttention } from '../../packages/dsh-px-channels/src/core/channel-attention'
 const account = { botId: 'bot_a', fingerprint: 'a'.repeat(64) }

@@ -1,6 +1,6 @@
 {
   "name": "dsh-px-workbench",
-  "version": "0.14.0-alpha.4",
+  "version": "0.14.0-alpha.5",
   "private": true,
   "type": "module",
   "description": "DSH-PX 运行与帮助：运行检查、插件清单与活动快照",
