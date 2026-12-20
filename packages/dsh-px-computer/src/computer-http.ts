@@ -4,6 +4,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { getHostService } from '../../shared/host-contracts'
+import type { RoleVmBgJob } from '../../shared/role-vm-contract'
 import { rejectUnauthenticatedRequest } from '../../shared/request-trust'
 import { accessPolicy } from './authorization'
 import type { BrowserSessions } from './browser'
@@ -230,7 +231,9 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
       case 'vm-takeover':
       case 'vm-return':
       case 'vm-snapshot':
-      case 'vm-restore': {
+      case 'vm-restore':
+      case 'vm-sync-dropzone':
+      case 'vm-bg-stop': {
         const roleId = resolveSessionRoleId(sessionId)
         if (!roleId) {
           throw new SettingsError('当前会话尚未绑定角色')
@@ -242,7 +245,14 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
         else if (body.action === 'vm-return')
           roleVm.returnControl(roleId, typeof body.note === 'string' ? body.note : undefined)
         else if (body.action === 'vm-snapshot') await roleVm.snapshot(roleId)
-        else await roleVm.restoreSnapshot(roleId)
+        else if (body.action === 'vm-restore') await roleVm.restoreSnapshot(roleId)
+        else if (body.action === 'vm-sync-dropzone') await roleVm.syncDropzone(roleId)
+        else {
+          if (typeof body.jobId !== 'string' || !body.jobId.trim()) {
+            throw new SettingsError('请指定要停止的后台作业编号')
+          }
+          await roleVm.stopBackground(roleId, body.jobId.trim())
+        }
         return
       }
       default:
@@ -250,7 +260,7 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
     }
   }
 
-  function view(sessionId: string) {
+  function view(sessionId: string, roleVmBgJobs: RoleVmBgJob[] = []) {
     const granted = states.grantedApps(sessionId)
     const holder = browsers.holder()
     const titles = getHostService<ComputerHostContext['sessionTitle']>(ctx, 'sessionTitle')
@@ -267,6 +277,8 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
       vmHost,
       vmPresets: roleVm.listPresets(),
       roleVm: roleId ? roleVm.inspect(roleId) : undefined,
+      roleVmBgJobs,
+      roleVmDropzone: roleId ? roleVm.listDropzone(roleId) : undefined,
       session: {
         policy: accessPolicy(ctx, observedAgents.get(sessionId)),
         observedApps: observed.filter((app) => !app.key.startsWith('site|')),
@@ -325,13 +337,31 @@ export function registerComputerHttp(d: ComputerHttpDeps): void {
               throw new SettingsError('会话无效')
             }
             if (req.method === 'POST') {
-              await act(sessionId, await readJsonBody(req))
+              const body = await readJsonBody(req)
+              if (body.action === 'vm-bg-read') {
+                const roleId = resolveSessionRoleId(sessionId)
+                if (!roleId) {
+                  throw new SettingsError('当前会话尚未绑定角色')
+                }
+                if (typeof body.jobId !== 'string' || !body.jobId.trim()) {
+                  throw new SettingsError('请指定要查看的后台作业编号')
+                }
+                const bgOutput = await roleVm.readBackground(roleId, body.jobId.trim(), 8000)
+                send(200, { bgOutput })
+                return
+              }
+              await act(sessionId, body)
             } else if (req.method === 'GET') {
               await roleVm.hostStatus()
             } else {
               throw new SettingsError('请使用 GET 或 POST', 405)
             }
-            send(200, view(sessionId))
+            const roleId = resolveSessionRoleId(sessionId)
+            const bgJobs =
+              roleId && roleVm.inspect(roleId).state !== 'unprovisioned'
+                ? await roleVm.listBackground(roleId).catch(() => [])
+                : []
+            send(200, view(sessionId, bgJobs))
           } catch (error) {
             send(error instanceof SettingsError ? error.status : 400, {
               error: error instanceof Error ? error.message : String(error)

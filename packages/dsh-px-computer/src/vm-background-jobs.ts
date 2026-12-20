@@ -67,8 +67,8 @@ export class RoleVmBackgroundJobs {
         job.distroName,
         '--',
         'sh',
-        '-lc',
-        `if [ -f "${dir}/exit.code" ]; then printf "EXITED:%s\\n" "$(cat "${dir}/exit.code")"; elif [ -f "${dir}/pid" ] && kill -0 "$(cat "${dir}/pid")" 2>/dev/null; then printf "RUNNING\\n"; else printf "EXITED:1\\n"; fi`
+        '-c',
+        `if [ -f ${dir}/exit.code ]; then printf 'EXITED:%s\\n' $(cat ${dir}/exit.code); elif [ -f ${dir}/pid ] && kill -0 $(cat ${dir}/pid) 2>/dev/null; then printf 'RUNNING\\n'; else printf 'EXITED:1\\n'; fi`
       ],
       { timeoutMs: 10_000 }
     )
@@ -109,7 +109,7 @@ export class RoleVmBackgroundJobs {
       `printf "%s" "$?" > "${dir}/exit.code"`
     ].join('\n')
     const writeCmd = await this.runner(
-      ['-d', distroName, '--', 'sh', '-lc', `mkdir -p "${dir}" && cat > "${dir}/cmd.sh"`],
+      ['-d', distroName, '--', 'sh', '-c', `mkdir -p ${dir} && cat > ${dir}/cmd.sh`],
       { input: Buffer.from(command + '\n', 'utf8'), timeoutMs: 15_000 }
     )
     if (writeCmd.code !== 0) {
@@ -121,8 +121,8 @@ export class RoleVmBackgroundJobs {
         distroName,
         '--',
         'sh',
-        '-lc',
-        `cat > "${dir}/runner.sh" && chmod +x "${dir}/runner.sh" && nohup sh "${dir}/runner.sh" >/dev/null 2>&1 </dev/null &`
+        '-c',
+        `cat > ${dir}/runner.sh && chmod +x ${dir}/runner.sh && if command -v setsid >/dev/null 2>&1; then setsid sh ${dir}/runner.sh >/dev/null 2>&1 </dev/null & else nohup sh ${dir}/runner.sh >/dev/null 2>&1 </dev/null & fi; sleep 0.1`
       ],
       { input: Buffer.from(runnerScript + '\n', 'utf8'), timeoutMs: 15_000 }
     )
@@ -185,8 +185,8 @@ export class RoleVmBackgroundJobs {
         job.distroName,
         '--',
         'sh',
-        '-lc',
-        `if [ -f "${dir}/out.log" ]; then tail -c ${bounded + 1} "${dir}/out.log"; fi`
+        '-c',
+        `if [ -f ${dir}/out.log ]; then tail -c ${bounded + 1} ${dir}/out.log; fi`
       ],
       { timeoutMs: 15_000 }
     )
@@ -214,8 +214,8 @@ export class RoleVmBackgroundJobs {
         job.distroName,
         '--',
         'sh',
-        '-lc',
-        `if [ -f "${dir}/pid" ]; then p="$(cat "${dir}/pid")"; kill -TERM "$p" 2>/dev/null || true; sleep 0.2; kill -KILL "$p" 2>/dev/null || true; fi; if [ ! -f "${dir}/exit.code" ]; then printf "143" > "${dir}/exit.code"; fi`
+        '-c',
+        `if [ -f ${dir}/pid ]; then p=$(cat ${dir}/pid); kill -TERM -$p $p 2>/dev/null || true; sleep 0.2; kill -KILL -$p $p 2>/dev/null || true; fi; if [ ! -f ${dir}/exit.code ]; then printf '143' > ${dir}/exit.code; fi`
       ],
       { timeoutMs: 10_000 }
     ).catch(() => {})

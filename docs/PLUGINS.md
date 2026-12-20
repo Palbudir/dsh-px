@@ -8,17 +8,17 @@ Desktop 将 updater、workbench、workspace 装配为 installation 层的 `dsh-p
 
 “插件”主页管理六个 PX 可选能力与独立官方/社区成员；基础组件通过真实部署进入内置运行清单。版本与诊断使用常规设置页。独立 `dsh web` 安装聚合 Pack 时仍显示一个可展开成员的整合包；它与 Desktop 使用同一份插件实现。
 
-| 插件               | 功能                                                                                                                 | 必需或可降级的依赖                                                                          |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| dsh-px-updater     | Pack 版本、签名 Pack 更新清单检查与提示                                                                              | HTTP 服务；检查需要网络；仅打开 Desktop 更新窗口，不在插件内安装或停止宿主                  |
-| dsh-px-workbench   | 运行诊断、工作区入口、上下文档位护栏、活动快照                                                                       | 活动判断依赖 Agent、任务与终端合约；其它操作依赖对应原生服务                                |
-| dsh-px-taskflow    | 原生 Goal/Team 总览、账本关联与执行证据；组合 dsh-context 观测                                                       | 原生目标、团队、投影与会话存储；团队可选，Agent 工具不依赖侧栏                              |
-| dsh-px-workspace   | 会话头工作工具入口、会话内容索引与共享存储                                                                           | 原生会话、输入与 HTTP 服务；保留旧数据格式读兼容                                            |
-| dsh-px-annotations | 会话选句、内容引用、批注与草稿插入                                                                                   | workspace 与原生会话视图、结构化输入引用、侧栏服务                                          |
-| dsh-px-memory      | 新会话角色选择、会话头角色徽章、固定角色与接续、定时任务角色归属与主动汇报、原生历史检索及四范围知识与 Skills        | 原生 systemPrompt、工具、会话、`schedule` 与侧栏；默认不启用自动记忆模型请求                |
-| dsh-px-computer    | 叠加官方 DSH CUA 的硬安全护栏 + 三模式本机 Edge（`ctx.browserUse`）+ WSL2 `role_vm`（一键 Alpine/接管终端/后台作业） | 官方 `@deepseek-ai/dsh-cua`、`ctx.browserUse`、Playwright MCP、本机 Edge、可选 Minecraft 桥 |
-| dsh-px-channels    | 统一左侧“渠道与协作”入口（官方飞书/官方 QQ 多模态 + OneBot QQ + 角色通信 + 虚拟空间）及内部渠道预设隔离              | 官方 `@deepseek-ai/dsh-im-bundle` / `@deepseek-ai/dsh-feishu`、`dsh-onebot-qq`、原生权限    |
-| dsh-better-sidebar | 文件、编辑器、终端、文件变动与任务视图                                                                               | 原生终端及对应工具依赖；随 Pack 提供适配 0.3 `connection.admit()` 的固定版本（0.35.1）      |
+| 插件               | 功能                                                                                                                            | 必需或可降级的依赖                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| dsh-px-updater     | Pack 版本、签名 Pack 更新清单检查与提示                                                                                         | HTTP 服务；检查需要网络；仅打开 Desktop 更新窗口，不在插件内安装或停止宿主                  |
+| dsh-px-workbench   | 运行诊断、工作区入口、上下文档位护栏、活动快照                                                                                  | 活动判断依赖 Agent、任务与终端合约；其它操作依赖对应原生服务                                |
+| dsh-px-taskflow    | 原生 Goal/Team 总览、账本关联与执行证据；组合 dsh-context 观测                                                                  | 原生目标、团队、投影与会话存储；团队可选，Agent 工具不依赖侧栏                              |
+| dsh-px-workspace   | 会话头工作工具入口、会话内容索引与共享存储                                                                                      | 原生会话、输入与 HTTP 服务；保留旧数据格式读兼容                                            |
+| dsh-px-annotations | 会话选句、内容引用、批注与草稿插入                                                                                              | workspace 与原生会话视图、结构化输入引用、侧栏服务                                          |
+| dsh-px-memory      | 新会话角色选择、会话头角色徽章、固定角色与接续、定时任务角色归属与主动汇报、原生历史检索及四范围知识与 Skills                   | 原生 systemPrompt、工具、会话、`schedule` 与侧栏；默认不启用自动记忆模型请求                |
+| dsh-px-computer    | 叠加官方 DSH CUA 的硬安全护栏 + 三模式本机 Edge（`ctx.browserUse`）+ WSL2 `role_vm`（一键 Alpine/双向交换区/接管终端/后台作业） | 官方 `@deepseek-ai/dsh-cua`、`ctx.browserUse`、Playwright MCP、本机 Edge、可选 Minecraft 桥 |
+| dsh-px-channels    | 统一左侧“渠道与协作”入口（官方飞书/官方 QQ 多模态 + OneBot QQ + 角色通信 + 虚拟空间）及内部渠道预设隔离                         | 官方 `@deepseek-ai/dsh-im-bundle` / `@deepseek-ai/dsh-feishu`、`dsh-onebot-qq`、原生权限    |
+| dsh-better-sidebar | 文件、编辑器、终端、文件变动与任务视图                                                                                          | 原生终端及对应工具依赖；随 Pack 提供适配 0.3 `connection.admit()` 的固定版本（0.35.1）      |
 
 “已安装”“已加入组合包”和“实际服务已激活”是不同状态。在“运行与帮助”检查实际依赖。禁用 betterSidebar 会影响由它提供的文件变动等面板；PX 的批注、执行记录和官方定时/产物视图使用原生侧栏注册，官方会话侧栏仍可使用。
 
@@ -54,7 +54,7 @@ Desktop 将 updater、workbench、workspace 装配为 installation 层的 `dsh-p
 
 0.6 起受管组合通过 `px-knowledge-v2` 默认装配标记，一次性启用 General 策略和 PX 四范围知识 Source；原项目档案保留为手动来源，避免重复自动注入。启用原生生命周期以组装可调用 View，关闭闲时复盘；不默认启用运行时记忆、外部 Provider 或自动历史提炼。完成装配后保留用户后续设置。PX 知识当前复用公开的 Documents 引擎 0.6.13，各范围分开存于 DSH_HOME 的 `storages/dsh-px-knowledge-scopes`；原 Mnemon 存储目录保留。
 
-经验流程复用 Skills Source 0.6.3 的候选、修订、回测记录与文件采纳，以角色和项目分开实例化。生成器通过原生 Job 和仅能提交结构化结果的子智能体运行；它没有交互式 Agent 预设，不继承预设中的终端和委派工具。后台记录仍由 DSH 保存，但不加入普通角色历史检索。模拟回测检查方案覆盖，真实工具执行与采纳决策另行核对。
+经验流程复用 Skills Source 0.6.3 的候选、修订、回测记录与文件采纳，以角色和项目分开实例化，并挂载当前角色私有技能根目录（`customRoot`）以支持人工采纳为角色私有、项目共享或全局共享 Skill。生成器通过原生 Job 和仅能提交结构化结果的子智能体运行；它没有交互式 Agent 预设，不继承预设中的终端和委派工具。后台记录仍由 DSH 保存，但不加入普通角色历史检索。模拟回测检查方案覆盖，真实工具执行与采纳决策另行核对。
 
 IM 全面迁移至官方 `@deepseek-ai/dsh-im-bundle`（含 `@deepseek-ai/dsh-im`、`@deepseek-ai/dsh-im-connector`、`@deepseek-ai/dsh-im-connector-feishu`、`@deepseek-ai/dsh-im-connector-qq`）及 `@deepseek-ai/dsh-feishu`。机器人配置与扫码/凭据绑定由官方原生入口管理；PX 在其上通过 `dsh-px-channels` 提供角色固定绑定、公共群聊受众隔离、授权成员私聊/群任务边界与角色通信。不同使用者若共用一个会话，就共用该会话的上下文；这不是独立账户的租户隔离系统。
 

@@ -175,12 +175,16 @@ export function createRoleVmTool(
         enforceToolBounds(ROLE_VM_RAW_PARAMETERS, args)
         const roleId = resolvePrivateRoleId(sessionId)
         switch (args.action) {
-          case 'status':
+          case 'status': {
+            const dropzone = vm.syncDropzone
+              ? await vm.syncDropzone(roleId).catch(() => vm.listDropzone(roleId))
+              : vm.listDropzone(roleId)
             return JSON.stringify({
               host: await vm.hostStatus(),
               vm: vm.inspect(roleId),
-              dropzone: vm.listDropzone(roleId)
+              dropzone
             })
+          }
           case 'exec':
             return JSON.stringify(
               await vm.exec(roleId, args.command ?? '', {
@@ -206,12 +210,17 @@ export function createRoleVmTool(
               throw new ComputerUseRefusal('当前虚拟空间宿主不支持停止后台作业。')
             }
             return JSON.stringify(await vm.stopBackground(roleId, args.jobId ?? ''))
-          case 'dropzone_list':
-            return JSON.stringify(vm.listDropzone(roleId))
+          case 'dropzone_list': {
+            const dropzone = vm.syncDropzone ? await vm.syncDropzone(roleId) : vm.listDropzone(roleId)
+            return JSON.stringify(dropzone)
+          }
           case 'dropzone_read': {
             const box = args.box === undefined ? 'inbox' : args.box
             if (!isValidDropzoneBox(box)) {
               throw new ComputerUseRefusal('交换区目录无效，仅允许 inbox 或 outbox。')
+            }
+            if (box === 'outbox' && vm.syncDropzone) {
+              await vm.syncDropzone(roleId).catch(() => {})
             }
             return JSON.stringify(vm.readDropzone(roleId, box, args.fileName ?? ''))
           }

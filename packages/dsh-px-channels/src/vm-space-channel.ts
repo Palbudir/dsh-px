@@ -168,20 +168,54 @@ export function registerVmSpaceChannel(ctx: {
                     if (!isValidDropzoneBox(box) || !fileName) {
                       throw new ChannelError('请指定合法的交换区目录和文件名')
                     }
+                    if (box === 'outbox') {
+                      await host.pxRoleVm.syncDropzone?.(roleId).catch(() => {})
+                    }
                     const file = host.pxRoleVm.readDropzone(roleId, box, fileName)
                     return send(res, 200, { file })
+                  } else if (body.type === 'sync-dropzone') {
+                    await host.pxRoleVm.syncDropzone?.(roleId)
+                  } else if (body.type === 'read-bg-job') {
+                    if (!host.pxRoleVm.readBackground) {
+                      throw new ChannelError('当前版本不支持查看虚拟空间后台作业日志', 501)
+                    }
+                    const jobId = typeof body.jobId === 'string' ? body.jobId.trim() : ''
+                    if (!jobId) {
+                      throw new ChannelError('请指定后台作业编号')
+                    }
+                    const jobOutput = await host.pxRoleVm.readBackground(roleId, jobId, 8000)
+                    return send(res, 200, { jobOutput })
+                  } else if (body.type === 'stop-bg-job') {
+                    if (!host.pxRoleVm.stopBackground) {
+                      throw new ChannelError('当前版本不支持停止虚拟空间后台作业', 501)
+                    }
+                    const jobId = typeof body.jobId === 'string' ? body.jobId.trim() : ''
+                    if (!jobId) {
+                      throw new ChannelError('请指定后台作业编号')
+                    }
+                    await host.pxRoleVm.stopBackground(roleId, jobId)
                   } else {
                     throw new ChannelError('未知的虚拟空间渠道操作')
                   }
                 } else if (req.method !== 'GET') {
                   return send(res, 405, { error: '请使用 GET 或 POST' })
                 }
-                const vms = roles.map((role) => ({
-                  roleId: role.id,
-                  roleName: role.name,
-                  vm: host.pxRoleVm.inspect(role.id),
-                  dropzone: host.pxRoleVm.listDropzone(role.id)
-                }))
+                const vms = await Promise.all(
+                  roles.map(async (role) => {
+                    const vm = host.pxRoleVm.inspect(role.id)
+                    const bgJobs =
+                      vm.state !== 'unprovisioned' && host.pxRoleVm.listBackground
+                        ? await host.pxRoleVm.listBackground(role.id).catch(() => [])
+                        : []
+                    return {
+                      roleId: role.id,
+                      roleName: role.name,
+                      vm,
+                      dropzone: host.pxRoleVm.listDropzone(role.id),
+                      bgJobs
+                    }
+                  })
+                )
                 send(res, 200, {
                   host: await host.pxRoleVm.hostStatus(),
                   presets: host.pxRoleVm.listPresets?.() ?? [],

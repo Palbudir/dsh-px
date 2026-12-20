@@ -6,6 +6,7 @@ import { join, resolve, sep } from 'node:path'
 import { MemoryStore, isExperienceSession } from '../../packages/dsh-px-memory/src/role/store'
 import { randomUUID } from 'node:crypto'
 import { ExperienceBank, type ExperienceCaller } from '../../packages/dsh-px-memory/src/skills/experience'
+import { RoleSkillFiles, roleSkillDirectory } from '../../packages/dsh-px-memory/src/skills/role-skills'
 
 function fixture(t: any) {
   const root = mkdtempSync(join(tmpdir(), 'px-experience-')),
@@ -225,4 +226,59 @@ test('native Skills source marks expired persisted runs interrupted across run, 
   assert.equal((await bank.read(a, 'run', { id: run.value.id })).value.status, 'interrupted')
   assert.equal((await bank.read(a, 'runs')).value[0].status, 'interrupted')
   assert.equal((await bank.read(a, 'draft', { id: candidate.value.id })).value.runs[0].status, 'interrupted')
+})
+
+test('human adoption to share=role writes Role-private SKILL.md with ownership frontmatter, isolated per Role, and blocks public sessions', async (t) => {
+  const { bank, a, b, root, store, project } = fixture(t)
+  const home = join(root, 'home')
+  const created = await draft(bank, a, skill('Role private checklist step.'))
+  const overview = await bank.read(a, 'overview')
+
+  // Public channel session bound to Role A cannot adopt a Role-private skill
+  store.bind('pub-a', {
+    roleId: 'default',
+    locked: true,
+    channel: {
+      provider: 'feishu',
+      access: 'public',
+      accountId: 'acc-1',
+      conversationId: 'chat-pub',
+      workspace: project,
+      publicInstructions: 'public'
+    }
+  })
+  await assert.rejects(
+    bank.adopt({ sessionId: 'pub-a', project, actor: 'human' }, created.value.id, overview.revision, 'role'),
+    /不能写入角色私有技能/
+  )
+
+  // Human private session adopts into Role A private skill directory
+  await bank.adopt({ ...a, actor: 'human' }, created.value.id, overview.revision, 'role')
+  const roleAId = bank.identity(a).roleId
+  const roleBId = bank.identity(b).roleId
+  const roleSkillPath = join(roleSkillDirectory(home, roleAId), 'checked-procedure', 'SKILL.md')
+  assert.equal(existsSync(roleSkillPath), true)
+  const raw = readFileSync(roleSkillPath, 'utf8')
+  assert.match(raw, /dsh-px-managed:\s*true/)
+  assert.match(raw, new RegExp(`dsh-px-role:\\s*${roleAId}`))
+
+  // Readable by RoleSkillFiles for Role A, absent for Role B
+  const files = new RoleSkillFiles(home)
+  const loadedA = await files.read(roleAId, 'checked-procedure')
+  assert.ok(loadedA && loadedA.content.includes('Role private checklist step.'))
+  const loadedB = await files.read(roleBId, 'checked-procedure')
+  assert.equal(loadedB, undefined)
+
+  // Subsequent draft for Role A detects existing custom: role-private skill as an update and enforces scope match
+  const updateDraft = await draft(bank, a, skill('Updated role private checklist step.'))
+  assert.equal(updateDraft.value.action, 'update')
+  assert.equal(updateDraft.value.baseKey, 'custom:checked-procedure')
+  const rev2 = (await bank.read(a, 'overview')).revision
+  await assert.rejects(
+    bank.adopt({ ...a, actor: 'human' }, updateDraft.value.id, rev2, 'project'),
+    /范围必须/
+  )
+  await bank.adopt({ ...a, actor: 'human' }, updateDraft.value.id, rev2, 'role')
+  const reloadedA = await files.read(roleAId, 'checked-procedure')
+  assert.ok(reloadedA && reloadedA.content.includes('Updated role private checklist step.'))
 })

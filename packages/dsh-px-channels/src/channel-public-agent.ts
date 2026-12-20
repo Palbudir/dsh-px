@@ -1,39 +1,103 @@
 import { CONVERSATION_MEMORY_DEFINITIONS } from './conversation-memory-tools'
 import { CHANNEL_CONVERSATION_TOOLS } from '../../shared/channel-source'
 import { presentNativeTools } from '../../shared/host-contracts'
-import { renderRoleExpression } from '../../shared/role-expression'
+import { renderRoleExpression, type RoleExpression } from '../../shared/role-expression'
 import { publicInputBoundary } from './core/public-input'
 import { providerDisplayName } from './core/official-im'
 import { publicToolBoundaryError } from './channels-attention'
 import { ChannelError, isOfficialImProvider } from './channel-settings'
 
-const get = (ctx: any, key: string) => (ctx.get ? ctx.get(key) : ctx[key])
+interface PublicChannelAgentHandle {
+  session: { id: string }
+  ctx?: unknown
+}
+
+interface PublicChannelBinding {
+  channel: {
+    provider: string
+    access: string
+    task?: unknown
+    workspace: string
+    publicInstructions: string
+  }
+}
+
+interface PublicMemoryChannelsService {
+  version?: number
+  inspect: (sessionId?: string) => { binding?: PublicChannelBinding } | undefined
+  currentRole: (agent: PublicChannelAgentHandle) => { name: string; expression?: RoleExpression }
+  expressionContext: (agent: PublicChannelAgentHandle) => Parameters<typeof renderRoleExpression>[1]
+  conversationNotes: (sessionId: string, args: unknown, signal: AbortSignal) => Promise<unknown>
+  sharedKnowledge: (sessionId: string, workspace: string, args: unknown) => Promise<unknown>
+}
+
+interface PublicChannelsService {
+  version?: number
+  taskAuthority: (agent: unknown, messages: unknown) => unknown
+  tool: (name: string, args: unknown, exec: unknown) => Promise<unknown>
+}
+
+interface PublicAgentContext {
+  get?: (key: string) => unknown
+  [key: string]: unknown
+  tools: {
+    guard: (
+      fn: (exec: { agent?: PublicChannelAgentHandle; name: string }) => string | undefined
+    ) => () => void
+    register: (def: Record<string, unknown>) => () => void
+  } & Parameters<typeof presentNativeTools>[0]
+  systemPrompt: {
+    section: (def: {
+      name: string
+      order: number
+      complete: boolean
+      interpolate: boolean
+      text: (input: { agent?: PublicChannelAgentHandle }) => string
+    }) => () => void
+  }
+  on: (
+    event: string,
+    handler: (
+      assembly: unknown,
+      context: { agent?: PublicChannelAgentHandle },
+      next: () => Promise<{ contexts?: unknown[]; tools?: Array<{ name: string }>; [key: string]: unknown }>
+    ) => Promise<unknown>,
+    options?: { prepend?: boolean }
+  ) => () => void
+  effect: (factory: () => Generator<unknown, void, unknown>, label: string) => unknown
+}
+
+const get = <T>(ctx: PublicAgentContext, key: string): T | undefined =>
+  (ctx.get ? ctx.get(key) : ctx[key]) as T | undefined
+
 /** Persisted native preset: reopening from Desktop does not remove the public-conversation boundary. */
-export function installPublicChannelAgent(ctx: any): void {
+export function installPublicChannelAgent(rawCtx: unknown): void {
+  const ctx = rawCtx as PublicAgentContext
   const boundary = publicInputBoundary(
-    ctx,
-    (agent, messages) => get(ctx, 'pxChannels')?.taskAuthority(agent, messages),
+    ctx as never,
+    (agent, messages) =>
+      get<PublicChannelsService>(ctx, 'pxChannels')?.taskAuthority(agent, messages) as never,
     {
       sourceKind: 'plugin:dsh-px-channel',
       noticeKind: 'px-channel-authority',
       label: 'channels: public input boundary'
     }
   )
-  const audience = (agent: any) => {
-    const memory = get(ctx, 'pxMemoryChannels'),
+  const audience = (agent: PublicChannelAgentHandle | undefined) => {
+    const memory = get<PublicMemoryChannelsService>(ctx, 'pxMemoryChannels'),
       current = memory?.inspect(agent?.session.id)
     if (
       memory?.version !== 1 ||
       !isOfficialImProvider(current?.binding?.channel?.provider) ||
-      current.binding.channel.access !== 'public' ||
-      current.binding.channel.task
+      current!.binding!.channel.access !== 'public' ||
+      current!.binding!.channel.task
     )
       throw new ChannelError('公共渠道预设缺少正确的已绑定会话', 403)
-    return { memory, ...current, role: memory.currentRole(agent) }
+    return { memory, binding: current!.binding!, role: memory.currentRole(agent!) }
   }
   ctx.effect(function* () {
     yield presentNativeTools(ctx.tools, CHANNEL_CONVERSATION_TOOLS)
-    yield ctx.tools.guard((exec: any) => {
+    yield ctx.tools.guard((exec) => {
       try {
         const { binding } = audience(exec.agent)
         return publicToolBoundaryError(
@@ -50,7 +114,7 @@ export function installPublicChannelAgent(ctx: any): void {
       order: 0,
       complete: true,
       interpolate: false,
-      text: ({ agent }: any) => {
+      text: ({ agent }) => {
         if (!agent) return '公共渠道交流，只使用当前聊天与明确共享的资料。'
         const { memory, role, binding } = audience(agent)
         const channelLabel = providerDisplayName(binding.channel.provider)
@@ -66,15 +130,15 @@ export function installPublicChannelAgent(ctx: any): void {
     })
     yield ctx.on(
       'system-prompt/assemble',
-      async (_: any, context: any, next: () => Promise<any>) => {
+      async (_assembly, context, next) => {
         if (context.agent) audience(context.agent)
         const result = await next()
-        boundary(context.agent?.ctx, context.agent)
+        boundary(context.agent?.ctx as never, context.agent as never)
         return {
           ...result,
           contexts: [],
           ...(Array.isArray(result.tools)
-            ? { tools: result.tools.filter((tool: any) => CHANNEL_CONVERSATION_TOOLS.includes(tool.name)) }
+            ? { tools: result.tools.filter((tool) => CHANNEL_CONVERSATION_TOOLS.includes(tool.name)) }
             : {})
         }
       },
@@ -125,16 +189,16 @@ export function installPublicChannelAgent(ctx: any): void {
           schema: { type: 'string' },
           render: (_: unknown, value: string) => [{ type: 'text', text: value }]
         },
-        execute: async (args: any, exec: any) => {
+        execute: async (args: unknown, exec: { agent?: PublicChannelAgentHandle; signal: AbortSignal }) => {
           const { memory, binding } = audience(exec.agent)
           exec.signal.throwIfAborted()
           if (definition.name === 'channel_memory')
-            return JSON.stringify(await memory.conversationNotes(exec.agent.session.id, args, exec.signal))
+            return JSON.stringify(await memory.conversationNotes(exec.agent!.session.id, args, exec.signal))
           if (definition.name === 'channel_knowledge')
             return JSON.stringify(
-              await memory.sharedKnowledge(exec.agent.session.id, binding.channel.workspace, args)
+              await memory.sharedKnowledge(exec.agent!.session.id, binding.channel.workspace, args)
             )
-          const channels = get(ctx, 'pxChannels')
+          const channels = get<PublicChannelsService>(ctx, 'pxChannels')
           if (channels?.version !== 1) throw new ChannelError('渠道接入未运行，未执行操作', 503)
           const value = await channels.tool(definition.name, args, exec)
           return JSON.stringify(value)

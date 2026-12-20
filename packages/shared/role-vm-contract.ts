@@ -110,6 +110,7 @@ export interface PxRoleVmService {
     box: 'inbox' | 'outbox',
     fileName: string
   ): { name: string; content: string; bytes: number }
+  syncDropzone?(roleId: string): Promise<RoleVmDropzoneListing>
   snapshot(roleId: string): Promise<RoleVmSummary>
   restoreSnapshot(roleId: string): Promise<RoleVmSummary>
   subscribeEvents(listener: (event: VmSpaceEvent) => void): () => void

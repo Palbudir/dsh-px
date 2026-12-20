@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { cardStyle, controlStyle } from '../../shared/ui'
-import type { RoleVmHostStatus, RoleVmPresetInfo, RoleVmSummary } from '../../shared/role-vm-contract'
+import type {
+  RoleVmBgJob,
+  RoleVmBgOutput,
+  RoleVmDropzoneListing,
+  RoleVmHostStatus,
+  RoleVmPresetInfo,
+  RoleVmSummary
+} from '../../shared/role-vm-contract'
 
 const STATE_LABEL: Record<string, string> = {
   unprovisioned: '未初始化（支持一键下载 Alpine 轻量环境或导入自定义镜像）',
@@ -15,20 +22,27 @@ export function ComputerVmSection({
   vmHost,
   vmPresets,
   roleVm,
+  roleVmBgJobs,
+  roleVmDropzone,
   busy,
-  onAct
+  onAct,
+  onReadBgJob
 }: {
   enabled: boolean
   revision: number
   vmHost?: RoleVmHostStatus
   vmPresets?: RoleVmPresetInfo[]
   roleVm?: RoleVmSummary
+  roleVmBgJobs?: RoleVmBgJob[]
+  roleVmDropzone?: RoleVmDropzoneListing
   busy: boolean
   onAct: (action: Record<string, unknown>) => Promise<boolean | void>
+  onReadBgJob?: (jobId: string) => Promise<RoleVmBgOutput | undefined>
 }): unknown {
   const [rootfsPath, setRootfsPath] = useState('')
   const [returnNote, setReturnNote] = useState('')
   const [showCustomImport, setShowCustomImport] = useState(false)
+  const [bgPreview, setBgPreview] = useState<RoleVmBgOutput | null>(null)
   const alpine = vmPresets?.[0]
 
   return (
@@ -179,8 +193,96 @@ export function ComputerVmSection({
               >
                 回滚快照
               </button>
+              <button
+                type="button"
+                disabled={busy || roleVm.state === 'stopped'}
+                onClick={() => void onAct({ action: 'vm-sync-dropzone' })}
+                style={controlStyle}
+              >
+                同步交换区
+              </button>
             </div>
           )}
+          {roleVm.state !== 'unprovisioned' && roleVmDropzone ? (
+            <div style={{ marginTop: 6, opacity: 0.8 }}>
+              交换区：收件箱 {roleVmDropzone.inbox.length} 文件 · 发件箱 {roleVmDropzone.outbox.length} 文件
+            </div>
+          ) : null}
+          {roleVm.state !== 'unprovisioned' && roleVmBgJobs && roleVmBgJobs.length > 0 ? (
+            <div style={{ marginTop: 8 }}>
+              <div style={{ fontWeight: 600, marginBottom: 4 }}>
+                虚拟空间后台作业（{roleVmBgJobs.length}）
+              </div>
+              {roleVmBgJobs.map((job) => (
+                <div
+                  key={job.jobId}
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 6,
+                    alignItems: 'center',
+                    marginBottom: 4
+                  }}
+                >
+                  <code>{job.jobId}</code>
+                  <span>{job.status === 'running' ? '运行中' : `已退出(${job.exitCode ?? 0})`}</span>
+                  <span style={{ opacity: 0.82 }}>{job.command.slice(0, 60)}</span>
+                  {onReadBgJob ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void onReadBgJob(job.jobId).then((out) => {
+                          if (out) {
+                            setBgPreview(out)
+                          }
+                        })
+                      }
+                      style={controlStyle}
+                    >
+                      查看日志
+                    </button>
+                  ) : null}
+                  {job.status === 'running' ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void onAct({ action: 'vm-bg-stop', jobId: job.jobId })}
+                      style={controlStyle}
+                    >
+                      停止
+                    </button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {bgPreview ? (
+            <div style={{ marginTop: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>
+                  作业日志：<code>{bgPreview.jobId}</code>
+                  {bgPreview.truncated ? '（已截断尾部）' : ''}
+                </span>
+                <button type="button" onClick={() => setBgPreview(null)} style={controlStyle}>
+                  关闭日志
+                </button>
+              </div>
+              <pre
+                style={{
+                  margin: '4px 0 0',
+                  padding: 8,
+                  maxHeight: 180,
+                  overflow: 'auto',
+                  whiteSpace: 'pre-wrap',
+                  background: 'rgba(128,128,128,0.08)',
+                  borderRadius: 6
+                }}
+              >
+                {bgPreview.output || '（暂无输出）'}
+              </pre>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

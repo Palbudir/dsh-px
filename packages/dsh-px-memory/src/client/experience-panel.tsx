@@ -34,6 +34,16 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+function defaultShareForBaseKey(baseKey?: string): string {
+  if (baseKey?.startsWith('custom:')) {
+    return 'role'
+  }
+  if (baseKey?.startsWith('user-dsh:')) {
+    return 'global'
+  }
+  return 'project'
+}
+
 /** A short review flow, backed by native Skills records and native background Jobs. */
 export function ExperiencePanel({
   sessionId,
@@ -71,9 +81,7 @@ export function ExperiencePanel({
   const [generation, setGeneration] = useState(0)
   const [selected, setSelected] = useState<ExperienceDraftDetailData | null>(saved?.selected ?? null)
   const [body, setBody] = useState(saved?.body ?? '')
-  const [share, setShare] = useState(
-    saved?.selected?.value?.draft?.baseKey?.startsWith('user-dsh:') ? 'global' : 'project'
-  )
+  const [share, setShare] = useState(defaultShareForBaseKey(saved?.selected?.value?.draft?.baseKey))
   const [evidence, setEvidence] = useState<ExperienceEvidence | null>(null)
   const lifetime = useRef<AbortController | null>(null)
   const actionEpoch = useRef(0)
@@ -258,7 +266,7 @@ export function ExperiencePanel({
       }
       setSelected(next)
       setBody(next.value.draft.content)
-      setShare(next.value.draft.baseKey?.startsWith('user-dsh:') ? 'global' : 'project')
+      setShare(defaultShareForBaseKey(next.value.draft.baseKey))
       setEvidence(null)
     })
   const inspectSuggestion = (suggestion: ExperienceSuggestion) =>
@@ -382,8 +390,12 @@ export function ExperiencePanel({
               setSelected(null)
               setNotice(
                 result.discovery === 'ready'
-                  ? '已采纳，原生 Skills 已发现新内容。'
-                  : '已写入共享 Skill，原生列表尚未确认更新，请稍后刷新。'
+                  ? share === 'role'
+                    ? '已采纳为角色私有 Skill，原生 Skills 已发现新内容。'
+                    : '已采纳，原生 Skills 已发现新内容。'
+                  : share === 'role'
+                    ? '已写入角色私有 Skill，原生列表尚未确认更新，请稍后刷新。'
+                    : '已写入共享 Skill，原生列表尚未确认更新，请稍后刷新。'
               )
               await onAdopted()
             })

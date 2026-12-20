@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync } from 'node:fs'
 import type {
   PxRoleVmService,
   RoleVmBgJob,
@@ -17,6 +16,7 @@ import type {
 } from '../../shared/role-vm-contract'
 import { ComputerUseRefusal } from './runtime'
 import { RoleVmBackgroundJobs } from './vm-background-jobs'
+import { RoleVmDropzoneSync } from './vm-dropzone-sync'
 import {
   ensureRootfsPreset,
   listRoleVmPresets,
@@ -26,14 +26,11 @@ import {
 import { launchTakeoverTerminal, type TakeoverTerminalLauncher } from './vm-takeover-terminal'
 import {
   defaultWslRunner,
-  enforceWslIsolationConfig,
   fallbackWslHostStatus,
   listDropzoneFiles,
   MAX_EXEC_OUTPUT_BYTES,
-  MAX_EXEC_TIMEOUT_MS,
   probeWslHostStatus,
   readDropzoneFile,
-  roleVmDistroName,
   roleVmStorageDir,
   validRoleId,
   writeDropzoneFile,
@@ -45,6 +42,7 @@ import {
   importVmSnapshot,
   loadPersistedVmRecords,
   persistVmRecord,
+  provisionVmDistro,
   type PersistedVmRecord
 } from './vm-wsl-state'
 
@@ -67,6 +65,7 @@ export class RoleVmManager implements PxRoleVmService {
   private readonly listeners = new Set<(event: VmSpaceEvent) => void>()
   private readonly records: Map<string, PersistedVmRecord>
   private readonly bgJobs: RoleVmBackgroundJobs
+  private readonly dropzoneSync: RoleVmDropzoneSync
   private hostStatusCache?: { value: RoleVmHostStatus; at: number }
   private hostStatusPending?: Promise<RoleVmHostStatus>
   private toolEnabled = false
@@ -79,6 +78,7 @@ export class RoleVmManager implements PxRoleVmService {
   ) {
     mkdirSync(rootDir, { recursive: true })
     this.bgJobs = new RoleVmBackgroundJobs(this.runner)
+    this.dropzoneSync = new RoleVmDropzoneSync(this.rootDir, this.runner)
     this.records = loadPersistedVmRecords(rootDir)
   }
 
@@ -182,32 +182,8 @@ export class RoleVmManager implements PxRoleVmService {
 
   async provision(roleId: string, rootfsArchivePath: string): Promise<RoleVmSummary> {
     const valid = validRoleId(roleId)
-    if (!rootfsArchivePath || !existsSync(rootfsArchivePath) || !lstatSync(rootfsArchivePath).isFile()) {
-      throw new Error('根镜像压缩包不存在或不是常规文件')
-    }
-    const dir = roleVmStorageDir(this.rootDir, valid)
-    const vhdxDir = join(dir, 'vhdx')
-    mkdirSync(vhdxDir, { recursive: true })
-    mkdirSync(join(dir, 'dropzone', 'inbox'), { recursive: true })
-    mkdirSync(join(dir, 'dropzone', 'outbox'), { recursive: true })
-    mkdirSync(join(dir, 'snapshots'), { recursive: true })
-
-    const distroName = roleVmDistroName(valid)
-    const imported = await this.runner(
-      ['--import', distroName, vhdxDir, rootfsArchivePath, '--version', '2'],
-      { timeoutMs: MAX_EXEC_TIMEOUT_MS, utf16Output: true }
-    )
-    if (imported.code !== 0) {
-      throw new Error(`导入角色虚拟空间失败：${imported.stderr.trim() || imported.stdout.trim()}`)
-    }
-    try {
-      await enforceWslIsolationConfig(this.runner, distroName)
-    } catch (error) {
-      await this.runner(['--unregister', distroName], { timeoutMs: 30_000, utf16Output: true }).catch(
-        () => {}
-      )
-      throw error
-    }
+    const distroName = await provisionVmDistro(this.runner, this.rootDir, valid, rootfsArchivePath)
+    this.dropzoneSync.resetRole(valid)
     this.saveRecord({
       schemaVersion: 1,
       roleId: valid,
@@ -239,6 +215,7 @@ export class RoleVmManager implements PxRoleVmService {
     if (this.records.get(valid)?.state === 'taken-over') {
       throw new ComputerUseRefusal('用户正在接管此角色的专属虚拟空间，已取消启动切换。')
     }
+    await this.dropzoneSync.pushInbox(valid, saved.distroName).catch(() => {})
     this.saveRecord({
       ...saved,
       state: 'running',
@@ -251,6 +228,7 @@ export class RoleVmManager implements PxRoleVmService {
   async stop(roleId: string): Promise<RoleVmSummary> {
     const { valid, saved } = this.requireRecord(roleId)
     await this.bgJobs.stopAllForRole(valid)
+    this.dropzoneSync.resetRole(valid)
     const terminated = await this.runner(['--terminate', saved.distroName], {
       timeoutMs: 15_000,
       utf16Output: true
@@ -285,6 +263,7 @@ export class RoleVmManager implements PxRoleVmService {
     ) {
       throw new Error('虚拟空间工作目录必须是合法的 Linux 绝对路径')
     }
+    await this.dropzoneSync.pushInbox(latest.roleId, latest.distroName)
     const args = [
       '-d',
       latest.distroName,
@@ -295,6 +274,7 @@ export class RoleVmManager implements PxRoleVmService {
       command
     ]
     const out = await this.runner(args, { signal: options.signal, timeoutMs: options.timeoutMs })
+    await this.pullGuestOutboxAndNotify(latest.roleId, latest.distroName).catch(() => {})
     const truncated =
       out.truncated === true ||
       out.stdout.length > MAX_EXEC_OUTPUT_BYTES ||
@@ -309,6 +289,7 @@ export class RoleVmManager implements PxRoleVmService {
 
   async execBackground(roleId: string, command: string, options?: { cwd?: string }): Promise<RoleVmBgJob> {
     const latest = await this.ensureRunnable(roleId)
+    await this.dropzoneSync.pushInbox(latest.roleId, latest.distroName)
     return this.bgJobs.execBackground(latest.distroName, latest.roleId, command, options)
   }
 
@@ -350,6 +331,7 @@ export class RoleVmManager implements PxRoleVmService {
       saved.state === 'taken-over'
         ? this.toSummary(valid)
         : this.requestTakeover(valid, reason?.trim() || '用户打开交互式接管终端')
+    await this.dropzoneSync.pushInbox(valid, summary.distroName).catch(() => {})
     const res = await launchTakeoverTerminal(
       summary.distroName,
       valid,
@@ -372,17 +354,44 @@ export class RoleVmManager implements PxRoleVmService {
     return this.toSummary(valid)
   }
 
-  dropFile(roleId: string, box: 'inbox' | 'outbox', fileName: string, content: string): RoleVmDropzoneEntry {
-    const entry = writeDropzoneFile(this.rootDir, roleId, box, fileName, content)
-    if (box === 'inbox') {
+  private async pullGuestOutboxAndNotify(roleId: string, distroName: string): Promise<void> {
+    const arrived = await this.dropzoneSync.pullOutbox(roleId, distroName)
+    for (const entry of arrived) {
       this.emitEvent(
         roleId,
+        'dropzone-arrival',
+        `虚拟空间发件箱收到产出文件：${entry.name}（${entry.bytes} 字节）`,
+        entry.name
+      )
+    }
+  }
+
+  dropFile(roleId: string, box: 'inbox' | 'outbox', fileName: string, content: string): RoleVmDropzoneEntry {
+    const valid = validRoleId(roleId)
+    const entry = writeDropzoneFile(this.rootDir, valid, box, fileName, content)
+    if (box === 'inbox') {
+      this.emitEvent(
+        valid,
         'dropzone-arrival',
         `新文件已投递至交换区收件箱：${fileName}（${entry.bytes} 字节）`,
         fileName
       )
+      const saved = this.records.get(valid)
+      if (saved && (saved.state === 'running' || saved.state === 'taken-over')) {
+        void this.dropzoneSync.pushInbox(valid, saved.distroName).catch(() => {})
+      }
     }
     return entry
+  }
+
+  async syncDropzone(roleId: string): Promise<RoleVmDropzoneListing> {
+    const valid = validRoleId(roleId)
+    const saved = this.records.get(valid)
+    if (saved && (saved.state === 'running' || saved.state === 'taken-over')) {
+      await this.dropzoneSync.pushInbox(valid, saved.distroName)
+      await this.pullGuestOutboxAndNotify(valid, saved.distroName)
+    }
+    return listDropzoneFiles(this.rootDir, valid)
   }
 
   listDropzone(roleId: string): RoleVmDropzoneListing {
@@ -403,6 +412,7 @@ export class RoleVmManager implements PxRoleVmService {
   async restoreSnapshot(roleId: string): Promise<RoleVmSummary> {
     const { valid, saved } = this.requireRecord(roleId)
     await this.bgJobs.stopAllForRole(valid)
+    this.dropzoneSync.resetRole(valid)
     await importVmSnapshot(this.runner, roleVmStorageDir(this.rootDir, valid), saved.distroName)
     this.saveRecord({
       ...saved,
@@ -420,6 +430,7 @@ export class RoleVmManager implements PxRoleVmService {
 
   async dispose(): Promise<void> {
     await this.bgJobs.stopAll()
+    this.dropzoneSync.clearAll()
     this.listeners.clear()
   }
 }
