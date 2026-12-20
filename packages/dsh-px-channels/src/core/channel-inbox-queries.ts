@@ -160,6 +160,37 @@ export function queryObservedMembers(db: DatabaseSync, limit = 20) {
     })
 }
 
+export function queryObservedDirectChats(
+  db: DatabaseSync,
+  limit = 50
+): Array<{
+  actorId: string
+  conversationId: string
+  at: string
+}> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+    throw Error('私聊读取数量无效')
+  }
+  return db
+    .prepare(
+      "SELECT metadata FROM channel_messages WHERE json_extract(metadata,'$.kind')='direct' AND seq IN (SELECT max(seq) FROM channel_messages WHERE json_extract(metadata,'$.kind')='direct' GROUP BY json_extract(metadata,'$.conversationId')) ORDER BY seq DESC LIMIT ?"
+    )
+    .all(limit)
+    .map((row) => {
+      const source = JSON.parse(String(row.metadata)) as {
+        actorId?: unknown
+        conversationId?: unknown
+        at?: unknown
+      }
+      return {
+        actorId: String(source.actorId ?? ''),
+        conversationId: String(source.conversationId ?? ''),
+        at: String(source.at ?? '')
+      }
+    })
+    .filter((item) => item.actorId.length > 0 && item.conversationId.length > 0)
+}
+
 export function queryQueuedReplies(db: DatabaseSync, limit = 100, afterSequence = 0) {
   if (
     !Number.isSafeInteger(limit) ||

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { requestJson } from '../../../shared/client-http'
 import type { RoleHubView as HubView } from '../role/role-hub'
 import { RoleResourcesPanel } from './role-resources-panel'
+import { RoleSchedulesCard } from './role-schedules-card'
 import { savedRole, rememberRole, notifyRoleCatalogChanged } from './role-navigation-client'
 
 type ValueChangeEvent = { target: { value: string } }
@@ -222,6 +223,7 @@ export function RoleHubPanel({
               用此角色新建会话
             </button>
           </div>
+          <RoleSchedulesCard roles={view.roles} />
           <h3>{selected?.name}的会话</h3>
           {!selected?.archived && (
             <details style={{ marginBottom: 16 }}>

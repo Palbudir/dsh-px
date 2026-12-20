@@ -31,6 +31,7 @@ import {
 } from './host/memory-services'
 import { registerMemoryContextAndTools } from './host/memory-tools'
 import { registerMemoryHttp } from './host/memory-http'
+import { registerScheduleRoleRuntime } from './host/schedule-role-runtime'
 
 export const name = 'dsh-px-memory'
 export const inject: string[] = []
@@ -311,6 +312,7 @@ export function apply(ctxInput: unknown): void {
   })
   ctx.effect(() => installRoleSkillProviders(ctx, store, root), 'memory: private Skills lifecycle')
 
+  registerScheduleRoleRuntime(ctx, join(root, 'storages', name, 'schedule-roles.json'), store)
   registerMemoryContextAndTools({ ctx, store, identity, history, hot, segments })
   registerMemoryHttp({ ctx, root, store, knowledge, channelNotes, history, hot, segments, modelContinuation })
 }

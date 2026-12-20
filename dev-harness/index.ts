@@ -13,6 +13,7 @@ import {
 import { runSoakEngine } from './soak-engine'
 import { runCapabilityEngine } from './capability-engine'
 import { runRoleLifecycleEngine } from './role-lifecycle-engine'
+import { runEvalBenchmarkEngine } from './eval-benchmark-engine'
 import { runReproExtractorEngine } from './repro-extractor'
 import { runLiveEvalEngine } from './live-eval-engine'
 import { printHarnessSummary, writeHarnessReport } from './report'
@@ -49,6 +50,8 @@ export async function runDevHarness(options: HarnessRunOptions = {}): Promise<Ha
         engines.push(await runCapabilityEngine(suiteDir))
       } else if (suite === 'role-lifecycle') {
         engines.push(await runRoleLifecycleEngine(suiteDir))
+      } else if (suite === 'role-eval') {
+        engines.push(await runEvalBenchmarkEngine(suiteDir))
       } else if (suite === 'repro-extractor') {
         engines.push(await runReproExtractorEngine(suiteDir))
       } else if (suite === 'live-eval') {

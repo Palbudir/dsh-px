@@ -63,6 +63,10 @@ export interface RigAgent {
   session: RigSession
   ctx: {
     get: (name: string) => unknown
+    tools?: {
+      restrict: (policy: { allow?: readonly string[]; deny?: readonly string[] }) => () => void
+      guard: (fn: (exec: RigToolExec) => string | undefined | void) => () => void
+    }
     inject: (
       deps: string[],
       cb: (scoped: unknown) => unknown
@@ -159,6 +163,11 @@ export class DevHostRig {
   private readonly sessionsMap = new Map<string, RigSession>()
   private readonly agentsMap = new Map<string, RigAgent>()
   private readonly agentSkills = new Map<string, AgentSkillSlot[]>()
+  private readonly agentRestrictions = new Map<
+    string,
+    Array<{ allow?: readonly string[]; deny?: readonly string[] }>
+  >()
+  private readonly agentGuards = new Map<string, Array<(exec: RigToolExec) => string | undefined | void>>()
   private readonly turnNumbers = new Map<string, number>()
   private readonly configEntry = {
     entry: {
@@ -520,12 +529,38 @@ export class DevHostRig {
     this.sessionsMap.set(id, session)
     const slots: AgentSkillSlot[] = []
     this.agentSkills.set(id, slots)
+    const restrictions: Array<{ allow?: readonly string[]; deny?: readonly string[] }> = []
+    const localGuards: Array<(exec: RigToolExec) => string | undefined | void> = []
+    this.agentRestrictions.set(id, restrictions)
+    this.agentGuards.set(id, localGuards)
+
+    const agentTools = {
+      restrict: (policy: { allow?: readonly string[]; deny?: readonly string[] }) => {
+        restrictions.push(policy)
+        return () => {
+          const idx = restrictions.indexOf(policy)
+          if (idx >= 0) {
+            restrictions.splice(idx, 1)
+          }
+        }
+      },
+      guard: (fn: (exec: RigToolExec) => string | undefined | void) => {
+        localGuards.push(fn)
+        return () => {
+          const idx = localGuards.indexOf(fn)
+          if (idx >= 0) {
+            localGuards.splice(idx, 1)
+          }
+        }
+      }
+    }
 
     const agent: RigAgent = {
       id,
       session,
       ctx: {
-        get: (name: string) => this.services.get(name),
+        get: (name: string) => (name === 'tools' ? agentTools : this.services.get(name)),
+        tools: agentTools,
         inject: (_deps, callback) => {
           let disposed = false
           const scoped = {
@@ -602,7 +637,11 @@ export class DevHostRig {
   startTurn(agent: RigAgent, userText: string, source: unknown = { kind: 'user' }): RigHistoryEvent {
     const nextTurn = (this.turnNumbers.get(agent.id) ?? 0) + 1
     this.appendEvent(agent.id, { type: 'turn/start', data: { turn: nextTurn } })
-    this.emit('agent/inbox/claimed', { agent, message: { source }, turn: nextTurn })
+    this.emit('agent/inbox/claimed', {
+      agent,
+      message: { content: [{ type: 'text', text: userText }], source },
+      turn: nextTurn
+    })
     return this.appendEvent(agent.id, {
       type: 'user/message',
       data: {
@@ -610,6 +649,17 @@ export class DevHostRig {
         source
       }
     })
+  }
+
+  finishTurn(agent: RigAgent, assistantText?: string, reasonKind = 'completed'): void {
+    if (assistantText) {
+      this.appendEvent(agent.id, {
+        type: 'assistant/message',
+        data: { content: [{ type: 'text', text: assistantText }] }
+      })
+    }
+    this.appendEvent(agent.id, { type: 'turn/end', data: { reason: { kind: reasonKind } } })
+    this.emit('agent/turn-stopping', { agent, signal: new AbortController().signal })
   }
 
   disposeSession(sessionId: string): void {
@@ -622,6 +672,8 @@ export class DevHostRig {
       slot.controller.abort()
     }
     this.agentSkills.delete(sessionId)
+    this.agentRestrictions.delete(sessionId)
+    this.agentGuards.delete(sessionId)
     this.agentsMap.delete(sessionId)
     this.turnNumbers.delete(sessionId)
   }
@@ -651,7 +703,9 @@ export class DevHostRig {
           text: typeof entry.text === 'function' ? entry.text({ agent }) : entry.text
         }))
         .filter((item) => item.text.length > 0)
-      const tools = [...this.toolMap.values()].map((t) => ({ name: t.name, description: t.description }))
+      const tools = [...this.toolMap.values()]
+        .filter((t) => this.isToolAllowedForAgent(agent.id, t.name))
+        .map((t) => ({ name: t.name, description: t.description }))
       return {
         sections,
         contexts,
@@ -674,6 +728,32 @@ export class DevHostRig {
     return dispatch()
   }
 
+  private isToolAllowedForAgent(agentId: string, toolName: string): boolean {
+    for (const policy of this.agentRestrictions.get(agentId) ?? []) {
+      if (policy.allow && !policy.allow.includes(toolName)) {
+        return false
+      }
+      if (policy.deny?.includes(toolName)) {
+        return false
+      }
+    }
+    return true
+  }
+
+  provideCustomService(name: string, service: unknown): void {
+    this.services.set(name, service)
+    this.flushPendingInjects()
+  }
+
+  registerCustomTool(spec: RigToolSpec): () => void {
+    this.toolMap.set(spec.name, spec)
+    return () => {
+      if (this.toolMap.get(spec.name) === spec) {
+        this.toolMap.delete(spec.name)
+      }
+    }
+  }
+
   checkToolGuards(name: string, args: unknown, agent: RigAgent): string | undefined {
     const exec: RigToolExec = {
       name,
@@ -681,11 +761,18 @@ export class DevHostRig {
       agent,
       signal: new AbortController().signal
     }
-    for (const guard of this.toolGuards) {
-      const denial = guard(exec)
-      if (denial) {
+    for (const guard of [...(this.agentGuards.get(agent.id) ?? []), ...this.toolGuards]) {
+      const denial = guard(exec) as unknown
+      if (typeof denial === 'string' && denial) {
         return denial
       }
+      if (denial && typeof denial === 'object') {
+        const reason = (denial as { reason?: unknown; message?: unknown }).reason
+        return typeof reason === 'string' && reason ? reason : JSON.stringify(denial)
+      }
+    }
+    if (!this.isToolAllowedForAgent(agent.id, name)) {
+      return `工具 ${name} 在当前会话不可用`
     }
     return undefined
   }
@@ -703,13 +790,77 @@ export class DevHostRig {
     if (!spec) {
       throw new Error(`Tool not registered: ${name}`)
     }
+    const callId = `call-${agent.session.events.length + 1}`
     const exec: RigToolExec = {
       name,
       arguments: args,
       agent,
       signal: new AbortController().signal
     }
+    const preListeners = [...(this.listeners.get('tools/pre-execute') ?? [])]
+    if (preListeners.length > 0) {
+      let preBlocked: string | undefined
+      const preCtx = {
+        tool: spec,
+        name,
+        input: args,
+        arguments: args,
+        agent,
+        session: agent.session,
+        callId,
+        signal: exec.signal
+      }
+      let idx = 0
+      const runPre = async (): Promise<unknown> => {
+        if (idx >= preListeners.length) {
+          return undefined
+        }
+        const fn = preListeners[idx++]
+        return fn(preCtx, runPre)
+      }
+      try {
+        const preRes = await runPre()
+        if (preRes && typeof preRes === 'object') {
+          const obj = preRes as { kind?: unknown; deny?: unknown; reason?: unknown; error?: unknown }
+          if (obj.kind === 'deny' || obj.kind === 'cancel' || obj.kind === 'block') {
+            preBlocked = String(obj.reason ?? obj.error ?? obj.kind)
+          } else if (obj.deny) {
+            preBlocked = String(obj.deny)
+          }
+        }
+      } catch (error: unknown) {
+        preBlocked = error instanceof Error ? error.message : String(error)
+      }
+      if (preBlocked) {
+        return { blocked: true, denial: preBlocked }
+      }
+    }
+    this.appendEvent(agent.id, {
+      type: 'tool/call',
+      data: { callId, name, arguments: args }
+    })
     const result = await spec.execute(args, exec)
+    const serialized = typeof result === 'string' ? result : JSON.stringify(result ?? null)
+    this.appendEvent(agent.id, {
+      type: 'tool/result',
+      data: {
+        callId,
+        name,
+        content: [{ type: 'text', text: serialized }],
+        message: {
+          role: 'tool',
+          toolCallId: callId,
+          content: [{ type: 'text', text: serialized }]
+        }
+      }
+    })
+    for (const post of [...(this.listeners.get('tools/post-execute') ?? [])]) {
+      try {
+        await post({ tool: spec, name, input: args, arguments: args, result, agent, callId })
+      } catch {
+        /* post-execute observer isolation */
+      }
+    }
     return { blocked: false, result }
   }
 

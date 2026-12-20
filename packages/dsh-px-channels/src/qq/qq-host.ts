@@ -237,6 +237,11 @@ async function activateQqHost(ctx: QqHost): Promise<void> {
       }
       return current.delegate(exec, channel, requestMessageId)
     },
+    proactiveTargets: (roleId: string) => current?.proactivePrivateTargets(roleId) ?? [],
+    deliverProactiveReport: (roleId: string, conversationId: string, text: string) =>
+      current
+        ? current.deliverProactiveReport(roleId, conversationId, text)
+        : Promise.resolve({ delivered: false, detail: 'QQ 接入未开启' }),
     activate: async (rawOwner: unknown, raw: unknown) => {
       const owner = rawOwner as QqOwnerScope
       activationProblem = undefined

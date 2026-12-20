@@ -20,6 +20,7 @@ import {
   registerChannelAudiencePolicy,
   type ChannelsAgentLike
 } from './channels-attention'
+import { createScheduleProactiveBridge } from './core/schedule-proactive-delivery'
 
 interface ChannelsPluginContext {
   inject(deps: string[], fn: (host: unknown) => unknown): void
@@ -51,6 +52,7 @@ export function registerChannels(ctxInput: unknown): void {
   const routeKey = (account: string, chat: string) => JSON.stringify([account, chat])
   let settings: NativeChannelSettings | undefined
   let available = false
+  let imService: OfficialImService | undefined
   let imConnector: OfficialImConnectorService | undefined
   let memory: ChannelsMemoryService | undefined
   let supervisor: ChannelSupervisor<ChannelAccount, FeishuChannel> | undefined
@@ -112,6 +114,17 @@ export function registerChannels(ctxInput: unknown): void {
       return runtime.tool(name, args, exec)
     }
   })
+
+  ctx.provide(
+    'pxScheduleChannels',
+    createScheduleProactiveBridge({
+      ctx,
+      runtimes,
+      getSettings: () => settings,
+      getIm: () => imService,
+      getImConnector: () => imConnector
+    })
+  )
 
   ctx.inject(['configEditor'], (hostInput) => {
     const host = hostInput as { configEditor: unknown; effect(fn: () => () => void, label: string): void }
@@ -301,6 +314,7 @@ export function registerChannels(ctxInput: unknown): void {
       )
       host.inject(['im', 'imConnector'], (transportHostInput) => {
         const transportHost = transportHostInput as TransportChannelsHost
+        imService = transportHost.im
         imConnector = transportHost.imConnector
         let current!: ChannelSupervisor<ChannelAccount, FeishuChannel>
         const router = createOfficialImRouter(transportHost, (satoriId) => {
@@ -373,6 +387,7 @@ export function registerChannels(ctxInput: unknown): void {
               supervisor = undefined
               transportSync = undefined
               available = false
+              imService = undefined
               imConnector = undefined
             }
             // A transport reload owns only transport/public-chat handles. Local task roots remain alive.
