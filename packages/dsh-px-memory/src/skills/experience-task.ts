@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { canPresentNativeTools, getHostService, presentNativeTools } from '../../../shared/host-contracts'
+import {
+  canPresentNativeTools,
+  getHostService,
+  isAgentOwnedBy,
+  presentNativeTools,
+  type HostAgentHandle,
+  type HostAgentsService
+} from '../../../shared/host-contracts'
 import { MemoryError } from '../role/store'
 import { experienceOutput } from './experience-output'
 import { redactExperienceText } from './experience-context'
@@ -10,9 +17,14 @@ export const EXPERIENCE_TASK_INSTRUCTIONS = `You are reviewing a bounded window 
 
 interface AnalysisParentLike {
   id?: string
+  ctx?: unknown
+  session?: { id: string; header?: { id: string; cwd?: string } }
   options?: {
     provider?: string
     model?: string
+  }
+  model?: {
+    current?: () => { provider?: string; model?: string } | undefined
   }
 }
 
@@ -30,6 +42,7 @@ interface AnalysisSubagentsService {
 }
 
 interface AnalysisAgentsService {
+  get?: (id: string) => unknown
   isOwnedBy?: (childId: string, parent: AnalysisParentLike) => boolean
 }
 
@@ -96,7 +109,11 @@ export async function runAnalysisTask(
   const parentAgent = parent as AnalysisParentLike | undefined
   const subagents = getHostService<AnalysisSubagentsService>(analysisHost, 'subagents')
   const agents = getHostService<AnalysisAgentsService>(analysisHost, 'agents')
-  if (!subagents?.startActivation || !agents?.isOwnedBy || typeof analysisHost.on !== 'function') {
+  if (
+    !subagents?.startActivation ||
+    (!agents?.get && !agents?.isOwnedBy) ||
+    typeof analysisHost.on !== 'function'
+  ) {
     throw new MemoryError('原生后台智能体服务暂不可用', 503)
   }
   if (!parentAgent?.id || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 100_000) {
@@ -130,9 +147,10 @@ export async function runAnalysisTask(
   }
   try {
     const llm = getHostService<AnalysisLlmService>(analysisHost, 'llm')
-    const info = options.fast
-      ? await llm?.resolveModelInfo?.(parentAgent.options?.provider, parentAgent.options?.model, combined)
-      : undefined
+    const currentModel = parentAgent.model?.current?.()
+    const routeProvider = currentModel?.provider ?? parentAgent.options?.provider
+    const routeModel = currentModel?.model ?? parentAgent.options?.model
+    const info = options.fast ? await llm?.resolveModelInfo?.(routeProvider, routeModel, combined) : undefined
     const fastEffort = ['off', 'none'].find((effortId) =>
       info?.reasoning?.efforts?.some((effort) => effort.id === effortId)
     )
@@ -152,7 +170,14 @@ export async function runAnalysisTask(
           if (agent.id !== id) {
             return
           }
-          if (!agents.isOwnedBy!(agent.id, parentAgent)) {
+          if (
+            !isAgentOwnedBy(
+              agents as unknown as HostAgentsService,
+              agent as unknown as HostAgentHandle,
+              parentAgent as unknown as HostAgentHandle,
+              analysisHost
+            )
+          ) {
             throw new MemoryError('经验任务的原生归属校验失败', 409)
           }
           const tools = getHostService<AnalysisToolsService>(agent.ctx, 'tools')
@@ -196,14 +221,12 @@ export async function runAnalysisTask(
       childId: id,
       provider: 'spawn',
       label: options.label ?? '整理工作经历',
-      request: {
-        parent: parentAgent,
-        prompt: [{ type: 'text', text: prompt }],
-        outputSchema: output.schema,
-        agentOptions: {
-          maxTokens: options.kind === 'attention' ? 1600 : 8000,
-          ...(fastEffort ? { reasoningEffort: fastEffort } : {})
-        }
+      parent: parentAgent,
+      prompt: [{ type: 'text', text: prompt }],
+      outputSchema: output.schema,
+      agentOptions: {
+        maxTokens: options.kind === 'attention' ? 1600 : 8000,
+        ...(fastEffort ? { reasoningEffort: fastEffort } : {})
       },
       signal: combined,
       delivery: 'caller'

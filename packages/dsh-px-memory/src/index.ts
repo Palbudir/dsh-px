@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import type { AudiencePolicies } from '../../shared/audience-policy'
 import {
   getHostService,
+  isAgentOwnedBy,
   type HostAgentHandle,
   type HostAgentsService,
   type HostContextLike,
@@ -137,10 +138,12 @@ export function apply(ctxInput: unknown): void {
     identity,
     (id) => getHostService<HostAgentsService>(ctx, 'agents')?.get(id),
     (child, parent) =>
-      getHostService<HostAgentsService>(ctx, 'agents')?.isOwnedBy?.(
-        child.session.id,
-        parent as HostAgentHandle
-      ) === true
+      isAgentOwnedBy(
+        getHostService<HostAgentsService>(ctx, 'agents'),
+        child as HostAgentHandle,
+        parent as HostAgentHandle,
+        ctx
+      )
   )
   ctx.effect(() => installRoleResourceAccess(ctx, resourceAccess), 'memory: role resource access')
 

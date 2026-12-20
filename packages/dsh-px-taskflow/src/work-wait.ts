@@ -12,6 +12,13 @@ interface WaitHost {
   jobs?: any
   agentTeams?: any
 }
+interface SubagentsWaitLike {
+  rootOf?: (agent: WaitAgent) => { id: string }
+  capacityOf?: (agent: WaitAgent) => { running?: number }
+}
+interface ProjectionsWaitLike {
+  onChanged?: (listener: (session: { id?: string }, key: string) => void) => () => void
+}
 export type WorkWakeReason = 'message' | 'job-change' | 'team-change' | 'timeout' | 'no-progress'
 export interface WorkWake {
   reason: WorkWakeReason
@@ -99,6 +106,44 @@ export async function waitForNativeWork(
               rejectWake(error)
             }
           })
+      }
+    } else {
+      const subagents = getHostService<SubagentsWaitLike>(host, 'subagents')
+      if (typeof subagents?.capacityOf === 'function') {
+        let rootId = agent.id
+        let initialRunning = 0
+        try {
+          const root = subagents.rootOf ? subagents.rootOf(agent) : agent
+          rootId = root.id
+          initialRunning = subagents.capacityOf(agent)?.running ?? 0
+          peerActive = initialRunning > (root === agent ? 0 : 1)
+        } catch {
+          peerActive = false
+        }
+        if (peerActive) {
+          cleanup.push(
+            host.on('subagent/end', (info: { parentSessionId?: string } | undefined) => {
+              const currentRunning = subagents.capacityOf?.(agent)?.running ?? initialRunning
+              if (
+                info?.parentSessionId === rootId ||
+                info?.parentSessionId === agent.id ||
+                currentRunning < initialRunning
+              ) {
+                finish('team-change')
+              }
+            })
+          )
+          const projections = getHostService<ProjectionsWaitLike>(host, 'sessionProjections')
+          if (typeof projections?.onChanged === 'function') {
+            cleanup.push(
+              projections.onChanged((session, key) => {
+                if (key === 'agentTeam' && session?.id === rootId) {
+                  finish('team-change')
+                }
+              })
+            )
+          }
+        }
       }
     }
     if (agent.inbox?.nextStep?.length) finish('message')

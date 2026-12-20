@@ -63,7 +63,7 @@ export interface TaskSessionsService extends Pick<SessionStore, 'flush'> {
 export interface TaskAgentsService {
   get(id: string): Agent | undefined
   list(): Agent[]
-  isOwnedBy(sessionId: string, candidate: Agent): boolean
+  isOwnedBy?(sessionId: string, candidate: Agent): boolean
   withoutInitiator<T>(fn: () => Promise<T>): Promise<T>
   resume(options: Record<string, unknown>): Promise<TaskAgentHandle>
   create(options: Record<string, unknown>): Promise<TaskAgentHandle>

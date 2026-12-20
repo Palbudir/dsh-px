@@ -37,6 +37,7 @@ export interface HostSessionHeader {
   cwd?: string
   parentSession?: string
   origin?: string
+  delegationDepth?: number
   agentPreset?: string
 }
 
@@ -67,6 +68,9 @@ export interface HostAgentHandle {
   ctx: HostContextLike
   session: HostSessionHandle
   options?: Record<string, unknown>
+  model?: {
+    current?: () => { provider?: string; model?: string; reasoningEffort?: string } | undefined
+  }
   inbox?: {
     nextTurn: unknown[]
     nextStep: unknown[]
@@ -354,4 +358,86 @@ export function restrictAgentTools(agentCtx: unknown, deny: readonly string[]): 
   } catch {
     return undefined
   }
+}
+
+interface SubagentRootLookupLike {
+  rootOf?: (caller: HostAgentHandle) => HostAgentHandle
+}
+
+interface LiveSessionLookupLike {
+  get?: (id: string) => HostSessionHandle | undefined
+}
+
+/**
+ * Determine whether a live agent is an owned subagent descendant of `parent`.
+ * Supports DSH 0.3.0-rc.4 (durable `origin === 'subagent'` + `parentSession` lineage and
+ * `subagents.rootOf`) while retaining `agents.isOwnedBy` fallback for legacy unit-test mocks.
+ */
+export function isAgentOwnedBy(
+  agents: HostAgentsService | undefined,
+  childOrId: HostAgentHandle | string | undefined,
+  parent: HostAgentHandle | undefined,
+  host?: unknown
+): boolean {
+  if (!agents || !parent) {
+    return false
+  }
+  const parentId = parent.id ?? parent.session?.id
+  if (!parentId) {
+    return false
+  }
+  if (typeof agents.get === 'function' && agents.get(parentId) !== parent) {
+    return false
+  }
+  const childId = typeof childOrId === 'string' ? childOrId : (childOrId?.id ?? childOrId?.session?.id)
+  if (!childId || childId === parentId) {
+    return false
+  }
+  if (typeof agents.isOwnedBy === 'function') {
+    return agents.isOwnedBy(childId, parent) === true
+  }
+  const child = typeof childOrId === 'object' && childOrId !== null ? childOrId : agents.get?.(childId)
+  if (!child || child === parent) {
+    return false
+  }
+  if (typeof agents.get === 'function' && agents.get(childId) !== child) {
+    return false
+  }
+  const lookupHost = host ?? parent.ctx
+  const sessions = getHostService<LiveSessionLookupLike>(lookupHost, 'sessions')
+  const visited = new Set<string>([childId])
+  let cursorHeader: HostSessionHeader | undefined = child.session?.header
+  for (let hop = 0; hop < 32; hop += 1) {
+    if (cursorHeader?.origin !== 'subagent') {
+      break
+    }
+    const nextParentId: string | undefined = cursorHeader.parentSession
+    if (typeof nextParentId !== 'string' || !nextParentId) {
+      break
+    }
+    if (nextParentId === parentId) {
+      return true
+    }
+    if (visited.has(nextParentId)) {
+      break
+    }
+    visited.add(nextParentId)
+    const nextAgent: HostAgentHandle | undefined = agents.get?.(nextParentId)
+    const nextSession: HostSessionHandle | undefined = nextAgent?.session ?? sessions?.get?.(nextParentId)
+    if (!nextSession?.header) {
+      break
+    }
+    cursorHeader = nextSession.header
+  }
+  const subagents = getHostService<SubagentRootLookupLike>(lookupHost, 'subagents')
+  if (typeof subagents?.rootOf === 'function') {
+    try {
+      if (subagents.rootOf(parent) === parent && subagents.rootOf(child) === parent) {
+        return true
+      }
+    } catch {
+      return false
+    }
+  }
+  return false
 }

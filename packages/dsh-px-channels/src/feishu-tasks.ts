@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { ChannelInbox, type PendingChannelMessage } from './core/channel-inbox'
 import { ChannelDispatch } from './core/channel-dispatch'
-import { stopNativeTaskActors } from './core/native-task-stop'
+import { isTaskAgentOwnedBy, stopNativeTaskActors } from './core/native-task-stop'
 import { installChannelTaskAudience } from './channel-task-audience'
 import { ChannelError, channelRoute, sameChannelAccount, type ChannelAccount } from './channel-settings'
 import type { ChannelInteractions } from './core/channel-interactions'
@@ -283,7 +283,10 @@ export class FeishuTasks {
     const parent = agents
       .list()
       .find(
-        (candidate) => candidate !== agent && agents.isOwnedBy(agent.id, candidate) && this.owns(candidate)
+        (candidate) =>
+          candidate !== agent &&
+          this.owns(candidate) &&
+          isTaskAgentOwnedBy(this.host, agents, agent, candidate)
       )
     if (parent) {
       const info = this.memory().inspect(parent.id)!
