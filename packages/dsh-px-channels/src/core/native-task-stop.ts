@@ -1,3 +1,5 @@
+import { isAgentOwnedBy, type HostAgentHandle, type HostAgentsService } from '../../../shared/host-contracts'
+
 interface ContextLike {
   get?: (key: string) => unknown
   on?: (event: string, handler: (...args: never[]) => unknown, options?: { prepend?: boolean }) => () => void
@@ -26,6 +28,15 @@ interface NativeTaskAgent {
 }
 
 const getService = (ctx: ContextLike, key: string): unknown => (ctx.get ? ctx.get(key) : ctx[key])
+
+export function isTaskAgentOwnedBy(host: unknown, agents: unknown, child: unknown, parent: unknown): boolean {
+  return isAgentOwnedBy(
+    agents as HostAgentsService | undefined,
+    child as HostAgentHandle | undefined,
+    parent as HostAgentHandle | undefined,
+    host
+  )
+}
 
 function stopAgent(agent: NativeTaskAgent) {
   try {
@@ -152,22 +163,35 @@ export async function stopNativeTaskActors(
       }
     }
     // Selected-child teardown preserves future delegation by the same live parent.
-    const parents = new Map<NativeTaskAgent, string[]>()
-    const registry = agentsRegistry()
-    for (const agent of agents) {
-      // Fresh native children need not have fork lineage; runtime ownership is authoritative.
-      const parent = agents.find((candidate) => registry?.isOwnedBy?.(agent.session.id, candidate) === true)
-      if (!parent) {
-        continue
-      }
-      const ids = parents.get(parent) ?? []
-      ids.push(agent.session.id)
-      parents.set(parent, ids)
-    }
     const subagents = getService(host, 'subagents') as
-      { drainChildren?: (parent: NativeTaskAgent, ids: string[]) => Promise<unknown> } | undefined
+      | {
+          drainDescendants?: (parents: readonly NativeTaskAgent[]) => Promise<unknown>
+          drainChildren?: (parent: NativeTaskAgent, ids: string[]) => Promise<unknown>
+        }
+      | undefined
     const draining: Promise<unknown>[] = []
-    if (subagents?.drainChildren) {
+    if (typeof subagents?.drainDescendants === 'function') {
+      draining.push(subagents.drainDescendants(agents))
+    } else if (typeof subagents?.drainChildren === 'function') {
+      const parents = new Map<NativeTaskAgent, string[]>()
+      const registry = agentsRegistry()
+      for (const agent of agents) {
+        // Fresh native children need not have fork lineage; runtime ownership is authoritative.
+        const parent = agents.find((candidate) =>
+          isAgentOwnedBy(
+            registry as unknown as HostAgentsService | undefined,
+            agent as unknown as HostAgentHandle,
+            candidate as unknown as HostAgentHandle,
+            host
+          )
+        )
+        if (!parent) {
+          continue
+        }
+        const ids = parents.get(parent) ?? []
+        ids.push(agent.session.id)
+        parents.set(parent, ids)
+      }
       for (const [parent, ids] of parents) {
         draining.push(subagents.drainChildren(parent, ids))
       }

@@ -1,5 +1,12 @@
 /** Read native Goal/Team owners without creating a second task store or waking an agent. */
 import { readFailure } from '../../shared/session-errors'
+import {
+  buildLiveSubagentTeamMembers,
+  buildStoredTeamMembers,
+  type SessionQueryWorkLike,
+  type SubagentCatalogItemLike,
+  type SubagentsWorkLike
+} from './native-work-team'
 export interface NativeGoal {
   id: string
   revision: number
@@ -40,7 +47,7 @@ export interface NativeWork {
   }>
 }
 interface StoredCut {
-  header: { id: string; parentSession?: string }
+  header: { id: string; parentSession?: string; origin?: string }
   values: Record<string, any>
   goalFailure?: string
   ownedSubagent: boolean
@@ -75,15 +82,44 @@ export function checkpointNativeRefs(
   if (goal) native.goal = { id: goal.id, revision: goal.revision }
   if (ids.length) {
     const teams = service(host, 'agentTeams')
-    if (!teams?.membership || !teams?.getTask) throw Error('原生团队服务未启用')
-    const team = teams.membership(agent)
-    native.team = {
-      id: team.id,
-      tasks: [...new Set<string>(ids)].map((id) => {
-        const task = teams.getTask(agent, id)
-        if (!task) throw Error(`原生团队任务不存在：${id}`)
-        return { id: task.id, revision: task.revision }
-      })
+    if (teams?.membership && teams?.getTask) {
+      const team = teams.membership(agent)
+      native.team = {
+        id: team.id,
+        tasks: [...new Set<string>(ids)].map((id) => {
+          const task = teams.getTask(agent, id)
+          if (!task) {
+            throw Error(`原生团队任务不存在：${id}`)
+          }
+          return { id: task.id, revision: task.revision }
+        })
+      }
+    } else if (teams?.isEnabled && teams?.getTask) {
+      if (teams.isEnabled(agent) !== true) {
+        throw Error('原生团队服务未启用')
+      }
+      const subagents = service(host, 'subagents') as SubagentsWorkLike | undefined
+      const root = subagents?.rootOf ? subagents.rootOf(agent) : (agent as { id: string })
+      native.team = {
+        id: root.id,
+        tasks: [...new Set<string>(ids)].map((id) => {
+          let task: { id: string; revision: number; status?: string } | undefined
+          try {
+            task = teams.getTask(agent, id)
+          } catch (error) {
+            if ((error as { code?: string })?.code === 'TEAM_TASK_NOT_FOUND') {
+              throw Error(`原生团队任务不存在：${id}`)
+            }
+            throw error
+          }
+          if (!task || task.status === 'deleted') {
+            throw Error(`原生团队任务不存在：${id}`)
+          }
+          return { id: task.id, revision: task.revision }
+        })
+      }
+    } else {
+      throw Error('原生团队服务未启用')
     }
   }
   return Object.keys(native).length ? native : undefined
@@ -123,21 +159,59 @@ function teamValue(id: string, role: NativeTeam['role'], members: any[], tasks: 
   }
 }
 
-/** Uses the pinned public projection restore contract; opens only read handles and never an Agent. */
+/** Uses the pinned public projection contract; opens only read handles and never an Agent. */
 async function readCut(host: any, id: string): Promise<StoredCut> {
   const projections = service(host, 'sessionProjections')
-  if (!projections?.snapshot || !projections?.restore) throw Error('宿主未提供原生状态投影接口')
+  const query = service(host, 'sessionQuery') as SessionQueryWorkLike | undefined
+  const canReadLive =
+    typeof projections?.getProjections === 'function' || typeof projections?.snapshot === 'function'
+  if (
+    !canReadLive ||
+    (typeof query?.observeSession !== 'function' && typeof projections?.restore !== 'function')
+  ) {
+    throw Error('宿主未提供原生状态投影接口')
+  }
   const session = service(host, 'sessions')?.get(id)
   if (session) {
-    if (session.header?.isSeeded && !Number.isSafeInteger(session.inheritedEventCount))
+    if (session.header?.isSeeded && !Number.isSafeInteger(session.inheritedEventCount)) {
       throw Error('宿主未提供分叉会话的继承边界')
+    }
+    const snap =
+      typeof projections.getProjections === 'function'
+        ? projections.getProjections(session, ['goal', 'agentTeam', 'subagentCatalog'])
+        : projections.snapshot(session, ['goal', 'agentTeam'])
+    const goalState =
+      session.readonlyView?.()?.getState?.('goal')?.value ?? projections.stateOf?.(session, 'goal')
     return {
       header: session.header,
-      values: projections.snapshot(session, ['goal', 'agentTeam']).values,
-      goalFailure: projections.stateOf?.(session, 'goal')?.failure ?? undefined,
-      ownedSubagent: session
-        .snapshotEvents(session.inheritedEventCount ?? 0)
-        .some((event: any) => event.type === 'subagent/descriptor')
+      values: snap.values,
+      goalFailure: goalState?.failure ?? undefined,
+      ownedSubagent:
+        session.header?.origin === 'subagent' ||
+        session
+          .snapshotEvents(session.inheritedEventCount ?? 0)
+          .some((event: { type?: string }) => event.type === 'subagent/descriptor')
+    }
+  }
+  if (typeof query?.observeSession === 'function') {
+    const obs = await query.observeSession(id)
+    try {
+      const inherited = obs.inheritedEventCount ?? 0
+      const snap =
+        obs.projections ??
+        (typeof projections.getProjections === 'function' && obs.data
+          ? projections.getProjections(obs.data, ['goal', 'agentTeam', 'subagentCatalog'])
+          : undefined)
+      return {
+        header: obs.header,
+        values: snap?.values ?? {},
+        goalFailure: obs.data?.getState?.('goal')?.value?.failure ?? undefined,
+        ownedSubagent:
+          obs.header?.origin === 'subagent' ||
+          obs.events.slice(inherited).some((event) => event.type === 'subagent/descriptor')
+      }
+    } finally {
+      obs[Symbol.dispose]?.()
     }
   }
   const persistence = service(host, 'sessionPersistence')
@@ -252,6 +326,29 @@ export async function readNativeWork(host: any, sessionId: string, suppliedAgent
         result.team =
           error?.code === 'TEAM_NOT_MEMBER' ? unavailable('此子智能体不属于原生团队') : failure(error)
       }
+    } else if (teams?.isEnabled && teams?.listTasks) {
+      try {
+        if (teams.isEnabled(agent) !== true) {
+          result.team = { status: 'available', value: null }
+        } else {
+          const subagents = service(host, 'subagents') as SubagentsWorkLike | undefined
+          const root = subagents?.rootOf
+            ? subagents.rootOf(agent)
+            : (agent as { id: string; status?: string })
+          const role: NativeTeam['role'] = root === agent ? 'lead' : 'teammate'
+          const members = await buildLiveSubagentTeamMembers(subagents, root)
+          result.team = {
+            status: 'available',
+            value: teamValue(root.id, role, members, teams.listTasks(agent))
+          }
+        }
+      } catch (error: unknown) {
+        const code = (error as { code?: string })?.code
+        result.team =
+          code === 'TEAM_NOT_MEMBER' || code === 'UNAUTHORIZED'
+            ? unavailable('此子智能体不属于原生团队')
+            : failure(error)
+      }
     }
     return result
   }
@@ -274,8 +371,9 @@ export async function readNativeWork(host: any, sessionId: string, suppliedAgent
   }
   if (service(host, 'agentTeams') && cut.values.agentTeam !== undefined) {
     try {
-      let teamId = sessionId,
-        team = cut.values.agentTeam
+      let teamId = sessionId
+      let team = cut.values.agentTeam
+      let teamCatalog = cut.values.subagentCatalog as SubagentCatalogItemLike[] | undefined
       // A parent link alone does not make an ordinary fork a teammate: the native roster must agree.
       if (cut.header.parentSession) {
         let parent: StoredCut | undefined
@@ -284,27 +382,53 @@ export async function readNativeWork(host: any, sessionId: string, suppliedAgent
         } catch (error) {
           // Native ordinary forks remain independent roots after a parent is removed. A provider-
           // owned child must never become a new team just because its parent cannot be read.
-          if (cut.ownedSubagent || readFailure(error).status !== 404) throw error
+          if (cut.ownedSubagent || readFailure(error).status !== 404) {
+            throw error
+          }
         }
         const parentTeam = parent?.values.agentTeam
-        if (parentTeam?.failure) throw Error(parentTeam.failure)
-        if (
-          parentTeam?.members?.some(
-            (m: any) => m.id === sessionId && ['active', 'provisioning'].includes(m.phase)
+        if (parentTeam?.failure) {
+          throw Error(parentTeam.failure)
+        }
+        const parentCatalog = parent?.values.subagentCatalog as SubagentCatalogItemLike[] | undefined
+        const inLegacyRoster =
+          Array.isArray(parentTeam?.members) &&
+          parentTeam.members.some(
+            (m: { id?: string; phase?: string }) =>
+              m.id === sessionId && ['active', 'provisioning'].includes(m.phase ?? '')
           )
-        ) {
+        const inSubagentCatalog =
+          cut.ownedSubagent &&
+          parentTeam?.enabled === true &&
+          Array.isArray(parentCatalog) &&
+          parentCatalog.some((entry) => entry.id === sessionId)
+        if (inLegacyRoster || inSubagentCatalog) {
           teamId = cut.header.parentSession
           team = parentTeam
+          teamCatalog = parentCatalog
         }
       }
       if (teamId === sessionId && cut.ownedSubagent) {
         result.team = unavailable('此子智能体未归属于原生团队')
         return result
       }
-      if (team?.failure) throw Error(team.failure)
-      result.team = {
-        status: 'available',
-        value: team ? teamValue(teamId, 'stored', team.members, team.tasks) : null
+      if (team?.failure) {
+        throw Error(team.failure)
+      }
+      if (!team) {
+        result.team = { status: 'available', value: null }
+      } else if (Array.isArray(team.members)) {
+        result.team = {
+          status: 'available',
+          value: teamValue(teamId, 'stored', team.members, team.tasks ?? [])
+        }
+      } else if (team.enabled !== true && !(team.tasks?.length > 0)) {
+        result.team = { status: 'available', value: null }
+      } else {
+        result.team = {
+          status: 'available',
+          value: teamValue(teamId, 'stored', buildStoredTeamMembers(teamId, teamCatalog), team.tasks ?? [])
+        }
       }
     } catch (error) {
       result.team = failure(error)
