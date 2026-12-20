@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
-export type HarnessSuiteName = 'soak' | 'capabilities' | 'role-lifecycle' | 'repro-extractor' | 'live-eval'
+export type HarnessSuiteName =
+  'soak' | 'capabilities' | 'role-lifecycle' | 'role-eval' | 'repro-extractor' | 'live-eval'
 
 export function findRepoRoot(startDir: string): string {
   const injected = (globalThis as { __DSH_REPO__?: string }).__DSH_REPO__
@@ -28,6 +29,7 @@ export const ALL_HARNESS_SUITES: readonly HarnessSuiteName[] = [
   'soak',
   'capabilities',
   'role-lifecycle',
+  'role-eval',
   'repro-extractor'
 ]
 

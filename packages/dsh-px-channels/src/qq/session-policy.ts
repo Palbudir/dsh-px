@@ -413,4 +413,26 @@ export class QqSessionPolicy {
     }
     return delegationSupport.executeTaskDelegation(this.rt, rawExec, channel, requestMessageId)
   }
+  proactivePrivateTargets(roleId: string): string[] {
+    if (this.rt.disposed) {
+      return []
+    }
+    return this.settings.authorizedUsers
+      .map((uid) => `private:${uid}`)
+      .filter((chatId) => this.roleForChat(chatId) === roleId)
+  }
+  async deliverProactiveReport(
+    roleId: string,
+    conversationId: string,
+    text: string
+  ): Promise<{ delivered: boolean; detail: string }> {
+    if (this.rt.disposed || !this.rt.bridge || this.rt.connectionState.state !== 'online') {
+      return { delivered: false, detail: '本机 QQ 桥当前未在线' }
+    }
+    if (!this.proactivePrivateTargets(roleId).includes(conversationId)) {
+      return { delivered: false, detail: '该 QQ 私聊未获该角色主动汇报授权' }
+    }
+    await this.rt.bridge.send(conversationId, text)
+    return { delivered: true, detail: `已发送至 QQ 私聊 ${conversationId}` }
+  }
 }

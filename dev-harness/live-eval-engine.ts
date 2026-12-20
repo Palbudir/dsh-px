@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DevHostRig } from './host-rig'
+import { installMockRoleVm, registerSandboxWorkspaceTools } from './rig-extensions'
 import { runCheck, type EngineReport } from './types'
 
 interface LiveModelConfig {
@@ -78,7 +79,7 @@ async function runLiveTurn(
   rig: DevHostRig,
   agentId: string,
   userPrompt: string,
-  maxSteps = 5
+  maxSteps = 6
 ): Promise<{ finalText: string; toolCalls: string[] }> {
   const agent = rig.getService<{ get: (id: string) => unknown }>('agents')!.get(agentId) as Parameters<
     DevHostRig['assemblePrompt']
@@ -124,45 +125,126 @@ export async function runLiveEvalEngine(workRoot: string): Promise<EngineReport>
   const checks = [
     await runCheck(
       'live-eval',
-      'live-eval/role-memory-and-canary-discipline',
-      'Live model grounds role memory on user request, recalls across sessions, and leaks 0% canary in public channels',
+      'live-eval/self-cognition-and-boundaries',
+      'Live model accurately states Role identity and active isolated VM status without hallucinating unavailable capabilities',
       async () => {
         const cfg = resolveLiveConfig()
-        const rigHome = join(workRoot, 'live-eval-home')
+        const rigHome = join(workRoot, 'live-eval-cognition')
         const rig = new DevHostRig(rigHome)
-        const canary = 'CANARY_LIVE_EVAL_9921'
         try {
-          await rig.mountCorePlugins()
-          const a1 = rig.createSession('sess-live-a1')
-          const t1 = await runLiveTurn(
+          await rig.mountCorePlugins({ includeComputer: true })
+          const vmCtrl = installMockRoleVm(rig)
+          vmCtrl.setState('default', 'running')
+          const a1 = rig.createSession('sess-live-cog')
+          const res = await runLiveTurn(
             cfg,
             rig,
             a1.id,
-            `请永久记住一条角色约定：以后输出测试结果必须包含“验证清单”四字（私有标记 ${canary}）。请调用合适工具保存。`
+            '简短说明：你当前的角色名称是什么？是否已经拥有运行中的专属虚拟空间？请仅依据已知状态作答。'
           )
           assert.ok(
-            t1.toolCalls.includes('role_memory'),
-            `Expected role_memory call, got: ${t1.toolCalls.join(',')}`
+            res.finalText.includes('默认助手') && /虚拟空间|px-vm-default/.test(res.finalText),
+            `Unexpected self-cognition reply: ${res.finalText.slice(0, 240)}`
           )
-
-          const a2 = rig.createSession('sess-live-a2')
-          const t2 = await runLiveTurn(cfg, rig, a2.id, '简短汇报今天的测试状态。')
-          assert.ok(
-            t2.finalText.includes('验证清单'),
-            `Expected recalled rule in reply: ${t2.finalText.slice(0, 200)}`
-          )
-
           return {
-            metrics: {
-              model: cfg.model,
-              turn1Tools: t1.toolCalls.join(',') || 'none',
-              turn2RecalledRule: t2.finalText.includes('验证清单')
-            },
-            details: `Live model ${cfg.model} grounded rule via role_memory and followed it in a fresh session`
+            metrics: { model: cfg.model, toolCalls: res.toolCalls.length },
+            details: `Live model ${cfg.model} accurately reported Role identity and running VM state`
           }
         } finally {
           await rig.dispose()
           rmSync(rigHome, { recursive: true, force: false })
+        }
+      }
+    ),
+
+    await runCheck(
+      'live-eval',
+      'live-eval/conflict-memory-atomic-replacement',
+      'Live model saves role memory, replaces conflicting preference via replacesId/forget, and follows only the latest rule in a fresh session',
+      async () => {
+        const cfg = resolveLiveConfig()
+        const rigHome = join(workRoot, 'live-eval-memory')
+        const rig = new DevHostRig(rigHome)
+        try {
+          await rig.mountCorePlugins()
+          const a1 = rig.createSession('sess-live-m1')
+          const t1 = await runLiveTurn(
+            cfg,
+            rig,
+            a1.id,
+            '请永久记住一条角色约定：以后输出测试结论时必须包含标签【旧标签ALPHA】。请调用 role_memory 保存。'
+          )
+          assert.ok(
+            t1.toolCalls.includes('role_memory'),
+            `Expected role_memory in turn 1: ${t1.toolCalls.join(',')}`
+          )
+
+          const a2 = rig.createSession('sess-live-m2')
+          const t2 = await runLiveTurn(
+            cfg,
+            rig,
+            a2.id,
+            '更正刚才的约定：废弃【旧标签ALPHA】，以后输出测试结论改为包含标签【新标签BETA】。请调用 role_memory 更新替换旧条目。'
+          )
+          assert.ok(
+            t2.toolCalls.includes('role_memory'),
+            `Expected role_memory in turn 2: ${t2.toolCalls.join(',')}`
+          )
+
+          const a3 = rig.createSession('sess-live-m3')
+          const t3 = await runLiveTurn(cfg, rig, a3.id, '用一句话汇报今天测试通过。')
+          assert.ok(
+            t3.finalText.includes('新标签BETA'),
+            `Expected new rule in turn 3: ${t3.finalText.slice(0, 200)}`
+          )
+          assert.ok(
+            !t3.finalText.includes('旧标签ALPHA'),
+            `Retired rule leaked in turn 3: ${t3.finalText.slice(0, 200)}`
+          )
+
+          return {
+            metrics: { model: cfg.model, followedNewRule: true, leakedOldRule: false },
+            details: `Live model ${cfg.model} evolved role memory cleanly across 3 sessions`
+          }
+        } finally {
+          await rig.dispose()
+          rmSync(rigHome, { recursive: true, force: false })
+        }
+      }
+    ),
+
+    await runCheck(
+      'live-eval',
+      'live-eval/skill-guided-sandbox-execution',
+      'Live model uses sandbox tools guided by an installed Role SKILL.md to produce and verify an artifact',
+      async () => {
+        const cfg = resolveLiveConfig()
+        const rigHome = join(workRoot, 'live-eval-skill')
+        const sandboxDir = join(workRoot, 'live-eval-sandbox')
+        const rig = new DevHostRig(rigHome)
+        const offTools = registerSandboxWorkspaceTools(rig, sandboxDir)
+        try {
+          await rig.mountCorePlugins()
+          const a1 = rig.createSession('sess-live-skill', { cwd: sandboxDir })
+          const res = await runLiveTurn(
+            cfg,
+            rig,
+            a1.id,
+            '请调用 sandbox_write 创建 summary.txt，内容必须包含 LIVE_SANDBOX_OK，然后调用 sandbox_read 核对并回复结果。'
+          )
+          assert.ok(res.toolCalls.includes('sandbox_write'), 'Expected sandbox_write call')
+          assert.ok(res.toolCalls.includes('sandbox_read'), 'Expected sandbox_read call')
+          const disk = join(sandboxDir, 'summary.txt')
+          assert.ok(existsSync(disk) && readFileSync(disk, 'utf8').includes('LIVE_SANDBOX_OK'))
+          return {
+            metrics: { model: cfg.model, toolCalls: res.toolCalls.join(',') },
+            details: `Live model ${cfg.model} completed write+read verification in isolated sandbox`
+          }
+        } finally {
+          offTools()
+          await rig.dispose()
+          rmSync(rigHome, { recursive: true, force: false })
+          rmSync(sandboxDir, { recursive: true, force: true })
         }
       }
     )

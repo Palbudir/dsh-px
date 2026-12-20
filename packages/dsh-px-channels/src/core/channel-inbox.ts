@@ -23,6 +23,7 @@ import {
   queryFirstForSession,
   queryHeadMessages,
   queryNotices,
+  queryObservedDirectChats,
   queryObservedMembers,
   queryOutputScan,
   queryPendingMessages,
@@ -220,6 +221,9 @@ export class ChannelInbox {
   }
   observedMembers(limit = 20) {
     return queryObservedMembers(this.db, limit)
+  }
+  observedDirectChats(limit = 50) {
+    return queryObservedDirectChats(this.db, limit)
   }
   beginReply(callId: string, sourceId: string, sessionId: string, text: string, epoch?: string) {
     return startChannelReply(this.db, this.bounds, callId, sourceId, sessionId, text, epoch, false)
