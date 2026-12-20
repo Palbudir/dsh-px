@@ -2,78 +2,23 @@ import {
   getHostService,
   type HostAgentHandle,
   type HostContextLike,
-  type HostHttpRequest,
-  type HostHttpResponse,
   type HostSessionEvent,
   type HostSessionHandle,
-  type HostToolsService,
-  type HostWebServerService
+  type HostToolsService
 } from '../../../shared/host-contracts'
-import { rejectUnauthenticatedRequest, type HostAuthentication } from '../../../shared/request-trust'
 import {
   extractScheduleReminderInfo,
   isValidScheduleId,
-  isValidScheduleReportTarget,
-  scheduleReportTargetKey,
-  type PxChannelProactiveTarget,
-  type PxScheduleChannelsBridge,
-  type ScheduleReportTarget,
-  type ScheduleRolesHttpView,
-  type ScheduleRoleTaskView
+  type PxScheduleChannelsBridge
 } from '../../../shared/schedule-role-contract'
-import { MemoryError, MemoryStore, publicSession } from '../role/store'
+import { MemoryStore, publicSession } from '../role/store'
 import { ScheduleRoleStore } from '../role/schedule-role-store'
+import {
+  registerScheduleRoleHttp,
+  type HostScheduleServiceLike,
+  type ScheduleCatalogEntryLike
+} from './schedule-role-http'
 
-interface ScheduleTargetLike {
-  kind: 'session' | 'new_once' | 'new'
-  sessionId?: string
-}
-
-interface ScheduleCatalogEntryLike {
-  id: string
-  title: string
-  status: string
-  scheduledAt: string
-  target: ScheduleTargetLike
-  involvedSessionIds?: readonly string[]
-}
-
-interface HostScheduleServiceLike {
-  catalog(): Promise<readonly ScheduleCatalogEntryLike[]>
-  view?(request: { id: string }): Promise<ScheduleCatalogEntryLike | { code: string }>
-}
-
-async function readJsonPayload(req: HostHttpRequest): Promise<Record<string, unknown>> {
-  if (!String(req.headers['content-type']).startsWith('application/json')) {
-    throw new MemoryError('请使用 JSON', 415)
-  }
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of req) {
-    size += Buffer.byteLength(chunk)
-    if (size > 16384) {
-      throw new MemoryError('请求过大', 413)
-    }
-    chunks.push(Buffer.from(chunk))
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-  } catch {
-    throw new MemoryError('JSON 内容无效', 400)
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new MemoryError('操作内容无效', 400)
-  }
-  return parsed as Record<string, unknown>
-}
-
-const PUBLIC_BLOCKED_SCHEDULE_TOOLS = new Set([
-  'schedule_create',
-  'schedule_edit',
-  'schedule_list',
-  'schedule_view'
-])
 const MAX_REPORT_SUMMARY_CHARS = 1500
 const ABNORMAL_TURN_REASONS = new Set(['aborted', 'interrupted', 'error', 'blocked', 'max-tokens'])
 
@@ -135,87 +80,121 @@ function bindSessionToRole(store: MemoryStore, sessionId: string, roleId: string
   }
 }
 
+function extractCreatedScheduleId(result: unknown): string | undefined {
+  if (typeof result === 'string') {
+    try {
+      const parsed = JSON.parse(result) as { id?: unknown; schedule?: { id?: unknown } }
+      const id = parsed?.id ?? parsed?.schedule?.id
+      if (isValidScheduleId(id)) {
+        return id
+      }
+    } catch {
+      const matched = result.match(/"id"\s*:\s*"([^"]+)"/)
+      if (matched && isValidScheduleId(matched[1])) {
+        return matched[1]
+      }
+    }
+    return undefined
+  }
+  if (result && typeof result === 'object') {
+    const obj = result as { id?: unknown; schedule?: { id?: unknown } }
+    const id = obj.id ?? obj.schedule?.id
+    return isValidScheduleId(id) ? id : undefined
+  }
+  return undefined
+}
+
 export function registerScheduleRoleRuntime(
   ctx: HostContextLike,
-  storagePath: string,
+  scheduleRolesPath: string,
   store: MemoryStore
 ): void {
-  const scheduleRoles = new ScheduleRoleStore(storagePath)
+  const scheduleRoles = new ScheduleRoleStore(scheduleRolesPath)
   const activeRuns = new Map<string, { scheduleId: string; occurrenceKey: string }>()
   const abnormalTurns = new Set<string>()
+  const inFlightReports = new Set<string>()
 
   const getScheduleService = (): HostScheduleServiceLike | undefined =>
     getHostService<HostScheduleServiceLike>(ctx, 'schedule')
 
-  const getChannelsBridge = (): PxScheduleChannelsBridge | undefined => {
-    const service = getHostService<PxScheduleChannelsBridge>(ctx, 'pxScheduleChannels')
-    return service?.version === 1 ? service : undefined
-  }
+  const getChannelsBridge = (): PxScheduleChannelsBridge | undefined =>
+    getHostService<PxScheduleChannelsBridge>(ctx, 'pxScheduleChannels')
 
   const resolveRoleForCatalogEntry = (
     entry: ScheduleCatalogEntryLike
-  ): { roleId: string; source: 'agent' | 'manual' | 'inherited' } => {
-    const saved = scheduleRoles.get(entry.id)
+  ): { roleId: string; source: 'agent' | 'inherited' | 'manual' } => {
     const state = store.read()
-    if (saved && state.roles.some((r) => r.id === saved.roleId && !r.archived)) {
-      return { roleId: saved.roleId, source: saved.source }
-    }
+    const activeRole = (roleId: string | undefined): string | undefined =>
+      roleId && state.roles.some((r) => r.id === roleId && !r.archived) ? roleId : undefined
+
     if (entry.target.kind === 'session' && entry.target.sessionId) {
       const bound = state.bindings[entry.target.sessionId]
-      if (bound && state.roles.some((r) => r.id === bound.roleId && !r.archived)) {
-        return { roleId: bound.roleId, source: 'inherited' }
+      const valid = activeRole(bound?.roleId)
+      if (valid) {
+        return { roleId: valid, source: 'inherited' }
+      }
+    }
+    const existing = scheduleRoles.get(entry.id)
+    if (existing) {
+      const valid = activeRole(existing.roleId)
+      if (valid) {
+        return { roleId: valid, source: existing.source }
       }
     }
     for (const sid of entry.involvedSessionIds ?? []) {
       const bound = state.bindings[sid]
-      if (bound && state.roles.some((r) => r.id === bound.roleId && !r.archived)) {
-        return { roleId: bound.roleId, source: 'agent' }
+      if (!bound || publicSession(bound)) {
+        continue
+      }
+      const valid = activeRole(bound.roleId)
+      if (valid) {
+        return { roleId: valid, source: 'agent' }
       }
     }
-    return { roleId: 'default', source: 'inherited' }
+    return {
+      roleId: activeRole('default') ?? state.roles.find((r) => !r.archived)?.id ?? 'default',
+      source: 'inherited'
+    }
   }
 
-  let syncing: Promise<void> | undefined
+  let syncing = false
+  let resyncRequested = false
   const syncFromCatalog = async (): Promise<void> => {
+    if (syncing) {
+      resyncRequested = true
+      return
+    }
     const schedule = getScheduleService()
     if (!schedule?.catalog) {
       return
     }
-    if (syncing) {
-      return syncing
-    }
-    syncing = (async () => {
-      try {
-        const entries = await schedule.catalog()
-        const activeIds = new Set<string>()
-        const state = store.read()
-        for (const entry of entries) {
-          activeIds.add(entry.id)
-          let record = scheduleRoles.get(entry.id)
-          if (!record) {
-            const creator = (entry.involvedSessionIds ?? [])
-              .map((sid) => state.bindings[sid])
-              .find((b) => b && state.roles.some((r) => r.id === b.roleId && !r.archived))
-            if (creator) {
-              record = scheduleRoles.upsert(entry.id, { roleId: creator.roleId, source: 'agent' })
-            }
-          }
-          if (record && entry.target.kind === 'new_once' && entry.target.sessionId) {
-            try {
-              bindSessionToRole(store, entry.target.sessionId, record.roleId, true)
-            } catch {
-              /* reserved session already bound to another role */
-            }
-          }
+    syncing = true
+    try {
+      const entries = await schedule.catalog()
+      const activeIds = new Set<string>()
+      for (const entry of entries) {
+        activeIds.add(entry.id)
+        const existing = scheduleRoles.get(entry.id)
+        if (!existing) {
+          const resolved = resolveRoleForCatalogEntry(entry)
+          const source = resolved.source === 'manual' ? 'manual' : 'agent'
+          scheduleRoles.upsert(entry.id, { roleId: resolved.roleId, source })
         }
-        scheduleRoles.pruneMissing(activeIds)
-      } catch (error) {
-        ctx.logger?.warn?.('自动化任务角色映射同步失败：%s', String(error))
-      } finally {
-        syncing = undefined
+        const effectiveRoleId = scheduleRoles.get(entry.id)?.roleId
+        if (effectiveRoleId && entry.target.kind === 'new_once' && entry.target.sessionId) {
+          bindSessionToRole(store, entry.target.sessionId, effectiveRoleId, true)
+        }
       }
-    })()
-    return syncing
+      scheduleRoles.pruneMissing(activeIds)
+    } catch (error) {
+      ctx.logger?.warn?.('同步定时任务角色归属失败：%s', String(error))
+    } finally {
+      syncing = false
+      if (resyncRequested) {
+        resyncRequested = false
+        void syncFromCatalog()
+      }
+    }
   }
 
   ctx.inject(['tools'], (host) => {
@@ -223,7 +202,7 @@ export function registerScheduleRoleRuntime(
     return host.effect(
       () =>
         tools?.guard((exec) => {
-          if (!PUBLIC_BLOCKED_SCHEDULE_TOOLS.has(exec.name)) {
+          if (!exec.name.startsWith('schedule_')) {
             return undefined
           }
           const sessionId = exec.agent?.session?.id
@@ -236,6 +215,32 @@ export function registerScheduleRoleRuntime(
       'memory: public channel schedule tool guard'
     )
   })
+
+  // Synchronously capture creator Role when schedule_create returns, closing startup/creation race.
+  ctx.on(
+    'tools/post-execute',
+    (payload: { name?: string; agent?: HostAgentHandle; result?: unknown } | undefined) => {
+      if (payload?.name !== 'schedule_create') {
+        return
+      }
+      const createdId = extractCreatedScheduleId(payload.result)
+      const sessionId = payload.agent?.session?.id
+      if (!createdId || !sessionId) {
+        return
+      }
+      const state = store.read()
+      const binding = state.bindings[sessionId]
+      if (!binding || publicSession(binding)) {
+        return
+      }
+      if (!state.roles.some((r) => r.id === binding.roleId && !r.archived)) {
+        return
+      }
+      if (!scheduleRoles.get(createdId)) {
+        scheduleRoles.upsert(createdId, { roleId: binding.roleId, source: 'agent' })
+      }
+    }
+  )
 
   ctx.inject(['schedule'], () => {
     void syncFromCatalog()
@@ -252,7 +257,8 @@ export function registerScheduleRoleRuntime(
         return
       }
       const primaryId = info.scheduleIds[0]
-      const occurrenceKey = `${primaryId}@${info.occurrenceAt ?? String(turn)}`
+      const rawKey = `${primaryId}@${info.occurrenceAt ?? `${agent.session.id}:${turn}`}`
+      const occurrenceKey = rawKey.slice(0, 240)
       abnormalTurns.delete(agent.session.id)
       activeRuns.set(agent.session.id, { scheduleId: primaryId, occurrenceKey })
       const record = scheduleRoles.get(primaryId)
@@ -289,7 +295,23 @@ export function registerScheduleRoleRuntime(
       return
     }
     const record = scheduleRoles.get(run.scheduleId)
-    if (!record || record.reportTarget.kind === 'none' || record.lastReportedKey === run.occurrenceKey) {
+    if (
+      !record ||
+      record.reportTarget.kind === 'none' ||
+      record.lastReportedKey === run.occurrenceKey ||
+      inFlightReports.has(run.occurrenceKey)
+    ) {
+      return
+    }
+    // Verify the session actually executed as this non-archived, non-public Role (no cross-role leak).
+    const memState = store.read()
+    const binding = memState.bindings[agent.session.id]
+    if (
+      !binding ||
+      publicSession(binding) ||
+      binding.roleId !== record.roleId ||
+      !memState.roles.some((r) => r.id === record.roleId && !r.archived)
+    ) {
       return
     }
     const summary = extractLatestAssistantSummary(agent.session.snapshotEvents?.() ?? [])
@@ -306,17 +328,18 @@ export function registerScheduleRoleRuntime(
       return
     }
     const reportTarget = record.reportTarget
+    inFlightReports.add(run.occurrenceKey)
     void (async () => {
-      let title = run.scheduleId
       try {
-        const viewed = await getScheduleService()?.view?.({ id: run.scheduleId })
-        if (viewed && 'title' in viewed && typeof viewed.title === 'string' && viewed.title.trim()) {
-          title = viewed.title.trim()
+        let title = run.scheduleId
+        try {
+          const viewed = await getScheduleService()?.view?.({ id: run.scheduleId })
+          if (viewed && 'title' in viewed && typeof viewed.title === 'string' && viewed.title.trim()) {
+            title = viewed.title.trim()
+          }
+        } catch {
+          /* fallback to scheduleId */
         }
-      } catch {
-        /* fallback to scheduleId */
-      }
-      try {
         const result = await bridge.deliverScheduleReport({
           scheduleId: run.scheduleId,
           title,
@@ -337,6 +360,8 @@ export function registerScheduleRoleRuntime(
           ok: false,
           detail: error instanceof Error ? error.message : String(error)
         })
+      } finally {
+        inFlightReports.delete(run.occurrenceKey)
       }
     })()
   })
@@ -346,96 +371,13 @@ export function registerScheduleRoleRuntime(
     abnormalTurns.delete(agent.session.id)
   })
 
-  ctx.inject(['connection', 'webServer'], (host) => {
-    const webServer = getHostService<HostWebServerService>(host, 'webServer')
-    const buildView = async (): Promise<ScheduleRolesHttpView> => {
-      const schedule = getScheduleService()
-      const state = store.read()
-      const bridge = getChannelsBridge()
-      const targetsByRole: Record<string, PxChannelProactiveTarget[]> = {}
-      for (const role of state.roles) {
-        if (!role.archived) {
-          targetsByRole[role.id] = bridge?.listAuthorizedTargets(role.id) ?? []
-        }
-      }
-      if (!schedule?.catalog) {
-        return { available: false, tasks: [], targetsByRole }
-      }
-      await syncFromCatalog()
-      const entries = await schedule.catalog()
-      const tasks: ScheduleRoleTaskView[] = entries.map((entry) => {
-        const resolved = resolveRoleForCatalogEntry(entry)
-        const saved = scheduleRoles.get(entry.id)
-        return {
-          id: entry.id,
-          title: entry.title,
-          status: entry.status,
-          targetKind: entry.target.kind,
-          scheduledAt: entry.scheduledAt,
-          roleId: resolved.roleId,
-          source: resolved.source,
-          reportTarget: saved?.reportTarget ?? { kind: 'none' },
-          ...(saved?.lastReportStatus ? { lastReportStatus: saved.lastReportStatus } : {})
-        }
-      })
-      return { available: true, tasks, targetsByRole }
-    }
-
-    host.effect(
-      () =>
-        webServer?.register({
-          kind: 'exact',
-          path: '/dsh-px-schedule-roles',
-          handler: async (req: HostHttpRequest, res: HostHttpResponse) => {
-            if (rejectUnauthenticatedRequest(req, res, host.connection as HostAuthentication | undefined)) {
-              return
-            }
-            const send = (status: number, data: unknown) => {
-              res.writeHead(status, {
-                'Content-Type': 'application/json; charset=utf-8',
-                'Cache-Control': 'no-store'
-              })
-              res.end(JSON.stringify(data))
-            }
-            try {
-              if (req.method === 'GET') {
-                send(200, await buildView())
-                return
-              }
-              if (req.method !== 'POST') {
-                send(405, { error: '不支持的请求方法' })
-                return
-              }
-              const body = await readJsonPayload(req)
-              const scheduleId = body.scheduleId
-              const roleId = body.roleId
-              const reportTarget: ScheduleReportTarget = isValidScheduleReportTarget(body.reportTarget)
-                ? body.reportTarget
-                : { kind: 'none' }
-              if (!isValidScheduleId(scheduleId) || typeof roleId !== 'string') {
-                throw new MemoryError('自动化任务编号或角色无效', 400)
-              }
-              const state = store.read()
-              if (!state.roles.some((r) => r.id === roleId && !r.archived)) {
-                throw new MemoryError('所选角色不存在或已归档', 400)
-              }
-              if (reportTarget.kind !== 'none') {
-                const allowed = getChannelsBridge()?.listAuthorizedTargets(roleId) ?? []
-                const key = scheduleReportTargetKey(reportTarget)
-                if (!allowed.some((item) => item.targetKey === key)) {
-                  throw new MemoryError('所选主动汇报目标未获该角色授权，无法保存', 403)
-                }
-              }
-              scheduleRoles.upsert(scheduleId, { roleId, source: 'manual', reportTarget })
-              await syncFromCatalog()
-              send(200, await buildView())
-            } catch (error) {
-              const status = error instanceof MemoryError ? error.status : 400
-              send(status, { error: error instanceof Error ? error.message : '操作失败' })
-            }
-          }
-        }),
-      'memory: schedule role HTTP API'
-    )
+  registerScheduleRoleHttp({
+    ctx,
+    store,
+    scheduleRoles,
+    getScheduleService,
+    getChannelsBridge,
+    syncFromCatalog,
+    resolveRoleForCatalogEntry
   })
 }

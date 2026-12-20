@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { writeAtomic } from '../../../shared/atomic-fs'
 import {
@@ -20,6 +20,27 @@ function validRoleId(value: unknown): value is string {
   return typeof value === 'string' && VALID_ROLE_ID_RE.test(value)
 }
 
+function cloneCleanReportTarget(raw: unknown): ScheduleReportTarget {
+  if (!isValidScheduleReportTarget(raw)) {
+    return { kind: 'none' }
+  }
+  if (raw.kind === 'official-im') {
+    return {
+      kind: 'official-im',
+      provider: raw.provider,
+      accountId: raw.accountId,
+      conversationId: raw.conversationId
+    }
+  }
+  if (raw.kind === 'qq-onebot') {
+    return { kind: 'qq-onebot', conversationId: raw.conversationId }
+  }
+  if (raw.kind === 'vm-dropzone') {
+    return { kind: 'vm-dropzone' }
+  }
+  return { kind: 'none' }
+}
+
 function sanitizeRecord(key: string, raw: unknown): ScheduleRoleRecord | undefined {
   if (!isValidScheduleId(key) || !raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return undefined
@@ -29,9 +50,7 @@ function sanitizeRecord(key: string, raw: unknown): ScheduleRoleRecord | undefin
     return undefined
   }
   const source = obj.source === 'manual' ? 'manual' : 'agent'
-  const reportTarget: ScheduleReportTarget = isValidScheduleReportTarget(obj.reportTarget)
-    ? obj.reportTarget
-    : { kind: 'none' }
+  const reportTarget: ScheduleReportTarget = cloneCleanReportTarget(obj.reportTarget)
   const updatedAt =
     typeof obj.updatedAt === 'string' && obj.updatedAt ? obj.updatedAt : new Date(0).toISOString()
   const lastReportedKey =
@@ -89,15 +108,15 @@ export class ScheduleRoleStore {
     }
     const state = structuredClone(this.load())
     const existing = state.records[scheduleId]
-    const nextTarget: ScheduleReportTarget =
-      patch.reportTarget !== undefined
-        ? patch.reportTarget
-        : existing && existing.roleId === patch.roleId
-          ? existing.reportTarget
-          : { kind: 'none' }
-    if (!isValidScheduleReportTarget(nextTarget)) {
+    if (patch.reportTarget !== undefined && !isValidScheduleReportTarget(patch.reportTarget)) {
       throw new Error('主动汇报目标格式无效')
     }
+    const nextTarget: ScheduleReportTarget =
+      patch.reportTarget !== undefined
+        ? cloneCleanReportTarget(patch.reportTarget)
+        : existing && existing.roleId === patch.roleId
+          ? cloneCleanReportTarget(existing.reportTarget)
+          : { kind: 'none' }
     const next: ScheduleRoleRecord = {
       scheduleId,
       roleId: patch.roleId,
@@ -174,6 +193,11 @@ export class ScheduleRoleStore {
       this.cache = { schemaVersion: 1, records }
       return this.cache
     } catch {
+      try {
+        copyFileSync(this.filePath, `${this.filePath}.corrupt-${Date.now()}`)
+      } catch {
+        /* best-effort quarantine backup */
+      }
       this.cache = empty
       return empty
     }

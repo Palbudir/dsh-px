@@ -255,6 +255,12 @@ export function installRoleResourceAccess(ctx: unknown, access: RoleResourceAcce
           syncAgent(payload.agent)
         }
       })
+      yield host.on('agent/inbox/claimed', (...args: unknown[]) => {
+        const payload = args[0] as { agent?: AgentIdentity & { ctx?: unknown } } | undefined
+        if (payload?.agent) {
+          syncAgent(payload.agent)
+        }
+      })
       yield host.on('agent/disposed', (...args: unknown[]) => {
         const payload = args[0] as { agent?: object } | undefined
         const old = payload?.agent ? masks.get(payload.agent) : undefined

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -81,6 +81,7 @@ test('ScheduleRoleStore persists atomically, validates targets, records idempote
     }
     assert.equal(isValidScheduleReportTarget(target), true)
     assert.equal(isValidScheduleReportTarget({ kind: 'qq-onebot', conversationId: 'group:123456' }), false)
+    assert.equal(isValidScheduleReportTarget({ kind: 'qq-onebot', conversationId: 'private:012345' }), false)
     assert.equal(
       isValidScheduleReportTarget({ kind: 'qq-onebot', conversationId: 'private:1493951407' }),
       true
@@ -119,6 +120,15 @@ test('ScheduleRoleStore persists atomically, validates targets, records idempote
     assert.equal(reopened.pruneMissing(new Set(['schedule-2'])), 1)
     assert.equal(reopened.get('schedule-1'), undefined)
     assert.equal(reopened.get('schedule-2')?.roleId, 'role-b')
+
+    // Corrupt file is quarantined rather than silently overwritten without backup
+    writeFileSync(file, '{broken-json', 'utf8')
+    const recovered = new ScheduleRoleStore(file)
+    assert.deepEqual(recovered.read(), {})
+    assert.ok(
+      readdirSync(dir).some((name) => name.startsWith('schedule-roles.json.corrupt-')),
+      'Expected corrupt schedule-roles.json backup'
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

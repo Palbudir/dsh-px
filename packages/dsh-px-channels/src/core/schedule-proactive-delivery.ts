@@ -40,7 +40,11 @@ export interface ScheduleProactiveDeliveryDeps {
 }
 
 function safeReportFileName(scheduleId: string): string {
-  const cleaned = scheduleId.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 64)
+  const cleaned = scheduleId
+    .replace(/[^A-Za-z0-9_.-]/g, '_')
+    .replace(/\.{2,}/g, '-')
+    .replace(/^\.+/, '')
+    .slice(0, 64)
   return `schedule-report-${cleaned || 'task'}.md`
 }
 
@@ -59,10 +63,7 @@ export function createScheduleProactiveBridge(deps: ScheduleProactiveDeliveryDep
             if (!account.enabled || !account.authorizedUsers.length) {
               continue
             }
-            if (
-              resources?.allowsChannel &&
-              !resources.allowsChannel(roleId, account.provider, account.accountId)
-            ) {
+            if (resources?.allowsChannel?.(roleId, account.provider, account.accountId) !== true) {
               continue
             }
             const runtime = deps.runtimes.get(account.accountId)

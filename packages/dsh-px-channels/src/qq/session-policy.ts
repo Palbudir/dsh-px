@@ -414,7 +414,7 @@ export class QqSessionPolicy {
     return delegationSupport.executeTaskDelegation(this.rt, rawExec, channel, requestMessageId)
   }
   proactivePrivateTargets(roleId: string): string[] {
-    if (this.rt.disposed) {
+    if (this.rt.disposed || !this.rt.roleAccountAllowed(roleId)) {
       return []
     }
     return this.settings.authorizedUsers

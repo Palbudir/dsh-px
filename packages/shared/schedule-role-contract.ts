@@ -109,7 +109,7 @@ export function isValidScheduleReportTarget(value: unknown): value is ScheduleRe
     )
   }
   if (obj.kind === 'qq-onebot') {
-    return typeof obj.conversationId === 'string' && /^private:[0-9]{5,20}$/.test(obj.conversationId)
+    return typeof obj.conversationId === 'string' && /^private:[1-9]\d{4,19}$/.test(obj.conversationId)
   }
   return false
 }

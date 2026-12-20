@@ -755,9 +755,6 @@ export class DevHostRig {
   }
 
   checkToolGuards(name: string, args: unknown, agent: RigAgent): string | undefined {
-    if (!this.isToolAllowedForAgent(agent.id, name)) {
-      return `工具 ${name} 在当前会话不可用`
-    }
     const exec: RigToolExec = {
       name,
       arguments: args,
@@ -773,6 +770,9 @@ export class DevHostRig {
         const reason = (denial as { reason?: unknown; message?: unknown }).reason
         return typeof reason === 'string' && reason ? reason : JSON.stringify(denial)
       }
+    }
+    if (!this.isToolAllowedForAgent(agent.id, name)) {
+      return `工具 ${name} 在当前会话不可用`
     }
     return undefined
   }
