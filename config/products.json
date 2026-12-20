@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "protocolGeneration": 14,
   "pack": {
-    "version": "0.14.0-alpha.3",
+    "version": "0.14.0-alpha.4",
     "dataSchemaVersion": 4,
     "hostVersions": ["0.3.0-rc.4"],
     "surfaces": ["web", "px-desktop"]
   },
   "desktop": {
     "version": "0.14.0-alpha.1",
-    "packVersion": "0.14.0-alpha.3",
+    "packVersion": "0.14.0-alpha.4",
     "hostVersion": "0.3.0-rc.4",
     "architecture": "official-derived"
   }

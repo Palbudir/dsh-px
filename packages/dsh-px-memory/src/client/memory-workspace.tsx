@@ -196,13 +196,22 @@ export function registerMemoryWorkspace(
         className="px-ui"
         style={{
           position: 'fixed',
-          top: 'calc(var(--dsh-windows-titlebar-height, 0px) + 12px)',
-          right: 20,
+          bottom: 24,
+          right: 24,
           zIndex: 1100,
           pointerEvents: 'auto'
         }}
       >
-        <button type="button" className="px-primary" onClick={() => navigation.open()}>
+        <button
+          type="button"
+          className="px-primary"
+          style={{
+            borderRadius: 999,
+            padding: '8px 16px',
+            boxShadow: '0 6px 18px rgba(15, 23, 42, 0.14)'
+          }}
+          onClick={() => navigation.open()}
+        >
           ← 返回角色与记忆
         </button>
       </div>
