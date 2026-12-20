@@ -12,6 +12,7 @@ import {
   type OfficialImConnectorService,
   type OfficialImService
 } from './core/official-im'
+import type { WorkspaceMediaPayload } from './core/official-im-media'
 import { channelControl } from '../../shared/channel-control'
 import type { FeishuAttention } from './feishu-attention'
 import { ChannelError } from './channel-settings'
@@ -376,4 +377,44 @@ export function answerFeishuInteraction(
     throw new ChannelError('请求已处理或取消', 409)
   }
   return interactions.respond(pending.chatId, input, pending.requesterId)
+}
+
+export async function performFeishuMediaDelivery(
+  deps: FeishuRunnerDeps,
+  origin: { id: string; receipt: FeishuReceipt },
+  sessionId: string,
+  media: WorkspaceMediaPayload,
+  signal: AbortSignal
+): Promise<{ sent: true; messageId: string; kind: 'image' | 'file'; fileName: string; bytes: number }> {
+  if (
+    !deps.allowed({
+      event: origin.receipt.source,
+      recipient: origin.receipt.recipient
+    } as PendingChannelMessage) ||
+    !deps.hasLease()
+  ) {
+    throw new ChannelError('渠道交付已停止或原消息路由已变化', 409)
+  }
+  if (!deps.tasks.owns({ id: sessionId, session: { id: sessionId } })) {
+    throw new ChannelError('任务交付权限已变化', 403)
+  }
+  const svc = feishuServiceOf(deps.host)
+  const sent = await sendOfficialImReply({
+    im: svc<OfficialImService>('im'),
+    imConnector: svc<OfficialImConnectorService>('imConnector'),
+    provider: deps.account.provider,
+    accountId: deps.account.accountId,
+    expectedFingerprint: deps.account.fingerprint,
+    reply: origin.receipt.source.reply,
+    text: media.summaryText,
+    content: media.fragment,
+    signal
+  })
+  return {
+    sent: true,
+    messageId: sent.messageId,
+    kind: media.kind,
+    fileName: media.fileName,
+    bytes: media.bytes
+  }
 }

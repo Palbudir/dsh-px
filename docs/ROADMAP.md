@@ -6,7 +6,7 @@
 
 ## 当前基线与维护重点
 
-当前源码目标是 Pack `0.14.0-alpha.2` / Desktop `0.14.0-alpha.1`，兼容代际为 14，需先升级 Desktop，基于锁定的 DSH `0.3.0-rc.4`；可下载安装的版本以 Releases 为准。长期维护与升级规范见 [维护手册](maintenance/README.md)。产品形态为插件整合包与预装整合包的官方源码衍生 Desktop；浏览器复用同一套插件。旧外壳的历史功能和发布记录不代表当前宿主职责，当前边界以 [STATUS.md](STATUS.md) 为准。
+当前源码目标是 Pack `0.14.0-alpha.5` / Desktop `0.14.0-alpha.1`，兼容代际为 14，基于锁定的 DSH `0.3.0-rc.4`；可下载安装的版本以 Releases 为准。长期维护与升级规范见 [维护手册](maintenance/README.md)。产品形态为插件整合包与预装整合包的官方源码衍生 Desktop；浏览器复用同一套插件。旧外壳的历史功能和发布记录不代表当前宿主职责，当前边界以 [STATUS.md](STATUS.md) 为准。
 
 | 工作               | 归属                     | 当前行为与持续验收边界                                                                               |
 | ------------------ | ------------------------ | ---------------------------------------------------------------------------------------------------- |
@@ -32,7 +32,7 @@
 3. **Phase 2（渠道合并与巨石模块拆解，已完成）**：合并原 `dsh-px-qq` 与飞书渠道及角色通信至 `dsh-px-channels`，提供统一渠道内核与多标签配置页；按领域重组 `dsh-px-memory` 并拆分全仓超长文件与巨石 React 组件，建立 DSH 宿主共享合约并系统压降 `any`，同时为 `dsh-px-computer` 引入面向未来虚拟机沙箱的桌面环境提供器抽象（`DesktopEnvironmentProvider`）。
 4. **Phase 3（上游补丁收敛、测试分层与 0.10.0 / 0.11.0 / 0.12.0 基座收口，已完成）**：将上游兼容补丁统一隔离至 `src/patches/`，整理 `test/` 目录为 `contracts/`、`integration/`、`unit/` 三层结构；完成 `0.10.0-alpha.1` 与 `0.11.0-alpha.1`（DSH `0.2.2-rc.5` + 全套社区插件 + 维护手册）发布；并在 `0.12.0-alpha.1`（兼容代际 12）完成全仓“人格 → 角色（Role）”彻底统一、全栈 Windows 原子落盘加固与仓库内建开发期四引擎验证框架 [`dev-harness/`](maintenance/DEV-VERIFICATION.md)。
 5. **Phase 4（独立长期助理核心演进，`0.13.0-alpha.1` 已完成）**：在整洁架构与 `0.2.2-rc.5` 基座上落地基于 WSL2 隔离的角色专属虚拟空间（`px-vm-wsl` + `RoleVmEnvironmentProvider` + `role_vm`）与虚拟空间渠道（`px-vm-channel` 接入 `ChannelInbox`），并在 `dsh-px-memory` 中上线记忆冲突重叠检测、单步 `replacesId` 原子替换与虚拟空间环境自我认知。
-6. **Phase 5（DSH `0.3.0-rc.4` 架构收敛与原生能力对接，`0.14.0-alpha.1` 进行中）**：升级基座至 `dsh-v0.3.0-rc.4`（Cordis 4.2.1、React 19、`connection.admit()`、Node 26 / JDK 25）；电脑操作全面转向官方原生 `@deepseek-ai/dsh-cua` 默认开启（后台优先）并叠加 PX 硬禁止/确认护栏、独占 `ctx.browserUse` 三模式 Edge 与 WSL2 `role_vm`；飞书渠道全面迁移至官方 `@deepseek-ai/dsh-im-bundle` + `@deepseek-ai/dsh-feishu`，QQ 升级为官方扫码 Bot + `dsh-onebot-qq@0.12.1-px.1` 双模式；退役与官方重叠的 `dsh-px-schedules`、`dsh-px-artifacts` 及 `@xmanrui/dsh-im`，并升级 `dsh-better-sidebar@0.35.1`、`dsh-mnemon@0.5.72` 与 `dsh-context@0.97.0`。
+6. **Phase 5（DSH `0.3.0-rc.4` 架构收敛、角色闭环与虚拟空间/多模态升级，`0.14.0-alpha.5` 进行中）**：升级基座至 `dsh-v0.3.0-rc.4`（Cordis 4.2.1、React 19、`connection.admit()`、Node 26 / JDK 25）；电脑操作转向官方原生 `@deepseek-ai/dsh-cua` 默认开启并叠加 PX 硬安全护栏、独占 `ctx.browserUse` 三模式 Edge 与 WSL2 `role_vm`（含一键 SHA-256 校验 Alpine 初始化、Windows 接管终端与后台作业）；飞书迁移至官方 `@deepseek-ai/dsh-im-bundle` + `@deepseek-ai/dsh-feishu`，QQ 升级为官方扫码 Bot（含多模态收发与被动回复对等）+ `dsh-onebot-qq@0.12.1-px.1` 双模式；打通官方 `dsh-schedule` × 角色归属继承与幂等主动汇报，并升级 `dev-harness` Phase 2 `role-eval` 评测基准。
 
 ### 既有能力收口与验收边界
 

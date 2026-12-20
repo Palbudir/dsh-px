@@ -21,6 +21,7 @@ import {
   type ChannelsAgentLike
 } from './channels-attention'
 import { createScheduleProactiveBridge } from './core/schedule-proactive-delivery'
+import { buildWorkspaceMediaFragment } from './core/official-im-media'
 
 interface ChannelsPluginContext {
   inject(deps: string[], fn: (host: unknown) => unknown): void
@@ -112,6 +113,24 @@ export function registerChannels(ctxInput: unknown): void {
         throw new ChannelError('此会话的渠道接入未运行', 503)
       }
       return runtime.tool(name, args, exec)
+    },
+    sendTaskFile: async (
+      agent: ChannelsAgentLike,
+      args: { path?: string; caption?: string },
+      signal: AbortSignal
+    ) => {
+      const task = [...tasks.values()].find((row) => row.owns(agent))
+      if (!task) {
+        throw new ChannelError('只有已授权的渠道任务会话可发送工作区文件', 403)
+      }
+      const channel = memory?.inspect(agent.id)?.binding?.channel
+      const runtime = channel?.accountId ? runtimes.get(channel.accountId) : undefined
+      if (!runtime?.connected() || !channel?.workspace) {
+        throw new ChannelError('当前渠道暂未连接或缺少任务工作区，无法发送文件', 503)
+      }
+      const origin = task.origin(agent, false)
+      const media = buildWorkspaceMediaFragment(channel.workspace, String(args?.path ?? ''), args?.caption)
+      return runtime.deliverMedia(origin, agent.id, media, signal)
     }
   })
 

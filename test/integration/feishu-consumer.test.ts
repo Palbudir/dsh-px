@@ -13,7 +13,7 @@ import type {
 } from '@deepseek-ai/dsh-im'
 import type { ImBot, ImBotId, ImBotState } from '@deepseek-ai/dsh-im-connector'
 import { ChannelInbox } from '../../packages/dsh-px-channels/src/core/channel-inbox'
-import { startOfficialImConsumer } from '../../packages/dsh-px-channels/src/core/feishu-consumer'
+import { startOfficialImConsumer } from '../../packages/dsh-px-channels/src/core/official-im-consumer'
 import {
   IM_STATUS_ONLINE,
   createOfficialImRouter,

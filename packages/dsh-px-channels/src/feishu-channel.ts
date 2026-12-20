@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { SessionStore } from '@deepseek-ai/dsh-session'
 import { ChannelInbox, type PendingChannelMessage } from './core/channel-inbox'
 import { ChannelDispatch } from './core/channel-dispatch'
 import type { NativeChannelAdmission } from './core/channel-admission'
-import { startOfficialImConsumer, type OfficialImConsumerHandle } from './core/feishu-consumer'
+import { startOfficialImConsumer, type OfficialImConsumerHandle } from './core/official-im-consumer'
 import { resolveOfficialImIntake, type OfficialImIntake } from './core/official-im'
+import type { WorkspaceMediaPayload } from './core/official-im-media'
 import {
   ChannelError,
   channelRoute,
@@ -20,14 +20,11 @@ import { FeishuControls } from './feishu-controls'
 import { ChannelSendQueue } from './core/channel-send-queue'
 import { FeishuAttention } from './feishu-attention'
 import {
-  attachFeishuWorkspace,
   buildFeishuStatus,
   collectFeishuRoutingBusy,
-  drainFeishuSessions,
   evictUnownedFeishuAgents,
   feishuHash,
   feishuServiceOf,
-  openFeishuSession,
   type FeishuAgentHandle,
   type FeishuHostContext,
   type FeishuMemoryService,
@@ -38,10 +35,18 @@ import {
   type FeishuToolExec
 } from './feishu-session-runner'
 import {
+  checkFeishuChannelOwns,
+  disposeFeishuChannelResources,
+  feishuChannelSessionId,
+  prepareFeishuChannelAdmission,
+  resolveFeishuPendingReply
+} from './feishu-channel-lifecycle'
+import {
   answerFeishuInteraction,
   buildFeishuTaskAuthority,
   forwardFeishuInteraction,
   performFeishuDelivery,
+  performFeishuMediaDelivery,
   performFeishuTool,
   reconcileFeishuInbox,
   selectFeishuMessage
@@ -269,23 +274,16 @@ export class FeishuChannel {
     return work
   }
   resolveReply(id: string, revision: string, decision: 'sent' | 'release'): void {
-    if (this.closed || this.stop.signal.aborted) {
-      throw new ChannelError('渠道已停止，请先重新启用后核对', 409)
-    }
-    const reply = this.inbox.pendingReply(id)
-    if (!reply) {
-      throw new ChannelError('回复已结算，请刷新查看', 409)
-    }
-    if (
-      [...this.tools.values()].some(
-        (tool) =>
-          tool.name === 'channel_reply' &&
-          this.memory().inspect(tool.sessionId)?.binding?.channel?.conversationId === reply.conversationId
-      )
-    ) {
-      throw new ChannelError('本聊天仍有回复正在发送，请等其结束后核对', 409)
-    }
-    this.inbox.resolveReply(id, revision, decision)
+    resolveFeishuPendingReply({
+      closed: this.closed,
+      aborted: this.stop.signal.aborted,
+      inbox: this.inbox,
+      tools: this.tools,
+      memory: () => this.memory(),
+      id,
+      revision,
+      decision
+    })
   }
   retry(id: string): void {
     this.failures.delete(id)
@@ -300,50 +298,28 @@ export class FeishuChannel {
     })
   }
   private sessionId(row: PendingChannelMessage): string {
-    return (
-      'px-channel-' +
-      feishuHash([this.account.accountId, this.account.fingerprint, row.event.conversationId, row.recipient])
-    )
+    return feishuChannelSessionId(this.account, row)
   }
-  private async prepare(row: PendingChannelMessage, signal: AbortSignal): Promise<NativeChannelAdmission> {
-    if (!this.allowed(row)) {
-      throw new ChannelError('渠道路由已变化，旧消息没有转交新角色', 409)
-    }
-    const id = this.sessionId(row)
-    let pending = this.opening.get(id)
-    if (!pending) {
-      pending = openFeishuSession(this.runnerDeps(), row, signal).finally(() => this.opening.delete(id))
-      this.opening.set(id, pending)
-    }
-    const agent = await pending
-    await attachFeishuWorkspace(this.host, agent)
-    return {
-      agent,
-      sessions: feishuServiceOf(this.host)<Pick<SessionStore, 'flush'>>('sessions'),
-      validate: () => this.allowed(row) && this.owns(agent)
-    }
+  private prepare(row: PendingChannelMessage, signal: AbortSignal): Promise<NativeChannelAdmission> {
+    return prepareFeishuChannelAdmission({
+      deps: this.runnerDeps(),
+      host: this.host,
+      opening: this.opening,
+      row,
+      signal,
+      allowed: (item) => this.allowed(item),
+      owns: (agent) => this.owns(agent),
+      sessionId: (item) => this.sessionId(item)
+    })
   }
   owns(agentInput: unknown): boolean {
-    const agent = agentInput as { session: { id: string } } | undefined
-    const binding = this.memory().inspect(agent?.session.id)?.binding
-    const channel = binding?.channel
-    const current = this.current()
-    const route = current && channel ? channelRoute(current, channel.conversationId) : undefined
-    return (
-      !!binding &&
-      !binding.pending &&
-      !!route &&
-      binding.roleId === route.roleId &&
-      channel?.provider === this.account.provider &&
-      channel.accountId === this.account.accountId &&
-      channel.access === 'public' &&
-      !channel.task &&
-      agent?.session.id ===
-        this.sessionId({
-          event: { conversationId: channel.conversationId },
-          recipient: route
-        } as PendingChannelMessage)
-    )
+    return checkFeishuChannelOwns({
+      account: this.account,
+      current: this.current,
+      memory: () => this.memory(),
+      sessionId: (row) => this.sessionId(row),
+      agentInput
+    })
   }
   taskAuthority(agentInput: unknown, pending: FeishuPendingMessage[]): string | undefined {
     return buildFeishuTaskAuthority(this.runnerDeps(), agentInput as Agent, pending)
@@ -371,6 +347,16 @@ export class FeishuChannel {
   ) {
     return this.sendQueue.run(origin.receipt.source.conversationId, signal, () =>
       performFeishuDelivery(this.runnerDeps(), inbox, origin, sessionId, key, text, signal)
+    )
+  }
+  deliverMedia(
+    origin: { id: string; receipt: FeishuReceipt },
+    sessionId: string,
+    media: WorkspaceMediaPayload,
+    signal: AbortSignal
+  ) {
+    return this.sendQueue.run(origin.receipt.source.conversationId, signal, () =>
+      performFeishuMediaDelivery(this.runnerDeps(), origin, sessionId, media, signal)
     )
   }
   private scheduleDeliveryRetry(): void {
@@ -424,24 +410,24 @@ export class FeishuChannel {
     if (this.closed) {
       return
     }
-    this.requestStop()
-    await this.attention.dispose()
-    await this.controls.drain()
-    await this.sendQueue.drain()
-    await this.dispatch.dispose()
-    await this.recovery
-    await drainFeishuSessions({
+    await disposeFeishuChannelResources({
+      requestStop: () => this.requestStop(),
+      attention: this.attention,
+      controls: this.controls,
+      sendQueue: this.sendQueue,
+      dispatch: this.dispatch,
+      recovery: this.recovery,
       opening: this.opening,
       handles: this.handles,
       borrowed: this.borrowed,
-      tools: this.tools
+      tools: this.tools,
+      consumerStop: this.consumerStop,
+      getLease: () => this.lease,
+      clearLease: () => {
+        this.lease = undefined
+      },
+      inbox: this.inbox
     })
-    this.consumerStop.abort()
-    this.lease?.dispose()
-    this.lease = undefined
-    this.handles.clear()
-    this.borrowed.clear()
-    this.inbox.close()
     this.closed = true
   }
 }

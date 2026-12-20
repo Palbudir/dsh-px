@@ -89,9 +89,10 @@ export class FeishuControls {
       } else if (waiting.kind !== 'approval') throw new ChannelError('此编号不是工具审批请求')
       const agent = get(this.host, 'agents').get(waiting.sessionId)
       if (!this.tasks.owns(agent)) throw new ChannelError('任务当前授权已失效', 403)
+      const provider = isOfficialImProvider(event.provider) ? event.provider : 'feishu'
       const audit: ChannelControlAudit = {
         version: 1,
-        provider: 'feishu',
+        provider,
         accountId: event.accountId,
         conversationId: event.conversationId,
         actorId: event.actorId,

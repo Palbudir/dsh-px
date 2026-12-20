@@ -18,7 +18,7 @@ export function channelControl(text: string): ChannelControl | undefined {
 }
 export interface ChannelControlAudit {
   version: 1
-  provider: 'feishu'
+  provider: 'feishu' | 'qq-official'
   accountId: string
   conversationId: string
   actorId: string
@@ -41,7 +41,7 @@ export function controlAudit(value: unknown): ChannelControlAudit | undefined {
     typeof text === 'string' && !!text && text.length <= 512 && !/[\r\n\0]/.test(text)
   if (
     v?.version !== 1 ||
-    v.provider !== 'feishu' ||
+    (v.provider !== 'feishu' && v.provider !== 'qq-official') ||
     v.meaning !== 'authenticated-control-attempt-not-task-completion' ||
     ![v.accountId, v.conversationId, v.actorId, v.messageId, v.requestId, v.sessionId].every(id) ||
     !['approve', 'reject', 'answer'].includes(v.control) ||

@@ -38,10 +38,22 @@ export class RoleVmEnvironmentProvider implements DesktopEnvironmentProvider {
 }
 
 interface RoleVmToolArgs {
-  action: 'status' | 'exec' | 'dropzone_list' | 'dropzone_read' | 'dropzone_write' | 'request_takeover'
+  action:
+    | 'status'
+    | 'exec'
+    | 'exec_bg'
+    | 'bg_list'
+    | 'bg_read'
+    | 'bg_stop'
+    | 'dropzone_list'
+    | 'dropzone_read'
+    | 'dropzone_write'
+    | 'request_takeover'
   command?: string
   cwd?: string
   timeoutMs?: number
+  jobId?: string
+  tailChars?: number
   box?: 'inbox' | 'outbox'
   fileName?: string
   content?: string
@@ -72,11 +84,24 @@ const ROLE_VM_RAW_PARAMETERS = {
   properties: {
     action: {
       type: 'string',
-      enum: ['status', 'exec', 'dropzone_list', 'dropzone_read', 'dropzone_write', 'request_takeover']
+      enum: [
+        'status',
+        'exec',
+        'exec_bg',
+        'bg_list',
+        'bg_read',
+        'bg_stop',
+        'dropzone_list',
+        'dropzone_read',
+        'dropzone_write',
+        'request_takeover'
+      ]
     },
     command: { type: 'string', maxLength: 8000 },
     cwd: { type: 'string', maxLength: 512 },
     timeoutMs: { type: 'integer', minimum: 1000, maximum: 120000 },
+    jobId: { type: 'string', maxLength: 64 },
+    tailChars: { type: 'integer', minimum: 256, maximum: 32000 },
     box: { type: 'string', enum: ['inbox', 'outbox'] },
     fileName: { type: 'string', maxLength: 128 },
     content: { type: 'string', maxLength: 200000 },
@@ -133,7 +158,7 @@ export function createRoleVmTool(
   return {
     name: 'role_vm',
     description:
-      '在当前角色专属隔离虚拟空间（WSL2，不挂载宿主机盘符、不抢占宿主机焦点）中查看状态、执行命令、读写交换区文件或请求人工接管。仅当前角色私有会话可用。',
+      '在当前角色专属隔离虚拟空间（WSL2，不挂载宿主机盘符、不抢占宿主机焦点）中查看状态、同步/后台执行命令（exec/exec_bg/bg_list/bg_read/bg_stop）、读写交换区文件或请求人工接管。仅当前角色私有会话可用。',
     parameters: nativeToolParameters(ROLE_VM_RAW_PARAMETERS),
     output: {
       schema: { type: 'string' },
@@ -164,6 +189,23 @@ export function createRoleVmTool(
                 signal
               })
             )
+          case 'exec_bg':
+            if (!vm.execBackground) {
+              throw new ComputerUseRefusal('当前虚拟空间宿主不支持后台作业执行。')
+            }
+            return JSON.stringify(await vm.execBackground(roleId, args.command ?? '', { cwd: args.cwd }))
+          case 'bg_list':
+            return JSON.stringify(vm.listBackground ? await vm.listBackground(roleId) : [])
+          case 'bg_read':
+            if (!vm.readBackground) {
+              throw new ComputerUseRefusal('当前虚拟空间宿主不支持读取后台作业日志。')
+            }
+            return JSON.stringify(await vm.readBackground(roleId, args.jobId ?? '', args.tailChars))
+          case 'bg_stop':
+            if (!vm.stopBackground) {
+              throw new ComputerUseRefusal('当前虚拟空间宿主不支持停止后台作业。')
+            }
+            return JSON.stringify(await vm.stopBackground(roleId, args.jobId ?? ''))
           case 'dropzone_list':
             return JSON.stringify(vm.listDropzone(roleId))
           case 'dropzone_read': {
@@ -179,7 +221,7 @@ export function createRoleVmTool(
             return JSON.stringify(vm.requestTakeover(roleId, args.reason ?? '等待人工接管处理'))
           default:
             throw new ComputerUseRefusal(
-              'role_vm 操作无效，请使用 status/exec/dropzone_list/dropzone_read/dropzone_write/request_takeover。'
+              'role_vm 操作无效，请使用 status/exec/exec_bg/bg_list/bg_read/bg_stop/dropzone_list/dropzone_read/dropzone_write/request_takeover。'
             )
         }
       }

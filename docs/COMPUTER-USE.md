@@ -49,9 +49,9 @@
 
 ## 角色专属虚拟空间（WSL2）
 
-在“电脑操作”面板的“角色专属虚拟空间（WSL2）”区块中，可为每个角色按需导入独立的 WSL2 Linux 根镜像（命名 `px-vm-<角色摘要>`），数据与快照存储在 `storages/dsh-px-computer/vms/<角色摘要>/`，不修改用户已有 WSL 发行版。导入后自动写入 `/etc/wsl.conf` 关闭宿主盘自动挂载（`automount.enabled=false`）与 Win32 互操作（`interop.enabled=false`），文件仅通过 `dropzone/inbox` 与 `dropzone/outbox` 显式单层交换。
+在“电脑操作”面板或“渠道与协作 → 虚拟空间”中，可为每个角色**一键下载并初始化 Alpine Linux 3.21.3 x86_64 轻量根镜像**（下载时强制校验官方 SHA-256 并原子缓存至 `storages/dsh-px-computer/vms/_cache/`），也可展开自定义入口导入本地 `.tar/.tar.gz` 根镜像。每个角色使用独立发行版（命名 `px-vm-<角色摘要>`），数据与快照存储在 `storages/dsh-px-computer/vms/<角色摘要>/`，不修改用户已有 WSL 发行版。导入后自动写入 `/etc/wsl.conf` 关闭宿主盘自动挂载（`automount.enabled=false`）与 Win32 互操作（`interop.enabled=false`），文件仅通过 `dropzone/inbox` 与 `dropzone/outbox` 显式单层交换（支持面板在线预览）。
 
-角色在自身私人会话中开启该能力后，可通过 `role_vm` 工具在隔离虚拟空间内自主执行命令、读写交换区文件，或在遇到登录/验证节点时发起人工接管（`request_takeover`）；接管期间角色操作自动暂停，人工处理并交还控制权后恢复。虚拟空间的接管通知与交换区收件事件同时接入“渠道与协作 → 虚拟空间”收件箱（`vm-space` 渠道）。未导入或未开启时，状态与提示如实反馈，不放宽物理宿主边界。
+角色在自身私人会话中开启该能力后，可通过 `role_vm` 工具在隔离虚拟空间内同步或后台执行命令（`exec` / `exec_bg` / `bg_list` / `bg_read` / `bg_stop`）、读写交换区文件，或在遇到登录/验证节点时发起人工接管（`request_takeover`）；用户可在控制面板点击「打开接管终端」拉起 Windows 交互式终端并自动暂停角色执行，处理完毕并交还控制权后恢复。虚拟空间的接管通知与交换区收件事件同时接入“渠道与协作 → 虚拟空间”收件箱（`vm-space` 渠道）。未初始化或未开启时，状态与提示如实反馈，不放宽物理宿主边界。
 
 ## 安装与数据
 

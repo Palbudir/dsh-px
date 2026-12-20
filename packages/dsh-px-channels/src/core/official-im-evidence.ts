@@ -3,6 +3,7 @@ import type { ChannelAttentionMessage } from './channel-attention'
 import type { ChannelInboxEvent } from './channel-inbox'
 import { isOfficialImProvider, type ChannelProvider } from '../channel-settings'
 import { splitImKey } from './official-im'
+import { extractOfficialImMediaSummary } from './official-im-media'
 
 export interface FeishuAccountBinding {
   botId: string
@@ -19,6 +20,7 @@ export interface FeishuReplyRoute {
   threadId?: string
   rootId?: string
   parentId?: string
+  referrerJson?: string
 }
 export interface FeishuTextEvidence {
   version: 1
@@ -37,6 +39,8 @@ export interface FeishuTextEvidence {
 }
 const identifier = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 512 && !/[\r\n\0]/.test(value)
+
+const MAX_REFERRER_JSON_CHARS = 4096
 
 /** Validate events delivered by a registered same-Host consumer. Arbitrary JSON is not authenticated here. */
 export function feishuEvidence(
@@ -132,6 +136,18 @@ export function feishuEvidence(
   }
 }
 
+function serializeBoundedReferrer(referrer: unknown): string | undefined {
+  if (referrer === undefined) {
+    return undefined
+  }
+  try {
+    const raw = JSON.stringify(referrer)
+    return raw && raw.length <= MAX_REFERRER_JSON_CHARS ? raw : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Validate and normalize an admitted `@deepseek-ai/dsh-im` message for PX channel intake. */
 export function officialImEvidence(
   message: ImMessage,
@@ -160,7 +176,9 @@ export function officialImEvidence(
   if (message.sender?.self === true) {
     return undefined
   }
-  const text = typeof message.text === 'string' ? message.text : ''
+  const rawText = typeof message.text === 'string' ? message.text : ''
+  const mediaSummary = extractOfficialImMediaSummary(message.content)
+  const text = rawText.trim() ? rawText : mediaSummary.labels.length > 0 ? mediaSummary.labels.join(' ') : ''
   if (!text.trim()) {
     return undefined
   }
@@ -191,6 +209,7 @@ export function officialImEvidence(
   const kind: 'direct' | 'group' = message.chat.ref.type === 'direct' ? 'direct' : 'group'
   const mentioned = Boolean(message.mentions?.self)
   const at = new Date(Number.isFinite(message.time) ? message.time : Date.now()).toISOString()
+  const referrerJson = serializeBoundedReferrer(message.referrer)
   const reply: Record<string, string> = {
     chatKey,
     messageKey: messageKeyRaw,
@@ -198,7 +217,8 @@ export function officialImEvidence(
     conversationId,
     actorId,
     ...(message.thread?.id ? { threadId: message.thread.id } : {}),
-    ...(message.thread?.root ? { rootId: message.thread.root } : {})
+    ...(message.thread?.root ? { rootId: message.thread.root } : {}),
+    ...(referrerJson ? { referrerJson } : {})
   }
   const envelope: ChannelInboxEvent = {
     provider,
