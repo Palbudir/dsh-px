@@ -9,6 +9,7 @@ import {
   type View
 } from './computer-settings-sections'
 import { ComputerVmSection } from './computer-vm-section'
+import type { RoleVmBgOutput } from '../../shared/role-vm-contract'
 import type { ActivityEntry } from './runtime'
 
 export const inject: string[] = []
@@ -79,6 +80,24 @@ function ComputerPanel({ sessionId, visible }: { sessionId: string; visible: boo
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
       return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const readBgJob = async (jobId: string): Promise<RoleVmBgOutput | undefined> => {
+    setBusy(true)
+    setError('')
+    try {
+      const res = await requestJson<{ bgOutput: RoleVmBgOutput }>(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'vm-bg-read', jobId })
+      })
+      return res.bgOutput
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
+      return undefined
     } finally {
       setBusy(false)
     }
@@ -174,8 +193,11 @@ function ComputerPanel({ sessionId, visible }: { sessionId: string; visible: boo
             vmHost={view.vmHost}
             vmPresets={view.vmPresets}
             roleVm={view.roleVm}
+            roleVmBgJobs={view.roleVmBgJobs}
+            roleVmDropzone={view.roleVmDropzone}
             busy={busy}
             onAct={act}
+            onReadBgJob={readBgJob}
           />
 
           <h4>操作记录</h4>

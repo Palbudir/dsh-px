@@ -111,21 +111,22 @@ export class ExperienceService {
       return { ...result, value: formatDraftViewWithRuns(result.value as DraftView, this.startedAt) }
     }
     if (req.action === 'adopt') {
-      const draftView = await this.bank.read(caller, 'draft', { id: req.id })
-      const draft = draftView.value as DraftView
       const result = await this.bank.adopt(
         caller,
         req.id as string,
         req.revision as string,
-        req.share as 'project' | 'global'
+        req.share as 'role' | 'project' | 'global'
       )
       // Adoption has succeeded even if the native provider has not discovered the file yet.
       let discovery = 'pending'
       try {
+        const roleSkills = getHostService<{ invalidate?: () => void }>(this.host, 'pxRoleSkills')
+        roleSkills?.invalidate?.()
+        const postDraft = (await this.bank.read(caller, 'draft', { id: req.id })).value as DraftView
         const adopted = result.value as AdoptedSkillResult
         discovery = await awaitSkillDiscovery(this.host, caller, {
           ...adopted.skill,
-          content: draft.draft.content
+          content: postDraft.draft.content
         })
       } catch {}
       return { ...result, discovery }

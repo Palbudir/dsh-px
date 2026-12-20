@@ -143,6 +143,29 @@ test('resolveOfficialImFormattedBlocks attaches admitted multimodal blocks via i
   assert.equal(blocks.length, 2)
   assert.deepEqual(blocks[0], { type: 'text', text: '[图片]' })
   assert.equal((blocks[1] as { type: string }).type, 'image')
+
+  // Skipped attachment notes emitted by im.format({ media: true }) are preserved without duplicating body
+  const imWithSkip: OfficialImService = {
+    ...im,
+    format: async () => [
+      {
+        type: 'text',
+        text: '<im-message>[图片] [文件: big.zip]</im-message>\n[file #1.2 big.zip]: skipped (too-large)'
+      },
+      { type: 'image', mediaType: 'image/png', data: 'iVBORw0KGgo=' } as unknown as never
+    ]
+  }
+  const skippedBlocks = await resolveOfficialImFormattedBlocks(
+    imWithSkip,
+    { messageKey: msgKey, chatKey },
+    '[图片] [文件: big.zip]',
+    new AbortController().signal
+  )
+  assert.equal(skippedBlocks.length, 2)
+  assert.deepEqual(skippedBlocks[0], {
+    type: 'text',
+    text: '[图片] [文件: big.zip]\n[file #1.2 big.zip]: skipped (too-large)'
+  })
 })
 
 test('sendOfficialImReply forwards passive referrer for Official QQ and controlAudit accepts qq-official', async () => {

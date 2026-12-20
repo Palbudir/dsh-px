@@ -123,8 +123,23 @@ export async function resolveOfficialImFormattedBlocks(
     if (!Array.isArray(formatted)) {
       return base
     }
+    const skippedNotes: string[] = []
+    for (const block of formatted) {
+      if (block && block.type === 'text' && typeof (block as { text?: unknown }).text === 'string') {
+        for (const line of (block as { text: string }).text.split(/\r?\n/)) {
+          const trimmed = line.trim()
+          if (/^[^\r\n]+: skipped \([^\r\n]+\)$/.test(trimmed)) {
+            skippedNotes.push(trimmed)
+          }
+        }
+      }
+    }
+    const textBlock: UserMessage['content'][number] =
+      skippedNotes.length > 0
+        ? { type: 'text', text: `${fallbackText}\n${skippedNotes.join('\n')}` }
+        : base[0]
     const mediaBlocks = formatted.filter((block) => block && block.type !== 'text')
-    return mediaBlocks.length > 0 ? [...base, ...mediaBlocks] : base
+    return mediaBlocks.length > 0 || skippedNotes.length > 0 ? [textBlock, ...mediaBlocks] : base
   } catch {
     return base
   }

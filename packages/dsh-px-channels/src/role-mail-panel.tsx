@@ -3,6 +3,8 @@ import { requestJson } from '../../shared/client-http'
 import type { RoleMailRelation } from '../../shared/role-mail-policy'
 import type { SubjectAudience } from '../../shared/subject-context'
 
+type ValueChangeEvent = { target: { value: string } }
+
 interface MailView {
   revision: string
   relations: RoleMailRelation[]
@@ -103,7 +105,11 @@ export function RoleMailPanel() {
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <label>
                 发件角色{' '}
-                <select aria-label="发件角色" value={from} onChange={(e: any) => setFrom(e.target.value)}>
+                <select
+                  aria-label="发件角色"
+                  value={from}
+                  onChange={(e: ValueChangeEvent) => setFrom(e.target.value)}
+                >
                   <option value="">选择角色</option>
                   {view.roles.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -114,7 +120,11 @@ export function RoleMailPanel() {
               </label>
               <label>
                 收件角色{' '}
-                <select aria-label="收件角色" value={to} onChange={(e: any) => setTo(e.target.value)}>
+                <select
+                  aria-label="收件角色"
+                  value={to}
+                  onChange={(e: ValueChangeEvent) => setTo(e.target.value)}
+                >
                   <option value="">选择角色</option>
                   {view.roles
                     .filter((p) => p.id !== from)
@@ -130,7 +140,7 @@ export function RoleMailPanel() {
                 <select
                   aria-label="通信来源场合"
                   value={audience}
-                  onChange={(e: any) => setAudience(e.target.value)}
+                  onChange={(e: ValueChangeEvent) => setAudience(e.target.value)}
                 >
                   <option value="">选择场合</option>
                   {view.audiences.map((a) => (
@@ -146,7 +156,7 @@ export function RoleMailPanel() {
                   type="datetime-local"
                   aria-label="通信授权截止时间"
                   value={expiry}
-                  onChange={(e: any) => setExpiry(e.target.value)}
+                  onChange={(e: ValueChangeEvent) => setExpiry(e.target.value)}
                 />
               </label>
               <button

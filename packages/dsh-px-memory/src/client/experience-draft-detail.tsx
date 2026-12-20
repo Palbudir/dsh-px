@@ -326,19 +326,22 @@ export function ExperienceDraftDetail({
             disabled={disabled || selected.value.draft.action === 'update'}
             onChange={(event: ValueChangeEvent) => onShareChange(event.target.value)}
           >
+            <option value="role">仅此角色（角色私有技能）</option>
             <option value="project">本项目所有角色</option>
             <option value="global">全部角色与项目</option>
           </select>
         </label>
         <p className="px-muted">
-          采纳会写入上述共享范围的 SKILL.md，并可供模型调用。请先审阅内容；候选与原始经历仍保留在此角色下。
+          {share === 'role'
+            ? '采纳会写入当前角色的私有 SKILL.md（仅本人私人会话可见，不暴露给其他角色或公共群聊）。请先审阅内容；候选与原始经历仍保留在此角色下。'
+            : '采纳会写入上述共享范围的 SKILL.md，并可供模型调用。请先审阅内容；候选与原始经历仍保留在此角色下。'}
         </p>
         {selected.value.draft.action === 'update' && (
           <p className="px-muted">更新已有 Skill 时保留原文件与共享范围。</p>
         )}
         <div className="px-actions">
           <button style={controlStyle} disabled={disabled} onClick={onAdopt}>
-            采纳为共享 Skill
+            {share === 'role' ? '采纳为角色私有 Skill' : '采纳为共享 Skill'}
           </button>
           <button style={controlStyle} disabled={disabled} onClick={onDiscard}>
             放弃草稿

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
-import { rmSync } from 'node:fs'
+import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { MemoryStore } from '../packages/dsh-px-memory/src/role/store'
+import { ExperienceBank } from '../packages/dsh-px-memory/src/skills/experience'
 import { DevHostRig } from './host-rig'
 import {
   installMockRoleVm,
@@ -521,6 +523,134 @@ export async function runEvalBenchmarkEngine(workRoot: string): Promise<EngineRe
         } finally {
           await rig.dispose()
           rmSync(rigHome, { recursive: true, force: false })
+        }
+      }
+    ),
+
+    await runCheck(
+      'role-eval',
+      'role-eval/experience-to-role-skill-adoption',
+      'ExperienceBank adopts candidate draft into Role-private SKILL.md discovered exclusively by owning Role private sessions',
+      async () => {
+        const rigHome = join(workRoot, 'eval-exp-role-skill')
+        const projectDir = join(workRoot, 'eval-exp-role-project')
+        mkdirSync(join(projectDir, '.git'), { recursive: true })
+        const rig = new DevHostRig(rigHome)
+        let bank: ExperienceBank | undefined
+        try {
+          await rig.mountCorePlugins()
+          const sOwner = rig.createSession('sess-exp-owner', { cwd: projectDir })
+          rig.startTurn(sOwner, '提炼角色私有技能候选')
+
+          const createRoleB = await rig.request('POST', '/dsh-px-roles', {
+            type: 'create-role',
+            name: '技能隔离对照角色'
+          })
+          assert.equal(createRoleB.status, 200)
+          const roleBId = (createRoleB.json as { id: string }).id
+
+          const sOther = rig.createSession('sess-exp-other', { cwd: projectDir })
+          const otherGet = await rig.request(
+            'GET',
+            `/dsh-px-memory?sessionId=${encodeURIComponent(sOther.id)}`
+          )
+          const otherRev = (otherGet.json as { revision: number }).revision
+          const selOther = await rig.request(
+            'POST',
+            `/dsh-px-memory?sessionId=${encodeURIComponent(sOther.id)}`,
+            { type: 'select', revision: otherRev, roleId: roleBId }
+          )
+          assert.equal(selOther.status, 200)
+
+          const channels = rig.getService<{
+            bind: (sid: string, roleId: string, channel: Record<string, unknown>) => void
+          }>('pxMemoryChannels')!
+          channels.bind('sess-exp-public', 'default', {
+            provider: 'feishu',
+            access: 'public',
+            accountId: 'acc-exp',
+            conversationId: 'chat-exp-pub',
+            workspace: projectDir,
+            publicInstructions: '公开群聊'
+          })
+          const sPublic = rig.createSession('sess-exp-public', { cwd: projectDir })
+
+          // Adopt a candidate skill draft as Role-private via ExperienceBank backed by the same identity store
+          const store = new MemoryStore(join(rigHome, 'storages', 'dsh-px-memory', 'memory.json'))
+          bank = new ExperienceBank(join(rigHome, 'storages', 'dsh-px-memory', 'experience'), rigHome, store)
+          const ownerCaller = { sessionId: sOwner.id, project: projectDir, actor: 'human' as const }
+          const before = await bank.read(ownerCaller, 'overview')
+          const skillBody =
+            '---\nname: private-audit-checklist\ndescription: Role private audit steps\n---\n\nAlways verify ROLE_PRIVATE_ADOPTED_TOKEN_319.\n'
+          const created = (await bank.write(
+            ownerCaller,
+            'draft-record',
+            {
+              skillName: 'private-audit-checklist',
+              content: skillBody,
+              notes: 'Extracted from private workflow',
+              targetRoot: 'custom'
+            },
+            before.revision
+          )) as { revision: string; value: { id: string } }
+
+          // Model actor cannot self-adopt; public session cannot adopt to role-private scope
+          await assert.rejects(
+            () => bank!.adopt({ ...ownerCaller, actor: 'model' }, created.value.id, created.revision, 'role'),
+            /明确选择/
+          )
+          await assert.rejects(
+            () =>
+              bank!.adopt(
+                { sessionId: sPublic.id, project: projectDir, actor: 'human' },
+                created.value.id,
+                created.revision,
+                'role'
+              ),
+            /不能写入角色私有技能/
+          )
+
+          // Human adopts draft as Role-private SKILL.md
+          await bank.adopt(ownerCaller, created.value.id, created.revision, 'role')
+          const roleSkillsSvc = rig.getService<{ invalidate?: () => void }>('pxRoleSkills')
+          roleSkillsSvc?.invalidate?.()
+
+          // Verify native SkillProvider discovery: owner private session sees it; Role B & public session do NOT
+          const ownerSkills = await rig.listSkills(sOwner)
+          const found = ownerSkills.find((s) => s.name === 'private-audit-checklist')
+          assert.ok(found, 'Owner private session must discover adopted Role-private skill')
+          const loaded = await rig.readSkill(sOwner, found)
+          assert.ok(
+            loaded?.content.includes('ROLE_PRIVATE_ADOPTED_TOKEN_319'),
+            'Adopted Role-private SKILL.md must be readable via native SkillProvider'
+          )
+
+          const otherSkills = await rig.listSkills(sOther)
+          assert.ok(
+            !otherSkills.some((s) => s.name === 'private-audit-checklist'),
+            'Role B must not discover Role A private adopted skill'
+          )
+          const pubSkills = await rig.listSkills(sPublic)
+          assert.ok(
+            !pubSkills.some((s) => s.name === 'private-audit-checklist'),
+            'Public channel session must not discover Role A private adopted skill'
+          )
+
+          return {
+            metrics: {
+              ownerDiscovered: true,
+              otherRoleLeaked: false,
+              publicChannelLeaked: false
+            },
+            details: 'Verified Experience -> Role-private SKILL.md adoption and strict Role/public isolation'
+          }
+        } finally {
+          if (bank) {
+            await bank.dispose()
+          }
+          await rig.dispose()
+          rmSync(rigHome, { recursive: true, force: false })
+          rmSync(projectDir, { recursive: true, force: true })
         }
       }
     )

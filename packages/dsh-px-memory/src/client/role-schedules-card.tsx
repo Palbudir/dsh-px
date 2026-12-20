@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { requestJson } from '../../../shared/client-http'
 import {
   scheduleReportTargetKey,
@@ -31,14 +31,24 @@ export function RoleSchedulesCard({ roles }: { roles: readonly RoleSummaryOption
   const [view, setView] = useState<ScheduleRolesHttpView | null>(null)
   const [error, setError] = useState('')
   const [savingId, setSavingId] = useState<string | null>(null)
+  const lifetimeRef = useRef<AbortController | null>(null)
 
   const reload = async (signal?: AbortSignal) => {
+    const activeSignal = signal ?? lifetimeRef.current?.signal
+    if (activeSignal?.aborted) {
+      return
+    }
     setError('')
     try {
-      const data = await requestJson<ScheduleRolesHttpView>('/dsh-px-schedule-roles', { signal })
+      const data = await requestJson<ScheduleRolesHttpView>('/dsh-px-schedule-roles', {
+        signal: activeSignal
+      })
+      if (activeSignal?.aborted) {
+        return
+      }
       setView(data)
     } catch (err: unknown) {
-      if (signal?.aborted) {
+      if (activeSignal?.aborted) {
         return
       }
       setError(err instanceof Error ? err.message : String(err))
@@ -47,11 +57,21 @@ export function RoleSchedulesCard({ roles }: { roles: readonly RoleSummaryOption
 
   useEffect(() => {
     const ac = new AbortController()
+    lifetimeRef.current = ac
     void reload(ac.signal)
-    return () => ac.abort()
+    return () => {
+      ac.abort()
+      if (lifetimeRef.current === ac) {
+        lifetimeRef.current = null
+      }
+    }
   }, [])
 
   const save = async (task: ScheduleRoleTaskView, nextRoleId: string, nextTarget: ScheduleReportTarget) => {
+    const signal = lifetimeRef.current?.signal
+    if (signal?.aborted) {
+      return
+    }
     setSavingId(task.id)
     setError('')
     try {
@@ -62,13 +82,22 @@ export function RoleSchedulesCard({ roles }: { roles: readonly RoleSummaryOption
           scheduleId: task.id,
           roleId: nextRoleId,
           reportTarget: nextTarget
-        })
+        }),
+        signal
       })
+      if (signal?.aborted) {
+        return
+      }
       setView(updated)
     } catch (err: unknown) {
+      if (signal?.aborted) {
+        return
+      }
       setError(err instanceof Error ? err.message : String(err))
     } finally {
-      setSavingId(null)
+      if (!signal?.aborted) {
+        setSavingId(null)
+      }
     }
   }
 
@@ -100,6 +129,10 @@ export function RoleSchedulesCard({ roles }: { roles: readonly RoleSummaryOption
         view.tasks.map((task) => {
           const targets = view.targetsByRole[task.roleId] ?? []
           const currentTargetKey = scheduleReportTargetKey(task.reportTarget)
+          const hasMatchingRole = activeRoles.some((r) => r.id === task.roleId)
+          const archivedRole = !hasMatchingRole ? roles.find((r) => r.id === task.roleId) : undefined
+          const hasMatchingTarget =
+            currentTargetKey === 'none' || targets.some((t) => t.targetKey === currentTargetKey)
           const busy = savingId === task.id
           const canRebindRole = task.targetKind !== 'session'
           return (
@@ -124,6 +157,11 @@ export function RoleSchedulesCard({ roles }: { roles: readonly RoleSummaryOption
                       void save(task, nextRole, { kind: 'none' })
                     }}
                   >
+                    {!hasMatchingRole && (
+                      <option value={task.roleId} disabled>
+                        {archivedRole ? `${archivedRole.name}（已归档）` : `${task.roleId}（不可用）`}
+                      </option>
+                    )}
                     {activeRoles.map((role) => (
                       <option key={role.id} value={role.id}>
                         {role.name}
@@ -144,6 +182,11 @@ export function RoleSchedulesCard({ roles }: { roles: readonly RoleSummaryOption
                     }}
                   >
                     <option value="none">仅保存在本地会话（默认）</option>
+                    {!hasMatchingTarget && (
+                      <option value={currentTargetKey} disabled>
+                        当前汇报目标已失效（请重新选择）
+                      </option>
+                    )}
                     {targets.map((item) => (
                       <option key={item.targetKey} value={item.targetKey}>
                         {item.label}

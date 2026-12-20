@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { MemoryJsonValue, MemorySourceRuntime } from 'dsh-mnemon/contracts'
-import { MemoryError, projectKey, type MemoryStore } from '../role/store'
+import { MemoryError, projectKey, publicSession, type MemoryStore } from '../role/store'
+import { assertRoleSkillAdoptTarget, stampAdoptedSkillFrontmatter } from './role-skill-adopt'
+import { roleSkillDirectory } from './role-skills'
 
 export interface ExperienceCaller {
   sessionId: string
@@ -62,6 +64,9 @@ interface DraftDetailPayload {
   draft: {
     action?: string
     baseKey?: string
+    skillName?: string
+    content?: string
+    status?: string
   }
 }
 
@@ -134,7 +139,12 @@ export class ExperienceBank {
               .createSkillsMemorySource({
                 dataDir: join(this.root, key),
                 dshHome: this.home,
-                ...(this.agentsHome ? { agentsHome: this.agentsHome } : {})
+                ...(this.agentsHome ? { agentsHome: this.agentsHome } : {}),
+                skillRoots: {
+                  customRoot: roleSkillDirectory(this.home, identity.roleId),
+                  create: ['custom', 'project-dsh', 'user-dsh'],
+                  default: 'project-dsh'
+                }
               })
               .create({
                 sourceInstanceKey: 'px-experience-' + key,
@@ -197,20 +207,22 @@ export class ExperienceBank {
     caller: ExperienceCaller,
     draftId: string,
     revision: string,
-    share: 'project' | 'global'
+    share: 'role' | 'project' | 'global'
   ): Promise<ExperienceManageResult> {
-    if (caller.actor !== 'human' || !['project', 'global'].includes(share)) {
+    if (caller.actor !== 'human' || !['role', 'project', 'global'].includes(share)) {
       throw new MemoryError('采纳 Skill 需要你明确选择共享范围', 403)
     }
     if (!this.identity(caller).enabled) {
       throw new MemoryError('此角色的记忆已关闭或已归档', 409)
     }
-    return this.manage(
-      caller,
-      'draft-adopt',
-      { id: draftId, root: share === 'project' ? 'project-dsh' : 'user-dsh' },
-      revision
-    )
+    if (share === 'role') {
+      const binding = this.identities.read().bindings[caller.sessionId]
+      if (!binding || binding.pending || binding.purpose || publicSession(binding)) {
+        throw new MemoryError('当前会话不能写入角色私有技能', 403)
+      }
+    }
+    const root = share === 'role' ? 'custom' : share === 'project' ? 'project-dsh' : 'user-dsh'
+    return this.manage(caller, 'draft-adopt', { id: draftId, root }, revision)
   }
   private async manage(
     caller: ExperienceCaller,
@@ -257,6 +269,9 @@ export class ExperienceBank {
           confirmed: false
         })
         const draft = (detail.value as unknown as DraftDetailPayload).draft
+        if (draft.status && draft.status !== 'ready') {
+          throw new MemoryError('此草稿已结束，请读取当前 Skill 后再操作', 409)
+        }
         // Native updates keep their existing root and ignore the new-skill root selector.
         // Never let a UI choice for project sharing silently rewrite a global/third-party Skill.
         if (draft.action === 'update' && draft.baseKey?.split(':')[0] !== adoptInput.root) {
@@ -264,6 +279,33 @@ export class ExperienceBank {
             '此草稿更新已有 Skill，采纳范围必须与原 Skill 一致；其他来源请在原文件中管理',
             409
           )
+        }
+        const identity = this.identity(caller)
+        if (adoptInput.root === 'custom') {
+          assertRoleSkillAdoptTarget(
+            this.home,
+            identity.roleId,
+            draft.skillName ?? '',
+            draft.action === 'update'
+          )
+        }
+        if (typeof draft.content === 'string' && typeof draft.skillName === 'string') {
+          const stamped = await stampAdoptedSkillFrontmatter(
+            draft.content,
+            draft.skillName,
+            adoptInput.root === 'custom' ? identity.roleId : undefined
+          )
+          if (stamped !== draft.content) {
+            const updatedDraft = await runtime.manage!({
+              ...request,
+              mode: 'mutate',
+              operation: 'draft-update',
+              input: { id: adoptInput.id, content: stamped },
+              confirmed: true,
+              expectedRevision: revision
+            })
+            revision = updatedDraft.revision
+          }
         }
       }
       return runtime.manage!({

@@ -1,6 +1,6 @@
 {
   "name": "dsh-px-channels",
-  "version": "0.14.0-alpha.5",
+  "version": "0.14.0-alpha.6",
   "private": true,
   "type": "module",
   "description": "多渠道接入（飞书、QQ）、通知判断与受控角色通信",

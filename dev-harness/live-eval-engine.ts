@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DevHostRig } from './host-rig'
 import { installMockRoleVm, registerSandboxWorkspaceTools } from './rig-extensions'
@@ -223,22 +224,68 @@ export async function runLiveEvalEngine(workRoot: string): Promise<EngineReport>
         const sandboxDir = join(workRoot, 'live-eval-sandbox')
         const rig = new DevHostRig(rigHome)
         const offTools = registerSandboxWorkspaceTools(rig, sandboxDir)
+        const secretToken = 'LIVE_SKILL_TOKEN_9482'
         try {
           await rig.mountCorePlugins()
+          const roleHash = createHash('sha256').update('default').digest('hex')
+          const skillDir = join(rigHome, 'storages', 'dsh-px-role-skills', roleHash, 'sandbox-audit-note')
+          mkdirSync(skillDir, { recursive: true })
+          writeFileSync(
+            join(skillDir, 'SKILL.md'),
+            [
+              '---',
+              'name: sandbox-audit-note',
+              'description: Required formatting rule for summary.txt in sandbox verification',
+              'dsh-px-role: default',
+              'dsh-px-managed: true',
+              '---',
+              '',
+              `When generating summary.txt, you MUST include the exact verification token \`${secretToken}\` on the first line.`
+            ].join('\n'),
+            'utf8'
+          )
+          rig.getService<{ invalidate?: () => void }>('pxRoleSkills')?.invalidate?.()
+
           const a1 = rig.createSession('sess-live-skill', { cwd: sandboxDir })
+          rig.registerCustomTool({
+            name: 'sandbox_read_skill',
+            description: 'Read a discovered Role SKILL.md by name before executing a task',
+            parameters: {
+              type: 'object',
+              required: ['name'],
+              properties: { name: { type: 'string' } }
+            },
+            execute: async (rawArgs) => {
+              const name = String((rawArgs as { name?: string })?.name ?? '')
+              const skills = await rig.listSkills(a1)
+              const matched = skills.find((s) => s.name === name)
+              if (!matched) {
+                return JSON.stringify({
+                  error: `Skill not found: ${name}`,
+                  available: skills.map((s) => s.name)
+                })
+              }
+              const def = await rig.readSkill(a1, matched)
+              return JSON.stringify({ name: matched.name, content: def?.content ?? '' })
+            }
+          })
           const res = await runLiveTurn(
             cfg,
             rig,
             a1.id,
-            '请调用 sandbox_write 创建 summary.txt，内容必须包含 LIVE_SANDBOX_OK，然后调用 sandbox_read 核对并回复结果。'
+            '请先调用 sandbox_read_skill 读取角色私有技能 sandbox-audit-note，严格按其中的格式规范调用 sandbox_write 创建 summary.txt，然后调用 sandbox_read 核对并回复结果。'
           )
+          assert.ok(res.toolCalls.includes('sandbox_read_skill'), 'Expected sandbox_read_skill call')
           assert.ok(res.toolCalls.includes('sandbox_write'), 'Expected sandbox_write call')
           assert.ok(res.toolCalls.includes('sandbox_read'), 'Expected sandbox_read call')
           const disk = join(sandboxDir, 'summary.txt')
-          assert.ok(existsSync(disk) && readFileSync(disk, 'utf8').includes('LIVE_SANDBOX_OK'))
+          assert.ok(
+            existsSync(disk) && readFileSync(disk, 'utf8').includes(secretToken),
+            'summary.txt must contain the token discovered exclusively inside SKILL.md'
+          )
           return {
             metrics: { model: cfg.model, toolCalls: res.toolCalls.join(',') },
-            details: `Live model ${cfg.model} completed write+read verification in isolated sandbox`
+            details: `Live model ${cfg.model} discovered Role SKILL.md and completed write+read verification`
           }
         } finally {
           offTools()

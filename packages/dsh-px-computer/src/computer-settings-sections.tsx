@@ -1,7 +1,13 @@
 import { cardStyle, controlStyle } from '../../shared/ui'
 import type { AccessPolicy } from './authorization'
 import type { EnvironmentSummary } from './environment-provider'
-import type { RoleVmHostStatus, RoleVmPresetInfo, RoleVmSummary } from '../../shared/role-vm-contract'
+import type {
+  RoleVmBgJob,
+  RoleVmDropzoneListing,
+  RoleVmHostStatus,
+  RoleVmPresetInfo,
+  RoleVmSummary
+} from '../../shared/role-vm-contract'
 import type { ActivityEntry } from './runtime'
 import type { ComputerSettings } from './settings'
 
@@ -19,6 +25,8 @@ export interface View {
   vmHost?: RoleVmHostStatus
   vmPresets?: RoleVmPresetInfo[]
   roleVm?: RoleVmSummary
+  roleVmBgJobs?: RoleVmBgJob[]
+  roleVmDropzone?: RoleVmDropzoneListing
   session: {
     policy?: AccessPolicy
     observedApps?: Array<{ key: string; label: string }>

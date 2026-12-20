@@ -2,6 +2,7 @@
 
 可下载的安装包、完整 tag 和发布时间见 [GitHub Releases](https://github.com/Palbudir/dsh-px/releases)。这些说明描述对应历史版本的用户可见变化；当前行为和后续工作以 [状态](../STATUS.md) 与 [路线图](../ROADMAP.md) 为准。
 
+- [Pack 0.14.0-alpha.6 · `role_vm` 双向交换区同步/后台作业可视化/真机 WSL2 闭环、经验转角色私有 Skill 与 `totalAny` 棘轮收紧至 158](0.14.0-alpha.6.md)（下载安装状态以 Releases 为准）
 - [Pack 0.14.0-alpha.5 · 自动化任务×角色与主动汇报、`dev-harness` Phase 2、`role_vm` 一键 Alpine/接管终端/后台作业与官方 IM 多模态](0.14.0-alpha.5.md)（下载安装状态以 Releases 为准）
 - [Pack 0.14.0-alpha.2 · DSH 0.3.0-rc.4 运行时宿主契约修复（官方渠道新建会话、子智能体归属与当前任务投影）](0.14.0-alpha.2.md)（下载安装状态以 Releases 为准）
 - [Pack / Desktop 0.14.0-alpha.1 · DSH 0.3.0-rc.4 基座升级、官方 CUA 与飞书、双模式 QQ、三模式浏览器与角色 WSL2 空间](0.14.0-alpha.1.md)（下载安装状态以 Releases 为准）

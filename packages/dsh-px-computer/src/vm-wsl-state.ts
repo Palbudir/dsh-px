@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeAtomic } from '../../shared/atomic-fs'
 import type { RoleVmState, RoleVmSummary } from '../../shared/role-vm-contract'
@@ -100,6 +100,38 @@ export async function exportVmSnapshot(
   if (res.code !== 0) {
     throw new Error(`导出虚拟空间快照失败：${res.stderr.trim() || res.stdout.trim()}`)
   }
+}
+
+export async function provisionVmDistro(
+  runner: WslCommandRunner,
+  rootDir: string,
+  roleId: string,
+  rootfsArchivePath: string
+): Promise<string> {
+  if (!rootfsArchivePath || !existsSync(rootfsArchivePath) || !lstatSync(rootfsArchivePath).isFile()) {
+    throw new Error('根镜像压缩包不存在或不是常规文件')
+  }
+  const dir = roleVmStorageDir(rootDir, roleId)
+  const vhdxDir = join(dir, 'vhdx')
+  mkdirSync(vhdxDir, { recursive: true })
+  mkdirSync(join(dir, 'dropzone', 'inbox'), { recursive: true })
+  mkdirSync(join(dir, 'dropzone', 'outbox'), { recursive: true })
+  mkdirSync(join(dir, 'snapshots'), { recursive: true })
+  const distroName = roleVmDistroName(roleId)
+  const imported = await runner(['--import', distroName, vhdxDir, rootfsArchivePath, '--version', '2'], {
+    timeoutMs: MAX_EXEC_TIMEOUT_MS,
+    utf16Output: true
+  })
+  if (imported.code !== 0) {
+    throw new Error(`导入角色虚拟空间失败：${imported.stderr.trim() || imported.stdout.trim()}`)
+  }
+  try {
+    await enforceWslIsolationConfig(runner, distroName)
+  } catch (error) {
+    await runner(['--unregister', distroName], { timeoutMs: 30_000, utf16Output: true }).catch(() => {})
+    throw error
+  }
+  return distroName
 }
 
 export async function importVmSnapshot(

@@ -16,6 +16,7 @@ export interface WslCommandOptions {
   signal?: AbortSignal
   timeoutMs?: number
   utf16Output?: boolean
+  maxCaptureBytes?: number
 }
 
 export interface WslCommandOutput {
@@ -113,16 +114,20 @@ export function defaultWslRunner(args: string[], options: WslCommandOptions = {}
     }, timeoutMs)
     timer.unref()
 
+    const captureLimit = Math.max(
+      MAX_STREAM_CAPTURE_BYTES,
+      options.maxCaptureBytes ?? MAX_STREAM_CAPTURE_BYTES
+    )
     const capture = (chunks: Buffer[], current: number, chunk: Buffer): number => {
-      if (current >= MAX_STREAM_CAPTURE_BYTES) {
+      if (current >= captureLimit) {
         streamTruncated = true
         return current
       }
-      const remaining = MAX_STREAM_CAPTURE_BYTES - current
+      const remaining = captureLimit - current
       if (chunk.length > remaining) {
         chunks.push(chunk.subarray(0, remaining))
         streamTruncated = true
-        return MAX_STREAM_CAPTURE_BYTES
+        return captureLimit
       }
       chunks.push(chunk)
       return current + chunk.length
