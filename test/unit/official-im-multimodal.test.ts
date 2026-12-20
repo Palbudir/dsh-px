@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import type { ImChatKey, ImMessage, ImMessageKey, ImSendOptions } from '@deepseek-ai/dsh-im'
 import type { ImBot, ImBotState } from '@deepseek-ai/dsh-im-connector'
 import { controlAudit } from '../../packages/shared/channel-control'
+import { ChannelInbox } from '../../packages/dsh-px-channels/src/core/channel-inbox'
 import { officialImEvidence } from '../../packages/dsh-px-channels/src/core/official-im-evidence'
 import {
   buildWorkspaceMediaFragment,
@@ -69,6 +70,39 @@ test('officialImEvidence admits image-only and file-only Feishu and Official QQ 
     parsed.envelope.reply.referrerJson,
     JSON.stringify({ event_id: 'evt-qq-passive-1', msg_seq: 1 })
   )
+
+  // Oversized referrer (> 512 chars) is omitted so ChannelInbox.accept never drops the message
+  const hugeReferrerMsg = {
+    ...imageOnlyQq,
+    key: 'qq:102106848|msg-img-2' as ImMessageKey,
+    referrer: { blob: 'x'.repeat(800) }
+  } as unknown as ImMessage
+  const parsedHuge = officialImEvidence(hugeReferrerMsg, {
+    botId: 'qq:102106848',
+    satoriId: 'qq:102106848',
+    fingerprint: qqFingerprint,
+    provider: 'qq-official'
+  })
+  assert.ok(parsedHuge)
+  assert.equal(parsedHuge.envelope.reply.referrerJson, undefined)
+  const inboxDir = mkdtempSync(join(tmpdir(), 'dsh-px-mm-inbox-'))
+  try {
+    const inbox = new ChannelInbox(join(inboxDir, 'inbox.sqlite'), {
+      provider: 'qq-official',
+      accountId: 'qq:102106848',
+      fingerprint: qqFingerprint
+    })
+    try {
+      const r1 = inbox.accept(parsed.envelope, { roleId: 'default', routeRevision: 1 })
+      const r2 = inbox.accept(parsedHuge.envelope, { roleId: 'default', routeRevision: 1 })
+      assert.equal(r1.duplicate, false)
+      assert.equal(r2.duplicate, false)
+    } finally {
+      inbox.close()
+    }
+  } finally {
+    rmSync(inboxDir, { recursive: true, force: true })
+  }
 
   const summary = extractOfficialImMediaSummary({
     type: 'message',

@@ -342,6 +342,9 @@ export class RoleVmManager implements PxRoleVmService {
     roleId: string,
     reason?: string
   ): Promise<{ launched: boolean; summary: RoleVmSummary; detail: string }> {
+    if (this.platform !== 'win32') {
+      throw new Error('交互式接管终端仅支持 Windows 宿主环境')
+    }
     const { valid, saved } = this.requireRecord(roleId)
     const summary =
       saved.state === 'taken-over'

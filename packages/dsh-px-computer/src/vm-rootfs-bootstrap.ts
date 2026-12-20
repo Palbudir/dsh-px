@@ -63,8 +63,9 @@ export function listRoleVmPresets(rootDir: string): RoleVmPresetInfo[] {
     const cachePath = presetCachePath(rootDir, spec)
     let cached = false
     try {
-      if (existsSync(cachePath) && lstatSync(cachePath).isFile()) {
-        cached = sha256File(cachePath) === spec.sha256
+      if (existsSync(cachePath)) {
+        const st = lstatSync(cachePath)
+        cached = st.isFile() && st.size <= MAX_ROOTFS_BYTES && sha256File(cachePath) === spec.sha256
       }
     } catch {
       cached = false
@@ -185,7 +186,8 @@ export async function ensureRootfsPreset(
   const targetPath = presetCachePath(rootDir, spec)
   if (existsSync(targetPath)) {
     try {
-      if (lstatSync(targetPath).isFile() && sha256File(targetPath) === spec.sha256) {
+      const st = lstatSync(targetPath)
+      if (st.isFile() && st.size <= MAX_ROOTFS_BYTES && sha256File(targetPath) === spec.sha256) {
         return targetPath
       }
       unlinkSync(targetPath)

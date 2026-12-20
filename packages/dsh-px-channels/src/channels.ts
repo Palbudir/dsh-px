@@ -125,11 +125,13 @@ export function registerChannels(ctxInput: unknown): void {
       }
       const channel = memory?.inspect(agent.id)?.binding?.channel
       const runtime = channel?.accountId ? runtimes.get(channel.accountId) : undefined
-      if (!runtime?.connected() || !channel?.workspace) {
+      const rootSessionId = channel?.task?.rootSessionId
+      if (!runtime?.connected() || !channel?.workspace || !rootSessionId) {
         throw new ChannelError('当前渠道暂未连接或缺少任务工作区，无法发送文件', 503)
       }
       const origin = task.origin(agent, false)
-      const media = buildWorkspaceMediaFragment(channel.workspace, String(args?.path ?? ''), args?.caption)
+      const taskWorkspace = join(channel.workspace, 'tasks', rootSessionId)
+      const media = buildWorkspaceMediaFragment(taskWorkspace, String(args?.path ?? ''), args?.caption)
       return runtime.deliverMedia(origin, agent.id, media, signal)
     }
   })

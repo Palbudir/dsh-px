@@ -40,7 +40,7 @@ export interface FeishuTextEvidence {
 const identifier = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 512 && !/[\r\n\0]/.test(value)
 
-const MAX_REFERRER_JSON_CHARS = 4096
+const MAX_REFERRER_JSON_CHARS = 512
 
 /** Validate events delivered by a registered same-Host consumer. Arbitrary JSON is not authenticated here. */
 export function feishuEvidence(
@@ -142,7 +142,7 @@ function serializeBoundedReferrer(referrer: unknown): string | undefined {
   }
   try {
     const raw = JSON.stringify(referrer)
-    return raw && raw.length <= MAX_REFERRER_JSON_CHARS ? raw : undefined
+    return raw && raw.length <= MAX_REFERRER_JSON_CHARS && !/[\r\n\0]/.test(raw) ? raw : undefined
   } catch {
     return undefined
   }
