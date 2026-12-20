@@ -10,6 +10,7 @@ import { SegmentPanel } from './segment-panel'
 import type { SkillPageRequest } from './workspace-navigation'
 import { RoleConfigSection, acquireRoleDraft, type MemoryView } from './role-config-section'
 import { MemoryAdvancedSection, RoleMemoriesSection } from './role-memories-section'
+import { notifyRoleCatalogChanged } from './role-navigation-client'
 
 export interface MemoryPanelProps {
   sessionId: string
@@ -225,6 +226,12 @@ export function MemoryPanel({
       setDraftRevision(undefined)
       setDraftRole('')
       setConflict(false)
+      if (
+        action &&
+        ['create', 'select', 'configure', 'archive-role'].includes((action as { type: string }).type)
+      ) {
+        notifyRoleCatalogChanged()
+      }
       return true
     } catch (e: unknown) {
       if ((e as { status?: number }).status === 409) {
@@ -249,7 +256,7 @@ export function MemoryPanel({
     >
       <div style={{ maxWidth: 960, margin: '0 auto' }}>
         <div className="px-actions" style={{ justifyContent: 'space-between' }}>
-          <h2 style={{ margin: '0 0 8px' }}>记忆与知识</h2>
+          <h2 style={{ margin: '0 0 8px' }}>角色与记忆</h2>
           <button onClick={() => setTab('advanced')} aria-pressed={tab === 'advanced'}>
             高级设置
           </button>

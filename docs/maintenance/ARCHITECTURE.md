@@ -19,7 +19,7 @@ flowchart TD
 
     subgraph L3["第 3 层：任务账本与工作台协作层"]
         TF["dsh-px-taskflow（Goal/Team 总览 · 工作账本 · task_state / task_wait）"]
-        WS["dsh-px-workspace（工作工具栏 · 会话索引 · 共享存储）"]
+        WS["dsh-px-workspace（会话头工作工具 · 会话索引 · 共享存储）"]
         PANELS["可选协作面板：dsh-px-annotations（定时/产物已回归官方 dsh-schedule / ui-deliverables）"]
         COMM_WS["社区配套：dsh-context 0.97.0 · dsh-better-sidebar 0.35.1（含补丁）"]
     end

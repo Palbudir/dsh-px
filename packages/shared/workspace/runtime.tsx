@@ -8,21 +8,17 @@ import { base, errorText, post, useData, useOperation } from './data'
 export { installOwnedStyle, type StyleOwner }
 
 export const WORKSPACE_CSS = `
-[data-dsh-px-layout-owner]{padding-top:var(--dsh-px-toolbar-height,46px);box-sizing:border-box;grid-template-rows:minmax(0,1fr)}
-[data-dsh-px-layout-owner][data-rightbar-fullscreen]{padding-top:0}
-[data-dsh-px-layout-owner][data-rightbar-fullscreen] .px-bar{display:none}
-[data-windows-titlebar] [data-dsh-px-layout-owner]{padding-top:calc(var(--dsh-windows-titlebar-height,0px) + var(--dsh-px-toolbar-height,46px))}
-[data-windows-titlebar] [data-dsh-px-layout-owner] .px-bar{top:var(--dsh-windows-titlebar-height,0px)}
-[data-windows-titlebar] [data-dsh-px-layout-owner][data-rightbar-fullscreen]{padding-top:var(--dsh-windows-titlebar-height,0px)}
-.px-bar{position:absolute;inset:0 0 auto;min-height:46px;box-sizing:border-box;pointer-events:auto;background:var(--px-bg);border-bottom:1px solid var(--px-border);display:flex;flex-direction:column;padding:6px 12px;gap:6px;isolation:isolate}
-.px-tools{display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:thin}.px-tools>button{white-space:nowrap;flex:none;border-color:transparent;background:transparent;padding:4px 8px}
-.px-status{margin-left:auto;white-space:nowrap;color:var(--px-muted);font-size:12px;padding:0 5px}
-.px-tool-popup{position:absolute;left:12px;top:calc(100% + 4px);width:288px;max-width:calc(100% - 24px);max-height:min(560px,calc(100dvh - 120px));overflow:auto;box-sizing:border-box;padding:6px;background:var(--px-bg);border:1px solid var(--px-border);border-radius:12px;box-shadow:0 8px 28px #0002;z-index:3;animation:px-panel-in 100ms ease-out}
+.px-header-tools{position:relative;display:inline-flex;align-items:center;gap:2px;flex:none}
+.px-tools{display:inline-flex;align-items:center;gap:2px}.px-tools>button{min-height:28px!important;height:28px;white-space:nowrap;flex:none;border-color:transparent!important;background:transparent;padding:0 8px!important;border-radius:var(--dsw-radius-sm,6px)!important;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,var(--px-muted))}
+.px-tools>button:not(:disabled):hover,.px-tools>button[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,var(--px-fg) 7%,var(--px-bg)))!important;color:var(--dsw-alias-label-primary,var(--px-fg))}
+.px-status{white-space:nowrap;color:var(--px-muted);font-size:12px;padding:0 6px}
+.px-tool-popup{position:absolute;right:0;top:calc(100% + 6px);width:264px;max-width:calc(100vw - 24px);max-height:min(520px,calc(100dvh - 96px));overflow:auto;box-sizing:border-box;padding:6px;background:var(--px-bg);border:1px solid var(--px-border);border-radius:12px;box-shadow:0 10px 30px #0002;z-index:1200;animation:px-panel-in 100ms ease-out}
+.px-tool-popup.px-tool-popup-fixed{position:fixed;right:auto}
 .px-tool-group+.px-tool-group{border-top:1px solid var(--px-border);margin-top:4px;padding-top:4px}
 .px-tool-heading{padding:4px 8px;color:var(--px-muted);font-size:11px}
 .px-tool-group>button{display:flex;width:100%;justify-content:flex-start;border-color:transparent;background:transparent;padding:5px 8px;text-align:left}
 .px-tool-popup .px-dependency-warning{padding:6px 8px}
-.px-bar-error{position:absolute;right:12px;top:calc(100% + 2px);max-width:min(540px,calc(100vw - 24px));border:1px solid var(--px-error);background:var(--px-bg);padding:9px 12px;border-radius:9px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;box-shadow:0 4px 18px #0002;z-index:2}
+.px-bar-error{position:fixed;right:16px;top:52px;max-width:min(540px,calc(100vw - 24px));border:1px solid var(--px-error);background:var(--px-bg);padding:9px 12px;border-radius:9px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;box-shadow:0 4px 18px #0002;z-index:1201}
 .px-dependency-warning{font-size:12px;line-height:1.5;color:var(--px-muted)}
 .px-panel{padding:16px;height:100%;overflow:auto;overflow-wrap:anywhere;box-sizing:border-box;animation:px-panel-in 130ms ease-out}
 .px-panel h3{font-size:17px;line-height:1.45;margin:0 0 8px}.px-panel h4{font-size:14px;margin:4px 0}.px-panel p{margin:8px 0 12px}
@@ -35,8 +31,7 @@ export const WORKSPACE_CSS = `
 .px-ui .px-quote-action{width:28px;height:28px;min-height:28px!important;padding:5px!important;box-sizing:border-box;white-space:nowrap;flex:none;border-color:transparent;background:transparent}
 .px-quote-action-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 @keyframes px-panel-in{from{opacity:.6}to{opacity:1}}
-@media(max-width:1000px){.px-status{display:none}.px-bar{padding-left:6px;padding-right:6px}.px-tools>button{padding-inline:6px}}
-@media(max-width:560px){.px-tools{min-height:34px}}
+@media(max-width:1000px){.px-status{display:none}.px-tools>button{padding-inline:6px!important}}
 `
 
 export const inject = ['slots', 'sessions', 'uiWorkspace', 'conversation', 'layout']

@@ -4,10 +4,15 @@ import type { Client } from '../../shared/workspace/contracts'
 export { inject }
 export function apply(raw: Omit<Client, 'capabilities'>): void {
   const ctx = createWorkspaceClient(raw)
-  ctx.slots.inject('shell.overlay', () =>
+  ctx.slots.inject('conversation.session.header.utilities', () =>
     ctx.slots.register(
-      { name: 'shell.overlay', id: 'dsh-px-workspace', order: 0, registrant: 'dsh-px-workspace' },
-      () => <SessionBar ctx={ctx} />
+      {
+        name: 'conversation.session.header.utilities',
+        id: 'dsh-px-workspace',
+        order: 10,
+        registrant: 'dsh-px-workspace'
+      },
+      (props: { sessionId?: string }) => <SessionBar ctx={ctx} sessionId={props?.sessionId} />
     )
   )
 }

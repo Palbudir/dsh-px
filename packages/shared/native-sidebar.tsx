@@ -14,7 +14,7 @@ export interface NativeSidebarHost {
       id: string
       kind: string
       title: () => string
-      guide: Array<{ id: string; order: number; title: () => string }>
+      guide: Array<{ id: string; order: number; title: () => string; description?: () => string }>
     }) => () => void
     get: (kind: string) => unknown
     entries: () => readonly unknown[]
@@ -32,6 +32,7 @@ export interface NativeSidebarHost {
 interface PanelDefinition {
   id: string
   title: string
+  description?: string
   order?: number
   component: (props: {
     scope: { sessionId: string }
@@ -50,7 +51,12 @@ export function createNativeSidebar(host: NativeSidebarHost) {
         kind: definition.id,
         title: () => definition.title,
         guide: [
-          { id: definition.id + '-guide', order: definition.order ?? 50, title: () => definition.title }
+          {
+            id: definition.id + '-guide',
+            order: definition.order ?? 50,
+            title: () => definition.title,
+            ...(definition.description ? { description: () => definition.description! } : {})
+          }
         ]
       })
       host.slots.inject('sidebar.right.pane.tab', () =>

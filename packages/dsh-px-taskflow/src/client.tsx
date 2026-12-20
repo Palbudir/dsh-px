@@ -408,6 +408,7 @@ export function apply(ctx: {
         createNativeSidebar(host).registerTab({
           id: 'dsh-px-taskflow',
           title: '当前任务',
+          description: '查看原生目标、团队进度、工作账本与工具执行证据',
           order: 15,
           component: (props: { scope: { sessionId: string }; visible: boolean }) => (
             <TaskPanel {...props} inputContext={host} />

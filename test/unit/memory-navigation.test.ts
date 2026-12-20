@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Script } from 'node:vm'
 import { memoryNavigation } from '../../packages/dsh-px-memory/src/client/workspace-navigation'
+import { createPanelShadowNavigation } from '../../packages/shared/panel-shadow-navigation'
 
 function loadSlotCore(): new () => any {
   const code = readFileSync('node_modules/@deepseek-ai/dsh-client-ui-slots/lib/client.js', 'utf8')
@@ -119,7 +120,7 @@ test('native priority shadowing keeps one entry and restores the community owner
   const f = setup()
   assert.equal(f.core.entriesOfSlot('main')[0].component, f.px)
   assert.equal(f.core.entriesOfSlot('sidebar.panellist').length, 1)
-  assert.equal(f.core.entriesOfSlot('sidebar.panellist')[0].options.label, '记忆与知识')
+  assert.equal(f.core.entriesOfSlot('sidebar.panellist')[0].options.label, '角色与记忆')
   f.navigation.dispose()
   assert.equal(f.core.entriesOfSlot('main')[0].component, f.native)
   assert.equal(f.core.entriesOfSlot('sidebar.panellist')[0].options.label, '记忆系统')
@@ -211,5 +212,50 @@ test('an independent native Skills panel retains ownership of its detail anchors
     f.px
   )
   off()
+  f.navigation.dispose()
+})
+
+test('shared panel shadow navigation unifies im-bots as 渠道与协作 and tracks nativeActive transitions', () => {
+  const f = setup()
+  const officialBots = () => 'official-bots'
+  const pxChannels = () => 'px-channels'
+  const icon = () => 'channels-icon'
+  const offNative = f.core.register({ name: 'main', key: 'im-bots' }, officialBots)
+  const offNativeIcon = f.core.register({ name: 'sidebar.panellist', id: 'im-bots', label: '机器人' }, icon)
+  const nav = createPanelShadowNavigation(f.host, {
+    panelKey: 'im-bots',
+    label: '渠道与协作',
+    order: 20,
+    component: pxChannels,
+    icon,
+    missingNativeMessage: '官方机器人页面未启用'
+  })
+  const states: boolean[] = []
+  const offState = nav.subscribeState(() => states.push(nav.getSnapshot().nativeActive))
+
+  const sidebarEntry = f.core
+    .entriesOfSlot('sidebar.panellist')
+    .find((entry: any) => entry.options.id === 'im-bots')
+  assert.equal(sidebarEntry.options.label, '渠道与协作')
+  const mainEntry = () =>
+    f.core.entriesOfSlot('main').find((entry: any) => entry.options.key === 'im-bots').component
+  assert.equal(mainEntry(), pxChannels)
+  assert.equal(nav.getSnapshot().nativeActive, false)
+
+  nav.openNative()
+  assert.equal(mainEntry(), officialBots)
+  assert.equal(nav.getSnapshot().nativeActive, true)
+  assert.equal(f.host.layout.panelInfo.getSnapshot().activePanelId, 'im-bots')
+
+  nav.open()
+  assert.equal(mainEntry(), pxChannels)
+  assert.equal(nav.getSnapshot().nativeActive, false)
+  assert.deepEqual(states, [true, false])
+
+  offState()
+  nav.dispose()
+  assert.equal(mainEntry(), officialBots)
+  offNative()
+  offNativeIcon()
   f.navigation.dispose()
 })

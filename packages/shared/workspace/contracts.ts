@@ -122,6 +122,7 @@ export interface Panel {
 export interface SidebarTabDefinition {
   id: string
   title: string
+  description?: string
   order?: number
   component: (props: Panel) => unknown
 }

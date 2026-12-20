@@ -21,23 +21,16 @@ const sources = Object.fromEntries(
         format: 'cjs',
         platform: 'browser',
         jsx: 'automatic',
-        external: ['react', 'react/jsx-runtime'],
+        external: ['react', 'react/jsx-runtime', 'react-dom'],
         logLevel: 'silent',
         plugins: [
           {
             name: 'panel-component-fixture',
             setup(builder) {
-              builder.onResolve(
-                { filter: /(?:\/data$|^\.\/layout$|^\.\/host-layout$|shared\/ui$)/ },
-                (args) => ({
-                  path: args.path.endsWith('/data')
-                    ? 'fixture-data'
-                    : args.path.endsWith('/host-layout')
-                      ? 'fixture-host'
-                      : 'fixture-ui',
-                  external: true
-                })
-              )
+              builder.onResolve({ filter: /(?:\/data$|^\.\/layout$|shared\/ui$)/ }, (args) => ({
+                path: args.path.endsWith('/data') ? 'fixture-data' : 'fixture-ui',
+                external: true
+              }))
             }
           }
         ]
@@ -260,8 +253,8 @@ function fixture(name: keyof typeof entries, sidebar = sidebarFixture()) {
         ({
           react,
           'react/jsx-runtime': { jsx, jsxs: jsx },
+          'react-dom': { createPortal: (node: unknown) => node },
           'fixture-data': data,
-          'fixture-host': { attachToolbarLayout: () => () => {}, isTypingTarget: () => false },
           'fixture-ui': { Icon() {}, ConfirmDelete() {}, installUiStyles() {} }
         }) as any
       )[id]
@@ -555,7 +548,10 @@ test('sidebar activation registers the quote footer slot without disturbing the 
   }
   f.module.exports.apply(raw)
   assert.equal(
-    slots.some((slot) => slot.entry.name === 'shell.overlay' && slot.entry.id === 'dsh-px-workspace'),
+    slots.some(
+      (slot) =>
+        slot.entry.name === 'conversation.session.header.utilities' && slot.entry.id === 'dsh-px-workspace'
+    ),
     true
   )
   assert.equal(
@@ -587,6 +583,6 @@ test('sidebar activation registers the quote footer slot without disturbing the 
       .filter((slot) => slot.entry.name === 'shell.overlay')
       .map((slot) => slot.entry.id)
       .sort(),
-    ['dsh-px-workspace', 'px-annotation-preview']
+    ['px-annotation-preview']
   )
 })

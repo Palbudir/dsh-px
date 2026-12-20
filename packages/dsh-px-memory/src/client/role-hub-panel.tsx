@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { requestJson } from '../../../shared/client-http'
 import type { RoleHubView as HubView } from '../role/role-hub'
 import { RoleResourcesPanel } from './role-resources-panel'
-import { savedRole, rememberRole } from './role-navigation-client'
+import { savedRole, rememberRole, notifyRoleCatalogChanged } from './role-navigation-client'
 
 type ValueChangeEvent = { target: { value: string } }
 
@@ -165,6 +165,7 @@ export function RoleHubPanel({
                   const created = await post<{ id: string }>({ type: 'create-role', name: newName })
                   if (alive.current) {
                     setNewName('')
+                    notifyRoleCatalogChanged()
                     chooseRole(created.id)
                   }
                 })

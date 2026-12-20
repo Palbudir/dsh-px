@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { ChannelSupervisor } from './core/channel-supervisor'
+import { registerInternalChannelPreset, type AgentPresetsRegistryLike } from './core/internal-presets'
 import {
   createOfficialImRouter,
   findConnectorBot,
@@ -28,7 +29,7 @@ interface ChannelsPluginContext {
 interface RuntimeChannelsHost {
   configEditor: unknown
   pxMemoryChannels: ChannelsMemoryService
-  agentPresets: { register(spec: Record<string, unknown>): Promise<(() => Promise<void>) | void> }
+  agentPresets: AgentPresetsRegistryLike
   effect(fn: () => () => Promise<void> | void, label: string): void
   inject(deps: string[], fn: (transportHost: unknown) => unknown): void
 }
@@ -154,7 +155,7 @@ export function registerChannels(ctxInput: unknown): void {
       memory = host.pxMemoryChannels
       let preset: (() => Promise<void>) | void
       try {
-        preset = await host.agentPresets.register({
+        preset = await registerInternalChannelPreset(host.agentPresets, {
           id: 'px-channel-public',
           name: '公共渠道交流（渠道管理）',
           description: '由渠道创建，固定角色与聊天受众，普通新会话无需选择。',
