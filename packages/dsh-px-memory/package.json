@@ -1,6 +1,6 @@
 {
   "name": "dsh-px-memory",
-  "version": "0.14.0-alpha.3",
+  "version": "0.14.0-alpha.4",
   "private": true,
   "type": "module",
   "description": "统一管理角色记忆、经历检索、知识与 Skills",
