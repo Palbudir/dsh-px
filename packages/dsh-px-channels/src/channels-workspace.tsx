@@ -9,7 +9,10 @@ export function registerChannelsWorkspace(
 ): () => void {
   const Main = () => {
     const [notice, setNotice] = useState('')
-    const hasOfficialBots = shadow.hasNative()
+    const hasOfficialBots = useSyncExternalStore(
+      (listener) => host.slots.subscribe('main', listener),
+      () => shadow.hasNative()
+    )
     return (
       <div
         className="px-ui"
@@ -99,7 +102,7 @@ export function registerChannelsWorkspace(
         className="px-ui"
         style={{
           position: 'fixed',
-          top: 44,
+          top: 'calc(var(--dsh-windows-titlebar-height, 0px) + 12px)',
           right: 20,
           zIndex: 1100,
           pointerEvents: 'auto'

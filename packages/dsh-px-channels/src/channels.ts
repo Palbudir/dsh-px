@@ -153,6 +153,13 @@ export function registerChannels(ctxInput: unknown): void {
         return
       }
       memory = host.pxMemoryChannels
+      let disposedBeforeReady = false
+      host.effect(
+        () => () => {
+          disposedBeforeReady = true
+        },
+        'channels: preset registration guard'
+      )
       let preset: (() => Promise<void>) | void
       try {
         preset = await registerInternalChannelPreset(host.agentPresets, {
@@ -182,6 +189,10 @@ export function registerChannels(ctxInput: unknown): void {
         })
       } catch (error) {
         failures.set('preset', String(error))
+        return
+      }
+      if (disposedBeforeReady) {
+        await preset?.()
         return
       }
       const directory = join(home, 'storages', 'dsh-px-channels')
@@ -273,14 +284,17 @@ export function registerChannels(ctxInput: unknown): void {
             synchronise = undefined
             memory = undefined
           }
-          await Promise.allSettled([...acquisitions.values()])
-          const settled = await Promise.allSettled([...tasks.values()].map((task) => task.dispose()))
-          if (settled.some((r) => r.status === 'rejected')) {
-            throw new ChannelError('部分任务协调器尚未停止', 503)
-          }
-          tasks.clear()
-          if (typeof preset === 'function') {
-            await preset()
+          try {
+            await Promise.allSettled([...acquisitions.values()])
+            const settled = await Promise.allSettled([...tasks.values()].map((task) => task.dispose()))
+            if (settled.some((r) => r.status === 'rejected')) {
+              throw new ChannelError('部分任务协调器尚未停止', 503)
+            }
+            tasks.clear()
+          } finally {
+            if (typeof preset === 'function') {
+              await preset()
+            }
           }
         },
         'channels: persistent native task ownership'

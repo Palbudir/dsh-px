@@ -196,7 +196,7 @@ export function registerMemoryWorkspace(
         className="px-ui"
         style={{
           position: 'fixed',
-          top: 44,
+          top: 'calc(var(--dsh-windows-titlebar-height, 0px) + 12px)',
           right: 20,
           zIndex: 1100,
           pointerEvents: 'auto'

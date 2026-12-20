@@ -16,29 +16,43 @@ interface GuardState {
   restore: () => void
 }
 
+const CORDIS_ORIGINAL = Symbol.for('cordis.original')
 const guards = new WeakMap<object, GuardState>()
 
+function unwrapRegistry(registry: AgentPresetsRegistryLike): AgentPresetsRegistryLike {
+  let current: unknown = registry
+  const seen = new Set<unknown>()
+  while (current && typeof current === 'object' && !seen.has(current)) {
+    seen.add(current)
+    const next = (current as Record<symbol, unknown>)[CORDIS_ORIGINAL]
+    if (!next || typeof next !== 'object') {
+      break
+    }
+    current = next
+  }
+  return current as AgentPresetsRegistryLike
+}
+
 function ensureGuard(registry: AgentPresetsRegistryLike): GuardState {
-  const existing = guards.get(registry)
+  const target = unwrapRegistry(registry)
+  const existing = guards.get(target)
   if (existing) {
     return existing
   }
   const ids = new Set<string>()
-  const originalList = typeof registry.list === 'function' ? registry.list : undefined
-  const originalSelect = typeof registry.select === 'function' ? registry.select : undefined
-  const ownList = Object.prototype.hasOwnProperty.call(registry, 'list')
-  const ownSelect = Object.prototype.hasOwnProperty.call(registry, 'select')
+  const originalList = typeof target.list === 'function' ? target.list : undefined
+  const originalSelect = typeof target.select === 'function' ? target.select : undefined
+  const ownList = Object.prototype.hasOwnProperty.call(target, 'list')
+  const ownSelect = Object.prototype.hasOwnProperty.call(target, 'select')
 
   if (originalList) {
-    registry.list = async function filteredList(
-      this: AgentPresetsRegistryLike
-    ): Promise<AgentPresetRowLike[]> {
+    target.list = async function filteredList(this: AgentPresetsRegistryLike): Promise<AgentPresetRowLike[]> {
       const rows = await originalList.call(this)
       return rows.filter((row) => !ids.has(row.id))
     }
   }
   if (originalSelect) {
-    registry.select = async function guardedSelect(
+    target.select = async function guardedSelect(
       this: AgentPresetsRegistryLike,
       agent: unknown,
       agentPreset: string
@@ -53,23 +67,23 @@ function ensureGuard(registry: AgentPresetsRegistryLike): GuardState {
   const restore = (): void => {
     if (originalList) {
       if (ownList) {
-        registry.list = originalList
+        target.list = originalList
       } else {
-        delete registry.list
+        delete target.list
       }
     }
     if (originalSelect) {
       if (ownSelect) {
-        registry.select = originalSelect
+        target.select = originalSelect
       } else {
-        delete registry.select
+        delete target.select
       }
     }
-    guards.delete(registry)
+    guards.delete(target)
   }
 
   const state: GuardState = { ids, restore }
-  guards.set(registry, state)
+  guards.set(target, state)
   return state
 }
 

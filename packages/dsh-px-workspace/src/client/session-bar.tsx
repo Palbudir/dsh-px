@@ -68,7 +68,6 @@ export function SessionBar({ ctx, sessionId }: { ctx: Client; sessionId?: string
       setCoords(measurePopup(trigger.current))
     }
     updatePosition()
-    popup.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
     const dismiss = (event: PointerEvent): void => {
       if (
         event.target instanceof Node &&
@@ -94,6 +93,12 @@ export function SessionBar({ ctx, sessionId }: { ctx: Client; sessionId?: string
       window.removeEventListener('resize', updatePosition)
     }
   }, [more])
+  const canPortal = typeof document !== 'undefined' && !!document.body
+  useEffect(() => {
+    if (more && (!canPortal || coords)) {
+      popup.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+    }
+  }, [more, canPortal, !!coords])
   const panel = (type: string): void => {
     if (!current) return
     try {
@@ -157,34 +162,34 @@ export function SessionBar({ ctx, sessionId }: { ctx: Client; sessionId?: string
       {text}
     </button>
   )
-  const canPortal = typeof document !== 'undefined' && !!document.body
-  const popupNode = more ? (
-    <div
-      ref={popup}
-      id="px-more-tools"
-      className={canPortal && coords ? 'px-ui px-tool-popup px-tool-popup-fixed' : 'px-ui px-tool-popup'}
-      style={canPortal && coords ? { top: coords.top, left: coords.left } : undefined}
-      aria-label="工作工具"
-    >
-      {groups.map(({ label, types }) => {
-        const items = types.flatMap((type) => secondaryPanels.filter((p) => p.type === type))
-        return items.length ? (
-          <div key={label} className="px-tool-group" role="group" aria-label={label}>
-            <div className="px-tool-heading" aria-hidden="true">
-              {label}
+  const popupNode =
+    more && (!canPortal || coords) ? (
+      <div
+        ref={popup}
+        id="px-more-tools"
+        className={canPortal && coords ? 'px-ui px-tool-popup px-tool-popup-fixed' : 'px-ui px-tool-popup'}
+        style={canPortal && coords ? { top: coords.top, left: coords.left } : undefined}
+        aria-label="工作工具"
+      >
+        {groups.map(({ label, types }) => {
+          const items = types.flatMap((type) => secondaryPanels.filter((p) => p.type === type))
+          return items.length ? (
+            <div key={label} className="px-tool-group" role="group" aria-label={label}>
+              <div className="px-tool-heading" aria-hidden="true">
+                {label}
+              </div>
+              {items.map(action)}
             </div>
-            {items.map(action)}
+          ) : null
+        })}
+        {missingPanels.length > 0 && (
+          <div role="status" className="px-dependency-warning">
+            暂不可用：{missingPanels.map((item) => item.text).join('、')}
+            。请在插件设置或“运行与帮助”中检查。
           </div>
-        ) : null
-      })}
-      {missingPanels.length > 0 && (
-        <div role="status" className="px-dependency-warning">
-          暂不可用：{missingPanels.map((item) => item.text).join('、')}
-          。请在插件设置或“运行与帮助”中检查。
-        </div>
-      )}
-    </div>
-  ) : null
+        )}
+      </div>
+    ) : null
   const errorNode = error ? (
     <div className="px-ui px-bar-error" role="alert">
       {error}
@@ -214,7 +219,15 @@ export function SessionBar({ ctx, sessionId }: { ctx: Client; sessionId?: string
             type="button"
             aria-expanded={more}
             aria-controls="px-more-tools"
-            onClick={() => setMore(!more)}
+            onClick={() => {
+              setMore((value) => {
+                const next = !value
+                if (next) {
+                  setCoords(measurePopup(trigger.current))
+                }
+                return next
+              })
+            }}
           >
             工具{more ? ' ▴' : ' ▾'}
           </button>

@@ -163,9 +163,20 @@ async function activateQqHost(ctx: QqHost): Promise<void> {
       (a) => a.status === 'running' || a.inbox.nextTurn.length || a.inbox.nextStep.length
     )
 
+  let hostDisposed = false
+  ctx.effect(
+    () => () => {
+      hostDisposed = true
+    },
+    'qq: host lifetime'
+  )
+
   let publicPreset: Promise<void> | undefined
   const ensurePublicPreset = (): Promise<void> =>
     (publicPreset ??= (async () => {
+      if (hostDisposed) {
+        throw new QqError('QQ 宿主已停止', 503)
+      }
       const preset = await registerInternalChannelPreset(ctx.agentPresets, {
         id: 'px-qq-public',
         name: 'QQ 公共交流（渠道管理）',
@@ -191,6 +202,10 @@ async function activateQqHost(ctx: QqHost): Promise<void> {
           }
         ]
       })
+      if (hostDisposed) {
+        await preset()
+        throw new QqError('QQ 宿主已停止', 503)
+      }
       ctx.effect(() => preset, 'qq: public native preset')
     })().catch((error) => {
       publicPreset = undefined

@@ -53,6 +53,14 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+function errorStatus(error: unknown): number | undefined {
+  if (typeof error === 'object' && error !== null && 'status' in error) {
+    const value = (error as { status?: unknown }).status
+    return typeof value === 'number' ? value : undefined
+  }
+  return undefined
+}
+
 export function HeroRoleSelector({
   host,
   sessionId,
@@ -80,14 +88,13 @@ export function HeroRoleSelector({
 
   useEffect(() => {
     const ac = new AbortController()
+    setMemoryView(null)
     const query = new URLSearchParams()
+    const remembered = !sessionId ? savedRole() : undefined
     if (sessionId) {
       query.set('currentSessionId', sessionId)
-    } else {
-      const remembered = savedRole()
-      if (remembered) {
-        query.set('roleId', remembered)
-      }
+    } else if (remembered) {
+      query.set('roleId', remembered)
     }
     const readHub = requestJson<RoleHubView>('/dsh-px-roles?' + query, { signal: ac.signal })
     const readMemory = sessionId
@@ -105,7 +112,12 @@ export function HeroRoleSelector({
         setError('')
       })
       .catch((err: unknown) => {
-        if (!ac.signal.aborted) {
+        if (ac.signal.aborted) {
+          return
+        }
+        if (remembered && errorStatus(err) === 404) {
+          rememberRole(undefined)
+        } else {
           setError(errorMessage(err))
         }
       })
@@ -160,6 +172,44 @@ export function HeroRoleSelector({
   const nativeNavigation =
     host.sessions.pxRoleTransportVersion === 1 && host.uiWorkspace.pxRoleNavigationVersion === 1
 
+  const applyRoleSwitch = async (nextRoleId: string): Promise<void> => {
+    const result = await switchHeroRole(
+      {
+        sessionId,
+        workspaceId: resolvedWorkspaceId,
+        locked: memoryView?.binding.locked,
+        revision: memoryView?.revision,
+        nativeNavigation,
+        remember: rememberRole,
+        startSession: host.uiWorkspace.startSession
+          ? (ws, opts) => host.uiWorkspace.startSession!(ws, opts)
+          : undefined,
+        postMemory: (id, body) =>
+          requestJson(`/dsh-px-memory?sessionId=${encodeURIComponent(id)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          }),
+        postRoles: (body) =>
+          requestJson<{ createdSessionId: string }>('/dsh-px-roles', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          }),
+        prepareCreatedSession: (id) => catalogueCreatedSession(host.sessions, id),
+        openSession: (id) => host.uiWorkspace.openSession(id),
+        uuid: () => crypto.randomUUID()
+      },
+      nextRoleId
+    )
+    if (sessionId && result.switched === 'staged') {
+      setError('当前会话缺少关联工作区，已记住新会话默认角色；选择工作区后将按该角色新建。')
+      return
+    }
+    setOpen(false)
+    setReloadTick((value) => value + 1)
+  }
+
   const chooseRole = async (nextRoleId: string): Promise<void> => {
     if (busy) {
       return
@@ -167,37 +217,7 @@ export function HeroRoleSelector({
     setBusy(true)
     setError('')
     try {
-      await switchHeroRole(
-        {
-          sessionId,
-          workspaceId: resolvedWorkspaceId,
-          locked: memoryView?.binding.locked,
-          revision: memoryView?.revision,
-          nativeNavigation,
-          remember: rememberRole,
-          startSession: host.uiWorkspace.startSession
-            ? (ws, opts) => host.uiWorkspace.startSession!(ws, opts)
-            : undefined,
-          postMemory: (id, body) =>
-            requestJson(`/dsh-px-memory?sessionId=${encodeURIComponent(id)}`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(body)
-            }),
-          postRoles: (body) =>
-            requestJson<{ createdSessionId: string }>('/dsh-px-roles', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(body)
-            }),
-          prepareCreatedSession: (id) => catalogueCreatedSession(host.sessions, id),
-          openSession: (id) => host.uiWorkspace.openSession(id),
-          uuid: () => crypto.randomUUID()
-        },
-        nextRoleId
-      )
-      setOpen(false)
-      setReloadTick((value) => value + 1)
+      await applyRoleSwitch(nextRoleId)
     } catch (err: unknown) {
       setError(errorMessage(err))
     } finally {
@@ -220,97 +240,98 @@ export function HeroRoleSelector({
       })
       setNewName('')
       setCreating(false)
+      await applyRoleSwitch(created.id)
       notifyRoleCatalogChanged()
-      setBusy(false)
-      await chooseRole(created.id)
     } catch (err: unknown) {
       setError(errorMessage(err))
+    } finally {
       setBusy(false)
     }
   }
 
   const canPortal = typeof document !== 'undefined' && !!document.body
-  const menuNode = open ? (
-    <div
-      ref={menuRef}
-      role="menu"
-      aria-label="选择新对话角色"
-      className="px-ui px-role-menu"
-      style={
-        canPortal && coords
-          ? { position: 'fixed', top: coords.top, left: coords.left, width: MENU_WIDTH }
-          : { position: 'absolute', top: 'calc(100% + 6px)', left: 0, width: MENU_WIDTH }
-      }
-    >
-      <div className="px-role-menu-header">选择对话角色（开始后固定身份）</div>
-      {error && (
-        <div role="alert" style={{ padding: '4px 8px', fontSize: 12 }}>
-          {error}
-        </div>
-      )}
-      {activeRoles.length === 0 && !error && <div className="px-role-menu-empty">正在读取角色列表…</div>}
-      {activeRoles.map((role) => {
-        const selected = role.id === resolvedRoleId
-        return (
-          <button
-            key={role.id}
-            type="button"
-            role="menuitemradio"
-            aria-checked={selected}
-            className={selected ? 'px-role-item px-role-item-active' : 'px-role-item'}
-            disabled={busy}
-            onClick={() => void chooseRole(role.id)}
-          >
-            <span className="px-role-item-name">{role.name}</span>
-            <span className="px-role-item-meta">
-              {role.sessionCount} 个会话{selected ? ' ✓' : ''}
-            </span>
-          </button>
-        )
-      })}
-      <div className="px-role-menu-sep" />
-      {creating ? (
-        <div className="px-role-create-row">
-          <input
-            aria-label="新角色名称"
-            placeholder="输入角色名称"
-            maxLength={60}
-            value={newName}
-            disabled={busy}
-            onChange={(event: { target: { value: string } }) => setNewName(event.target.value)}
-            onKeyDown={(event: { key: string }) => {
-              if (event.key === 'Enter') {
-                void createAndUseRole()
-              }
-            }}
-          />
-          <button
-            type="button"
-            className="px-primary"
-            disabled={busy || !newName.trim()}
-            onClick={() => void createAndUseRole()}
-          >
-            创建
-          </button>
-        </div>
-      ) : (
-        <button type="button" className="px-role-item" disabled={busy} onClick={() => setCreating(true)}>
-          <span className="px-role-item-name">+ 新建独立角色</span>
-        </button>
-      )}
-      <button
-        type="button"
-        className="px-role-item"
-        disabled={busy}
-        onClick={() => {
-          setOpen(false)
-          openDirectory(sessionId)
-        }}
+  const menuNode =
+    open && (!canPortal || coords) ? (
+      <div
+        ref={menuRef}
+        role="menu"
+        aria-label="选择新对话角色"
+        className="px-ui px-role-menu"
+        style={
+          canPortal && coords
+            ? { position: 'fixed', top: coords.top, left: coords.left, width: MENU_WIDTH }
+            : { position: 'absolute', top: 'calc(100% + 6px)', left: 0, width: MENU_WIDTH }
+        }
       >
-        <span className="px-role-item-name">管理角色与记忆 →</span>
-      </button>
-    </div>
-  ) : null
+        <div className="px-role-menu-header">选择对话角色（开始后固定身份）</div>
+        {error && (
+          <div role="alert" style={{ padding: '4px 8px', fontSize: 12 }}>
+            {error}
+          </div>
+        )}
+        {activeRoles.length === 0 && !error && <div className="px-role-menu-empty">正在读取角色列表…</div>}
+        {activeRoles.map((role) => {
+          const selected = role.id === resolvedRoleId
+          return (
+            <button
+              key={role.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={selected}
+              className={selected ? 'px-role-item px-role-item-active' : 'px-role-item'}
+              disabled={busy}
+              onClick={() => void chooseRole(role.id)}
+            >
+              <span className="px-role-item-name">{role.name}</span>
+              <span className="px-role-item-meta">
+                {role.sessionCount} 个会话{selected ? ' ✓' : ''}
+              </span>
+            </button>
+          )
+        })}
+        <div className="px-role-menu-sep" />
+        {creating ? (
+          <div className="px-role-create-row">
+            <input
+              aria-label="新角色名称"
+              placeholder="输入角色名称"
+              maxLength={60}
+              value={newName}
+              disabled={busy}
+              onChange={(event: { target: { value: string } }) => setNewName(event.target.value)}
+              onKeyDown={(event: { key: string; isComposing?: boolean }) => {
+                if (event.key === 'Enter' && !event.isComposing) {
+                  void createAndUseRole()
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="px-primary"
+              disabled={busy || !newName.trim()}
+              onClick={() => void createAndUseRole()}
+            >
+              创建
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="px-role-item" disabled={busy} onClick={() => setCreating(true)}>
+            <span className="px-role-item-name">+ 新建独立角色</span>
+          </button>
+        )}
+        <button
+          type="button"
+          className="px-role-item"
+          disabled={busy}
+          onClick={() => {
+            setOpen(false)
+            openDirectory(sessionId)
+          }}
+        >
+          <span className="px-role-item-name">管理角色与记忆 →</span>
+        </button>
+      </div>
+    ) : null
 
   return (
     <div className="px-role-chip-anchor">
@@ -322,7 +343,15 @@ export function HeroRoleSelector({
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={busy}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setOpen((value) => {
+            const next = !value
+            if (next) {
+              setCoords(measureMenu(triggerRef.current))
+            }
+            return next
+          })
+        }}
       >
         <Icon name="role" />
         <span className="px-hero-role-label">{currentRoleName}</span>

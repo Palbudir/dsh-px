@@ -19,7 +19,7 @@ const ROLE_CHROME_CSS = `
 .px-hero-role-chip:not(:disabled):hover,.px-hero-role-chip[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,0.06))}
 .px-hero-role-chip:disabled{cursor:default;opacity:.5}
 .px-hero-role-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.px-role-menu,.px-role-popover{box-sizing:border-box;padding:6px;background:var(--px-bg,#fff);border:1px solid var(--px-border,#d9dee7);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.14);z-index:1200}
+.px-role-menu,.px-role-popover{box-sizing:border-box;padding:6px;max-height:min(420px,calc(100dvh - 32px));overflow:auto;background:var(--px-bg,#fff);border:1px solid var(--px-border,#d9dee7);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.14);z-index:1200}
 .px-role-popover{padding:12px 14px}
 .px-role-menu-header{padding:6px 10px 4px;font-size:11px;color:var(--px-muted,#657080)}
 .px-role-menu-empty{padding:8px 10px;font-size:12px;color:var(--px-muted,#657080)}

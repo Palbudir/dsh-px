@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { registerInternalChannelPreset } from '../../packages/dsh-px-channels/src/core/internal-presets'
+import { Context, Service } from '@deepseek-ai/cordis'
+import {
+  registerInternalChannelPreset,
+  type AgentPresetsRegistryLike
+} from '../../packages/dsh-px-channels/src/core/internal-presets'
 
 test('registerInternalChannelPreset hides internal presets from list and blocks manual select while preserving mount', async () => {
   const definitions = new Map<string, { id: string; name?: string }>()
@@ -67,4 +71,65 @@ test('registerInternalChannelPreset hides internal presets from list and blocks 
     (await registry.list()).map((row) => row.id),
     ['standard', 'ptc']
   )
+})
+
+test('registerInternalChannelPreset unwraps distinct Cordis Service proxies across ctx.inject scopes', async () => {
+  const definitions = new Map<string, { id: string }>([['standard', { id: 'standard' }]])
+
+  class MockAgentPresetService extends Service {
+    constructor(ctx: Context) {
+      super(ctx, 'mockPresets')
+    }
+    async register(spec: Record<string, unknown>) {
+      const id = String(spec.id)
+      definitions.set(id, { id })
+      return async () => {
+        definitions.delete(id)
+      }
+    }
+    async list() {
+      return [...definitions.values()]
+    }
+    async select(_agent: unknown, presetId: string) {
+      return presetId
+    }
+  }
+
+  const root = new Context()
+  const fiber = root.plugin(MockAgentPresetService)
+  await new Promise((r) => setTimeout(r, 20))
+
+  const proxies: AgentPresetsRegistryLike[] = []
+  root.inject(['mockPresets' as never], (scope) => {
+    proxies.push((scope as unknown as Record<string, AgentPresetsRegistryLike>).mockPresets)
+  })
+  root.inject(['mockPresets' as never], (scope) => {
+    proxies.push((scope as unknown as Record<string, AgentPresetsRegistryLike>).mockPresets)
+  })
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(proxies.length, 2)
+  assert.notEqual(proxies[0], proxies[1], 'Cordis must hand distinct traceable proxies to separate consumers')
+
+  const disposeChannel = await registerInternalChannelPreset(proxies[0], { id: 'px-channel-public' })
+  const disposeQq = await registerInternalChannelPreset(proxies[1], { id: 'px-qq-public' })
+
+  assert.deepEqual(
+    (await proxies[0].list!()).map((row) => row.id),
+    ['standard']
+  )
+
+  // Disposing the first scope's preset MUST keep the second scope's internal preset hidden and guarded.
+  await disposeChannel()
+  assert.deepEqual(
+    (await proxies[1].list!()).map((row) => row.id),
+    ['standard']
+  )
+  await assert.rejects(() => proxies[1].select!({}, 'px-qq-public'), /不能手动选择/)
+
+  await disposeQq()
+  assert.deepEqual(
+    (await proxies[0].list!()).map((row) => row.id),
+    ['standard']
+  )
+  await fiber.dispose()
 })

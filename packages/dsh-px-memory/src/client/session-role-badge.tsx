@@ -177,73 +177,74 @@ export function SessionRoleBadge({
   }
 
   const canPortal = typeof document !== 'undefined' && !!document.body
-  const popoverNode = open ? (
-    <div
-      ref={popoverRef}
-      role="dialog"
-      aria-label="当前会话角色信息"
-      className="px-ui px-role-popover"
-      style={
-        canPortal && coords
-          ? { position: 'fixed', top: coords.top, left: coords.left, width: POPOVER_WIDTH }
-          : { position: 'absolute', top: 'calc(100% + 6px)', left: 0, width: POPOVER_WIDTH }
-      }
-    >
-      <div className="px-role-popover-title">
-        <strong>{view.role.name}</strong>
-        <span className="px-muted">
-          版本 v{view.binding.roleRevision}
-          {channelTag ? ` · ${channelTag}会话` : ''}
-        </span>
-      </div>
-      <p className="px-muted" style={{ margin: '6px 0 10px' }}>
-        会话开始后固定当前角色身份；如需切换角色，可基于当前对话新建接续会话。
-      </p>
-      {error && (
-        <p role="alert" style={{ margin: '6px 0', fontSize: 12 }}>
-          {error}
-        </p>
-      )}
-      <div className="px-actions" style={{ margin: '0 0 10px' }}>
-        <button
-          type="button"
-          className="px-primary"
-          disabled={busy}
-          onClick={() => {
-            setOpen(false)
-            openMaterials(sessionId)
-          }}
-        >
-          查看此角色记忆与资料
-        </button>
-      </div>
-      {otherRoles.length > 0 && view.binding.channel?.access !== 'public' && (
-        <div className="px-role-handoff-box">
-          <label className="px-muted" style={{ display: 'block', marginBottom: 6 }}>
-            换其他角色接续此对话
-          </label>
-          <div className="px-actions" style={{ margin: 0 }}>
-            <select
-              aria-label="选择接续角色"
-              style={{ flex: 1, minWidth: 0 }}
-              value={targetRoleId}
-              disabled={busy}
-              onChange={(event: { target: { value: string } }) => setTargetRoleId(event.target.value)}
-            >
-              {otherRoles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.name}
-                </option>
-              ))}
-            </select>
-            <button type="button" disabled={busy || !targetRoleId} onClick={() => void startContinuation()}>
-              {busy ? '创建中…' : '接续'}
-            </button>
-          </div>
+  const popoverNode =
+    open && (!canPortal || coords) ? (
+      <div
+        ref={popoverRef}
+        role="dialog"
+        aria-label="当前会话角色信息"
+        className="px-ui px-role-popover"
+        style={
+          canPortal && coords
+            ? { position: 'fixed', top: coords.top, left: coords.left, width: POPOVER_WIDTH }
+            : { position: 'absolute', top: 'calc(100% + 6px)', left: 0, width: POPOVER_WIDTH }
+        }
+      >
+        <div className="px-role-popover-title">
+          <strong>{view.role.name}</strong>
+          <span className="px-muted">
+            版本 v{view.binding.roleRevision}
+            {channelTag ? ` · ${channelTag}会话` : ''}
+          </span>
         </div>
-      )}
-    </div>
-  ) : null
+        <p className="px-muted" style={{ margin: '6px 0 10px' }}>
+          会话开始后固定当前角色身份；如需切换角色，可基于当前对话新建接续会话。
+        </p>
+        {error && (
+          <p role="alert" style={{ margin: '6px 0', fontSize: 12 }}>
+            {error}
+          </p>
+        )}
+        <div className="px-actions" style={{ margin: '0 0 10px' }}>
+          <button
+            type="button"
+            className="px-primary"
+            disabled={busy}
+            onClick={() => {
+              setOpen(false)
+              openMaterials(sessionId)
+            }}
+          >
+            查看此角色记忆与资料
+          </button>
+        </div>
+        {otherRoles.length > 0 && view.binding.channel?.access !== 'public' && (
+          <div className="px-role-handoff-box">
+            <label className="px-muted" style={{ display: 'block', marginBottom: 6 }}>
+              换其他角色接续此对话
+            </label>
+            <div className="px-actions" style={{ margin: 0 }}>
+              <select
+                aria-label="选择接续角色"
+                style={{ flex: 1, minWidth: 0 }}
+                value={targetRoleId}
+                disabled={busy}
+                onChange={(event: { target: { value: string } }) => setTargetRoleId(event.target.value)}
+              >
+                {otherRoles.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name}
+                  </option>
+                ))}
+              </select>
+              <button type="button" disabled={busy || !targetRoleId} onClick={() => void startContinuation()}>
+                {busy ? '创建中…' : '接续'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    ) : null
 
   return (
     <>
@@ -253,7 +254,15 @@ export function SessionRoleBadge({
         className="px-session-role-badge"
         aria-label={`当前会话角色：${view.role.name}`}
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setOpen((value) => {
+            const next = !value
+            if (next) {
+              setCoords(measurePopover(triggerRef.current))
+            }
+            return next
+          })
+        }}
       >
         <Icon name="role" />
         <span className="px-session-role-name">{view.role.name}</span>
