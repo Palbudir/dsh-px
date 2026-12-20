@@ -5,24 +5,24 @@
     "product": "pack",
     "channel": "preview",
     "platform": "any",
-    "version": "0.14.0-alpha.2",
-    "packVersion": "0.14.0-alpha.2",
+    "version": "0.14.0-alpha.3",
+    "packVersion": "0.14.0-alpha.3",
     "protocolGeneration": 14,
     "upgradeFromGenerations": [],
     "hostVersion": "0.3.0-rc.4",
     "upstreamCommit": "22a53e17f6b4c38096bfa655da76c46f2f9887b3",
-    "sourceCommit": "5b227ce669a6fc8213c0181f106ca6e6c5f1338a",
-    "issuedAt": "2026-12-20T08:21:37.675Z",
+    "sourceCommit": "0bb576e46dc1a9463e14523a347a6352ef83452b",
+    "issuedAt": "2026-12-20T09:53:14.764Z",
     "files": [
       {
         "role": "pack",
-        "name": "dsh-px-pack-0.14.0-alpha.2.tgz",
-        "url": "https://github.com/Palbudir/dsh-px/releases/download/pack-v0.14.0-alpha.2/dsh-px-pack-0.14.0-alpha.2.tgz",
-        "size": 16080360,
-        "sha256": "e2224a2578645df4a6063db93032fba986e65bb2de6534f9275ac901f4e2bc79",
-        "sha512": "Z79J74MMCuw/K3WMFp+YJZuSHzvXcMSDTZVS3eB9HX+sgvTl7cmeEoFIv9NNXYXsPDspZq8zxSruV6Qv8Ki7/w=="
+        "name": "dsh-px-pack-0.14.0-alpha.3.tgz",
+        "url": "https://github.com/Palbudir/dsh-px/releases/download/pack-v0.14.0-alpha.3/dsh-px-pack-0.14.0-alpha.3.tgz",
+        "size": 16099332,
+        "sha256": "f2f05c9043e3c7d48cc19c6c639510d91bea59d644683c3bebb1340edc45d490",
+        "sha512": "liNbFwI57X+0NgNa4tH1S0cENim+JnSP27CskesLxOiR22/QseGV/0F43iM6/NNBb2T9Yq2akaDTk4ldrUlKLA=="
       }
     ]
   },
-  "signature": "QMiGphave5Kjg4/t+6H9FgnjPT6X/eSLuWvJOZBA/QOprYkWHL4QvqYVrAUunCT1/urUS1MO7L+KdnAweYDLCQ=="
+  "signature": "h9elC7oi0l2VUZdhERx+OVcbpMYxm7H98VlUum0jeRn38QtKzzQhxXDmTQtGFL4bmNJc/lAXuijDbVZqiJxpAQ=="
 }
