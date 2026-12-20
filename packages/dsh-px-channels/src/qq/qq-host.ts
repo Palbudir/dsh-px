@@ -10,6 +10,7 @@ import { QqSessionPolicy } from './session-policy'
 import { QqReceipts } from './receipts'
 import { QqAttentionInbox } from './attention-inbox'
 import { publicToolBoundaryError } from '../channels-attention'
+import { registerInternalChannelPreset, type AgentPresetsRegistryLike } from '../core/internal-presets'
 import { getHostService, type QqAgentLike, type QqMemoryBinding, type QqToolExec } from './qq-types'
 import { registerQqHttp, type QqHttpHost } from './qq-http'
 
@@ -25,10 +26,6 @@ interface QqAudiencePolicies {
   ): () => void
 }
 
-interface QqAgentPresets {
-  register(spec: Record<string, unknown>): Promise<() => void>
-}
-
 interface QqToolsScope {
   effect(fn: () => () => void, label: string): void
   tools: {
@@ -41,7 +38,7 @@ interface QqToolsScope {
 
 interface QqHost extends QqHttpHost {
   configEditor: unknown
-  agentPresets: QqAgentPresets
+  agentPresets: AgentPresetsRegistryLike
   pxAudiencePolicies: QqAudiencePolicies
   inject(deps: string[], fn: (scope: unknown) => unknown): void
   on(event: string, listener: (...args: unknown[]) => unknown, options?: { prepend?: boolean }): void
@@ -166,10 +163,21 @@ async function activateQqHost(ctx: QqHost): Promise<void> {
       (a) => a.status === 'running' || a.inbox.nextTurn.length || a.inbox.nextStep.length
     )
 
+  let hostDisposed = false
+  ctx.effect(
+    () => () => {
+      hostDisposed = true
+    },
+    'qq: host lifetime'
+  )
+
   let publicPreset: Promise<void> | undefined
   const ensurePublicPreset = (): Promise<void> =>
     (publicPreset ??= (async () => {
-      const preset = await ctx.agentPresets.register({
+      if (hostDisposed) {
+        throw new QqError('QQ 宿主已停止', 503)
+      }
+      const preset = await registerInternalChannelPreset(ctx.agentPresets, {
         id: 'px-qq-public',
         name: 'QQ 公共交流（渠道管理）',
         description: '由 QQ 渠道创建，只使用当前聊天和共享知识；普通新会话无需选择此预设。',
@@ -194,6 +202,10 @@ async function activateQqHost(ctx: QqHost): Promise<void> {
           }
         ]
       })
+      if (hostDisposed) {
+        await preset()
+        throw new QqError('QQ 宿主已停止', 503)
+      }
       ctx.effect(() => preset, 'qq: public native preset')
     })().catch((error) => {
       publicPreset = undefined

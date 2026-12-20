@@ -35,14 +35,19 @@ test('managed client entries activate without the native sidebar and register pa
       platform: 'browser',
       format: 'cjs',
       jsx: 'automatic',
-      external: ['react', 'react/jsx-runtime'],
+      external: ['react', 'react/jsx-runtime', 'react-dom'],
       logLevel: 'silent'
     }).outputFiles![0].text
     const module: { exports: any } = { exports: {} }
     runInNewContext(source, {
       module,
       exports: module.exports,
-      require: (specifier: string) => (specifier === 'react' ? React : { jsx, jsxs: jsx }),
+      require: (specifier: string) =>
+        specifier === 'react'
+          ? React
+          : specifier === 'react-dom'
+            ? { createPortal: (node: unknown) => node }
+            : { jsx, jsxs: jsx },
       document
     })
     const registered: string[] = [],

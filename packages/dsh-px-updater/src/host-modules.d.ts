@@ -44,6 +44,10 @@ declare module 'react/jsx-runtime' {
   export const Fragment: unknown
 }
 
+declare module 'react-dom' {
+  export function createPortal(children: unknown, container: Element, key?: string | null): unknown
+}
+
 /**
  * 最小 JSX 命名空间。
  *

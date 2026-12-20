@@ -37,6 +37,7 @@ export function apply(raw: Omit<Client, 'capabilities'>): void {
         sidebar.registerTab({
           id: 'px-notes',
           title: '引用与批注',
+          description: '查看和管理本会话已保存的引用与批注',
           order: 16,
           component: (p: Panel) => (
             <NotesPanel key={p.scope.sessionId} {...p} ctx={ctx} attachments={attachments} />

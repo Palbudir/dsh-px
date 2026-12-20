@@ -93,14 +93,14 @@ function KnowledgeSourcePage({
       <h3>PX 知识</h3>
       <p>
         角色私有与公共知识分开保存。这里只展示当前原生访问范围；编辑、分享和 Skills
-        管理可从统一的“记忆与知识”页面进入。
+        管理可从统一的“角色与记忆”页面进入。
       </p>
       {!source.sessionId && (
         <p className="px-muted">当前没有绑定会话，仅显示公共范围。私有知识需要先选择对应角色的会话。</p>
       )}
       {source.sessionId && (
         <button style={controlStyle} onClick={() => openSession(source.sessionId!)}>
-          返回记忆与知识
+          返回角色与记忆
         </button>
       )}
       {error && <p role="alert">{error}</p>}

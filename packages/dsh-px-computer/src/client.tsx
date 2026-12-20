@@ -218,6 +218,7 @@ export function apply(ctx: ClientPluginContext): void {
         createNativeSidebar(host).registerTab({
           id: 'dsh-px-computer',
           title: '电脑操作',
+          description: '管理桌面 CUA 护栏、三模式本地 Edge 与角色虚拟空间',
           order: 18,
           component: ({ scope, visible }) => (
             <ComputerPanel key={scope.sessionId} sessionId={scope.sessionId} visible={visible} />

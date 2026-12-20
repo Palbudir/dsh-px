@@ -1,7 +1,9 @@
 import type { ClientContext } from '@deepseek-ai/cordis'
 import { installUiStyles } from '../../shared/ui'
 import { createCapabilities } from '../../shared/client-capabilities'
+import type { PanelShadowHost } from '../../shared/panel-shadow-navigation'
 import { ChannelsPanel, type ChannelNavigation } from './channels-panel'
+import { registerChannelsWorkspace } from './channels-workspace'
 
 export const inject = ['slots']
 
@@ -16,6 +18,10 @@ interface PluginNavHost {
   effect: (fn: () => () => void, label: string) => void
 }
 
+interface LayoutChannelsHost extends PanelShadowHost {
+  effect: (fn: () => () => void, label: string) => void
+}
+
 interface ChannelsClientContext extends ClientContext {
   inject: (services: string[], callback: (host: never) => void) => unknown
 }
@@ -23,6 +29,12 @@ interface ChannelsClientContext extends ClientContext {
 export function apply(ctx: ChannelsClientContext): void {
   installUiStyles(ctx)
   const channelNavigation = createCapabilities<ChannelNavigation>({})
+  ctx.inject(['slots', 'layout'], (host: LayoutChannelsHost) =>
+    host.effect(
+      () => registerChannelsWorkspace(host, channelNavigation),
+      'channels: unified sidebar workspace'
+    )
+  )
   ctx.inject(['uiWorkspace', 'sessions'], (host: SessionNavHost) => {
     const openSession = async (id: string) => {
       await host.sessions.refresh()

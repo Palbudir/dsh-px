@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { ChannelSupervisor } from './core/channel-supervisor'
+import { registerInternalChannelPreset, type AgentPresetsRegistryLike } from './core/internal-presets'
 import {
   createOfficialImRouter,
   findConnectorBot,
@@ -28,7 +29,7 @@ interface ChannelsPluginContext {
 interface RuntimeChannelsHost {
   configEditor: unknown
   pxMemoryChannels: ChannelsMemoryService
-  agentPresets: { register(spec: Record<string, unknown>): Promise<(() => Promise<void>) | void> }
+  agentPresets: AgentPresetsRegistryLike
   effect(fn: () => () => Promise<void> | void, label: string): void
   inject(deps: string[], fn: (transportHost: unknown) => unknown): void
 }
@@ -152,9 +153,16 @@ export function registerChannels(ctxInput: unknown): void {
         return
       }
       memory = host.pxMemoryChannels
+      let disposedBeforeReady = false
+      host.effect(
+        () => () => {
+          disposedBeforeReady = true
+        },
+        'channels: preset registration guard'
+      )
       let preset: (() => Promise<void>) | void
       try {
-        preset = await host.agentPresets.register({
+        preset = await registerInternalChannelPreset(host.agentPresets, {
           id: 'px-channel-public',
           name: '公共渠道交流（渠道管理）',
           description: '由渠道创建，固定角色与聊天受众，普通新会话无需选择。',
@@ -181,6 +189,10 @@ export function registerChannels(ctxInput: unknown): void {
         })
       } catch (error) {
         failures.set('preset', String(error))
+        return
+      }
+      if (disposedBeforeReady) {
+        await preset?.()
         return
       }
       const directory = join(home, 'storages', 'dsh-px-channels')
@@ -272,14 +284,17 @@ export function registerChannels(ctxInput: unknown): void {
             synchronise = undefined
             memory = undefined
           }
-          await Promise.allSettled([...acquisitions.values()])
-          const settled = await Promise.allSettled([...tasks.values()].map((task) => task.dispose()))
-          if (settled.some((r) => r.status === 'rejected')) {
-            throw new ChannelError('部分任务协调器尚未停止', 503)
-          }
-          tasks.clear()
-          if (typeof preset === 'function') {
-            await preset()
+          try {
+            await Promise.allSettled([...acquisitions.values()])
+            const settled = await Promise.allSettled([...tasks.values()].map((task) => task.dispose()))
+            if (settled.some((r) => r.status === 'rejected')) {
+              throw new ChannelError('部分任务协调器尚未停止', 503)
+            }
+            tasks.clear()
+          } finally {
+            if (typeof preset === 'function') {
+              await preset()
+            }
           }
         },
         'channels: persistent native task ownership'

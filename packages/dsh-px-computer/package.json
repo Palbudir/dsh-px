@@ -1,6 +1,6 @@
 {
   "name": "dsh-px-computer",
-  "version": "0.14.0-alpha.2",
+  "version": "0.14.0-alpha.3",
   "private": true,
   "type": "module",
   "description": "DSH-PX 电脑操作：经用户授权操作 Windows 应用与浏览器",

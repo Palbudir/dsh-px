@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getHostService } from '../../../shared/host-contracts'
 import { selectedSession } from '../../../shared/native-navigation'
 import {
@@ -32,6 +32,10 @@ export interface MemoryWorkspaceHost extends MemoryNavigationHost {
   uiWorkspace: {
     pxRoleNavigationVersion?: number
     openSession: (id: string) => void
+    startSession?: (
+      workspaceId: string | undefined,
+      options?: { clearPreviousDraft?: boolean; agentPreset?: string }
+    ) => Promise<unknown> | unknown
   }
   sidebarRight: {
     openTabIn: (sessionId: string, kind: string) => void
@@ -44,8 +48,14 @@ export function registerMemoryWorkspace(
 ) {
   let stopped = false
   let requestedSkill: SkillPageRequest | undefined
+  let requestedView: { serial: number; mode: 'directory' | 'materials' } | undefined
   let requestSerial = 0
   const listeners = new Set<() => void>()
+  const emit = () => {
+    for (const listener of listeners) {
+      listener()
+    }
+  }
   const skillRequests = {
     getSnapshot: () => requestedSkill,
     subscribe: (listener: () => void) => {
@@ -59,8 +69,15 @@ export function registerMemoryWorkspace(
         return
       }
       requestedSkill = undefined
-      for (const listener of listeners) {
-        listener()
+      emit()
+    }
+  }
+  const viewRequests = {
+    getSnapshot: () => requestedView,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
       }
     }
   }
@@ -75,7 +92,14 @@ export function registerMemoryWorkspace(
     const sessions = useSyncExternalStore(host.sessions.list.subscribe, host.sessions.list.getSnapshot)
     const id = selectedSession(sessions, null)
     const skillRequest = useSyncExternalStore(skillRequests.subscribe, skillRequests.getSnapshot)
+    const viewRequest = useSyncExternalStore(viewRequests.subscribe, viewRequests.getSnapshot)
     const [hub, setHub] = useState(false)
+    useEffect(() => {
+      if (!viewRequest) {
+        return
+      }
+      setHub(viewRequest.mode === 'directory')
+    }, [viewRequest?.serial])
     const directory = (hub && !skillRequest) || !id
     return (
       <div
@@ -136,7 +160,7 @@ export function registerMemoryWorkspace(
           />
         ) : (
           <div style={{ padding: 24 }}>
-            <h2>记忆与知识</h2>
+            <h2>角色与记忆</h2>
             <p>先从左侧打开一个会话，即可查看该角色的记忆、经历和项目知识。</p>
             <p className="px-muted">查看其他会话不会改变它绑定的角色，也不会自动启动任务。</p>
             <button onClick={openSettings}>高级：Mnemon 配置</button>
@@ -161,6 +185,40 @@ export function registerMemoryWorkspace(
   const navigation = memoryNavigation(host, Main, Icon, undefined, {
     reset: skillRequests.reset
   })
+  const ReturnOverlay = () => {
+    const panelInfo = useSyncExternalStore(host.layout.panelInfo.subscribe, host.layout.panelInfo.getSnapshot)
+    const navState = useSyncExternalStore(navigation.subscribeState, navigation.getSnapshot)
+    if (panelInfo.activePanelId !== 'mnemon' || !navState.nativeActive) {
+      return null
+    }
+    return (
+      <div
+        className="px-ui"
+        style={{
+          position: 'fixed',
+          top: 'calc(var(--dsh-windows-titlebar-height, 0px) + 12px)',
+          right: 20,
+          zIndex: 1100,
+          pointerEvents: 'auto'
+        }}
+      >
+        <button type="button" className="px-primary" onClick={() => navigation.open()}>
+          ← 返回角色与记忆
+        </button>
+      </div>
+    )
+  }
+  const stopReturnOverlay = host.slots.inject('shell.overlay', () =>
+    host.slots.register({ name: 'shell.overlay', id: 'dsh-px-memory-return', order: 94 }, ReturnOverlay)
+  )
+  const openWithMode = (mode: 'directory' | 'materials', id?: string) => {
+    if (id) {
+      host.uiWorkspace.openSession(id)
+    }
+    requestedView = { serial: ++requestSerial, mode }
+    emit()
+    navigation.open()
+  }
   return {
     ...navigation,
     openSkill: (sessionId: string, name: string) => {
@@ -172,9 +230,7 @@ export function registerMemoryWorkspace(
         return false
       }
       requestedSkill = { serial: ++requestSerial, sessionId, name }
-      for (const listener of listeners) {
-        listener()
-      }
+      emit()
       navigation.openSkillView()
       return true
     },
@@ -184,11 +240,15 @@ export function registerMemoryWorkspace(
       }
       navigation.open()
     },
+    openDirectory: (id?: string) => openWithMode('directory', id),
+    openMaterials: (id?: string) => openWithMode('materials', id),
     dispose: () => {
       stopped = true
+      stopReturnOverlay()
       navigation.dispose()
       listeners.clear()
       requestedSkill = undefined
+      requestedView = undefined
     }
   }
 }

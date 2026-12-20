@@ -4,6 +4,28 @@ import { selectedSession } from '../../../shared/native-navigation'
 const selectionKey = 'dsh-px-role-directory'
 const pendingKey = 'dsh-px-role-new-pending'
 let transientSelection: string | undefined
+const roleSelectionListeners = new Set<() => void>()
+
+function emitRoleSelection(): void {
+  for (const listener of roleSelectionListeners) {
+    try {
+      listener()
+    } catch {
+      /* Ignore subscriber failures during role selection notification. */
+    }
+  }
+}
+
+export function subscribeRoleSelection(listener: () => void): () => void {
+  roleSelectionListeners.add(listener)
+  return () => {
+    roleSelectionListeners.delete(listener)
+  }
+}
+
+export function notifyRoleCatalogChanged(): void {
+  emitRoleSelection()
+}
 
 export interface RoleNavigationRequest {
   sessionId?: string
@@ -48,6 +70,65 @@ export const rememberRole = (value?: string): void => {
   } catch {
     /* Per-window memory still works when persistence is disabled. */
   }
+  emitRoleSelection()
+}
+
+export interface HeroRoleSwitchPorts {
+  sessionId?: string
+  workspaceId?: string
+  locked?: boolean
+  revision?: number
+  nativeNavigation: boolean
+  remember: (roleId: string) => void
+  startSession?: (
+    workspaceId: string | undefined,
+    options?: { clearPreviousDraft?: boolean }
+  ) => Promise<unknown> | unknown
+  postMemory: (sessionId: string, body: unknown) => Promise<unknown>
+  postRoles: (body: unknown) => Promise<{ createdSessionId: string }>
+  prepareCreatedSession: (id: string) => Promise<void>
+  openSession: (id: string) => void
+  uuid: () => string
+}
+
+export type HeroRoleSwitchResult =
+  | { switched: 'staged' }
+  | { switched: 'native-navigation' }
+  | { switched: 'rebound-blank' }
+  | { switched: 'created-session'; sessionId: string }
+
+export async function switchHeroRole(
+  ports: HeroRoleSwitchPorts,
+  nextRoleId: string
+): Promise<HeroRoleSwitchResult> {
+  ports.remember(nextRoleId)
+  if (!ports.sessionId) {
+    return { switched: 'staged' }
+  }
+  if (ports.nativeNavigation && ports.startSession && ports.workspaceId) {
+    await ports.startSession(ports.workspaceId, { clearPreviousDraft: false })
+    return { switched: 'native-navigation' }
+  }
+  if (!ports.locked && typeof ports.revision === 'number') {
+    await ports.postMemory(ports.sessionId, {
+      type: 'select',
+      roleId: nextRoleId,
+      revision: ports.revision
+    })
+    return { switched: 'rebound-blank' }
+  }
+  if (ports.workspaceId) {
+    const created = await ports.postRoles({
+      type: 'create-session',
+      roleId: nextRoleId,
+      workspaceId: ports.workspaceId,
+      requestId: ports.uuid()
+    })
+    await ports.prepareCreatedSession(created.createdSessionId)
+    ports.openSession(created.createdSessionId)
+    return { switched: 'created-session', sessionId: created.createdSessionId }
+  }
+  return { switched: 'staged' }
 }
 
 /** Capture at New's admission, before any await. Never mutate the selected or restored Session. */
